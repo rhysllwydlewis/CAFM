@@ -114,6 +114,8 @@ describe('mobile work pack', () => {
       const deskPack = (await deskAgent.get('/api/mobile/work-pack').expect(200)).body.jobs;
       expect(deskPack.length).toBeGreaterThan(0);
       expect(deskPack.every((j: { accessNotes: string | null }) => j.accessNotes === null)).toBe(true);
+      // The note is in no other part of what was sent either, such as the job's location.
+      expect(JSON.stringify(deskPack)).not.toContain('Key safe');
       // A manager can read the notes on the locations screen, so they are in a pack too, for every job.
       const managerNotes = await notes(manager);
       expect(Object.values(managerNotes).every((n) => n === 'Key safe 4821, ask reception' || n === null)).toBe(true);

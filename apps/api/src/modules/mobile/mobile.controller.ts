@@ -80,6 +80,8 @@ async function packJobs(tx: Tx, auth: AuthContext, changedSince: Date | null) {
   return Promise.all(
     rows.map(async (row) => ({
       ...workOrderSummary(row as never),
+      // The location goes without the access notes, which travel only as `accessNotes` below.
+      location: { id: row.location.id, name: row.location.name, code: row.location.code },
       version: row.version,
       description: row.description,
       scheduledFor: row.scheduledFor?.toISOString().slice(0, 10) ?? null,
