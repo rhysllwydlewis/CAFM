@@ -75,13 +75,18 @@ async function packJobs(tx: Tx, auth: AuthContext, changedSince: Date | null) {
         orderBy: { id: 'asc' },
       })
     : [];
+  const memberId = auth.membership!.id;
+  const seesAllAccessNotes = !!auth.access?.permissions.has('locations.manage');
   return Promise.all(
     rows.map(async (row) => ({
       ...workOrderSummary(row as never),
+      // The location goes without the access notes, which travel only as `accessNotes` below.
+      location: { id: row.location.id, name: row.location.name, code: row.location.code },
       version: row.version,
       description: row.description,
       scheduledFor: row.scheduledFor?.toISOString().slice(0, 10) ?? null,
-      accessNotes: row.location.restrictedAccess,
+      // How to get on site goes to the person doing the job, and to location managers, who can read it anyway.
+      accessNotes: seesAllAccessNotes || row.assigneeId === memberId ? row.location.restrictedAccess : null,
       assetDetail: row.asset
         ? {
             make: row.asset.make,

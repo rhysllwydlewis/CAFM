@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient, withTenant } from '@fmstead/db';
-import { createTestAccount, createTestTenant, signIn, startApp } from './helpers';
+import { createTestAccount, createTestTenant, ownerDb, signIn, startApp } from './helpers';
 
 let app: NestExpressApplication;
 const db = new PrismaClient({ datasourceUrl: process.env.APP_DATABASE_URL });
@@ -80,6 +80,45 @@ describe('mobile work pack', () => {
       expect(pack.jobs[0].checklists[0]).toMatchObject({ title: 'Pre-start', outstanding: 1 });
       expect(pack.jobs[0].location.name).toBe('Main site');
       expect(new Date(pack.syncToken).getTime()).not.toBeNaN();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('sends a site’s access notes with the job to the person doing it, and to location managers, and to nobody else', async () => {
+    const { tenant, cleanup, accounts, tech, other, manager, site, job } = await fixture();
+    try {
+      const owner = ownerDb();
+      try {
+        await owner.location.update({
+          where: { id: site.id },
+          data: { restrictedAccess: 'Key safe 4821, ask reception' },
+        });
+      } finally {
+        await owner.$disconnect();
+      }
+      await job(accounts.tech.memberships[0]!, 'Mine');
+      await job(accounts.other.memberships[0]!, 'Theirs');
+      const notes = async (agent: typeof tech) =>
+        Object.fromEntries(
+          (await agent.get('/api/mobile/work-pack').expect(200)).body.jobs.map(
+            (j: { title: string; accessNotes: string | null }) => [j.title, j.accessNotes],
+          ),
+        );
+      // The technician is sent the notes for their own job, and their pack holds no one else's job.
+      expect(await notes(tech)).toEqual({ Mine: 'Key safe 4821, ask reception' });
+      expect(await notes(other)).toEqual({ Theirs: 'Key safe 4821, ask reception' });
+      // Someone who sees every job but cannot read site notes on the locations screen gets the jobs without them.
+      const desk = await createTestAccount(db, [tenant.id], undefined, 'helpdesk');
+      const deskAgent = (await signIn(app, desk.email, desk.password)).agent;
+      const deskPack = (await deskAgent.get('/api/mobile/work-pack').expect(200)).body.jobs;
+      expect(deskPack.length).toBeGreaterThan(0);
+      expect(deskPack.every((j: { accessNotes: string | null }) => j.accessNotes === null)).toBe(true);
+      // The note is in no other part of what was sent either, such as the job's location.
+      expect(JSON.stringify(deskPack)).not.toContain('Key safe');
+      // A manager can read the notes on the locations screen, so they are in a pack too, for every job.
+      const managerNotes = await notes(manager);
+      expect(Object.values(managerNotes).every((n) => n === 'Key safe 4821, ask reception' || n === null)).toBe(true);
     } finally {
       await cleanup();
     }

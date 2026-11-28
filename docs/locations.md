@@ -31,4 +31,4 @@ Assigning access requires organisation-wide location access and both `locations.
 
 Super Users have organisation-wide location access. Any saved branch restrictions apply again if they leave the Super User role.
 
-Restricted access instructions are returned only by the detail API for location managers who can see the record. They are omitted from lists, map and label data, and audit values.
+Restricted access instructions are returned only by the detail API for location managers who can see the record, and by the phone work pack to the person a job is assigned to (they need it to get on site). They are omitted from lists, map and label data, and audit values.
