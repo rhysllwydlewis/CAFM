@@ -30,6 +30,7 @@ const MODULE_LABELS: Record<string, string> = {
   helpdesk: 'Helpdesk',
   work_orders: 'Work orders',
   ppm: 'Planned maintenance',
+  inspections: 'Inspections and rounds',
   compliance: 'Compliance',
   finance: 'Costs',
   reports: 'Reports',
