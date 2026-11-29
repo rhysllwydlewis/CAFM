@@ -159,3 +159,111 @@ model InspectionAction {
   @@index([tenantId, status, dueOn])
   @@map("inspection_action")
 }
+
+/// A building round (walkaround): a route of checkpoints at a place, walked on a routine and proved with a scan of
+/// each checkpoint's QR code or NFC tag. Walking one makes a run.
+model InspectionRound {
+  id          String               @id @default(uuid(7)) @db.Uuid
+  tenantId    String               @map("tenant_id") @db.Uuid
+  name        String
+  description String?
+  locationId  String               @map("location_id") @db.Uuid
+  /// Who usually walks it. Empty means anyone who can carry out inspections.
+  assigneeId  String?              @map("assignee_id") @db.Uuid
+  active      Boolean              @default(true)
+  version     Int                  @default(1)
+  createdById String               @map("created_by_id") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant      Tenant               @relation(fields: [tenantId], references: [id])
+  location    Location             @relation(fields: [tenantId, locationId], references: [tenantId, id])
+  assignee    Membership?          @relation("InspectionRoundAssignee", fields: [tenantId, assigneeId], references: [tenantId, id])
+  checkpoints RoundCheckpoint[]
+  runs        InspectionRoundRun[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@index([tenantId, active])
+  @@map("inspection_round")
+}
+
+/// One stop on a round. Its code is what the printed QR label or NFC tag carries. A checkpoint is retired, never
+/// deleted, so the scans already made against it keep their meaning.
+model RoundCheckpoint {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  tenantId     String          @map("tenant_id") @db.Uuid
+  roundId      String          @map("round_id") @db.Uuid
+  label        String
+  instructions String?
+  /// The place or asset the checkpoint is at, for the label and the route.
+  locationId   String?         @map("location_id") @db.Uuid
+  assetId      String?         @map("asset_id") @db.Uuid
+  /// Opaque and unique, so a scan finds the checkpoint without revealing anything else.
+  code         String
+  required     Boolean         @default(true)
+  position     Int
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant       Tenant          @relation(fields: [tenantId], references: [id])
+  round        InspectionRound @relation(fields: [tenantId, roundId], references: [tenantId, id], onDelete: Cascade)
+  location     Location?       @relation(fields: [tenantId, locationId], references: [tenantId, id])
+  asset        Asset?          @relation(fields: [tenantId, assetId], references: [tenantId, id])
+  scans        RoundScan[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, roundId, position])
+  @@map("round_checkpoint")
+}
+
+/// One walk of a round. The checkpoints that must be scanned are copied onto it when it starts, so editing the round
+/// never changes a walk in progress.
+model InspectionRoundRun {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  tenantId    String          @map("tenant_id") @db.Uuid
+  roundId     String          @map("round_id") @db.Uuid
+  roundName   String          @map("round_name")
+  locationId  String          @map("location_id") @db.Uuid
+  /// The checkpoints at the start: a list of { id, label, required, position }.
+  checkpoints Json
+  /// in_progress, completed or abandoned.
+  status      String          @default("in_progress")
+  startedById String          @map("started_by_id") @db.Uuid
+  startedAt   DateTime        @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt     DateTime?       @map("ended_at") @db.Timestamptz(3)
+  endedNote   String?         @map("ended_note")
+  version     Int             @default(1)
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  round       InspectionRound @relation(fields: [tenantId, roundId], references: [tenantId, id])
+  location    Location        @relation(fields: [tenantId, locationId], references: [tenantId, id])
+  startedBy   Membership      @relation("InspectionRoundRunStarter", fields: [tenantId, startedById], references: [tenantId, id])
+  scans       RoundScan[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, startedAt])
+  @@index([tenantId, roundId, startedAt])
+  @@map("inspection_round_run")
+}
+
+/// Proof that a checkpoint was reached during a run: when, by whom and how, and whether the person found a problem.
+/// A checkpoint is scanned once per run.
+model RoundScan {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  tenantId     String             @map("tenant_id") @db.Uuid
+  runId        String             @map("run_id") @db.Uuid
+  checkpointId String             @map("checkpoint_id") @db.Uuid
+  /// qr, nfc or manual (typed in when a label cannot be read, which needs a note).
+  method       String
+  /// ok or issue.
+  outcome      String             @default("ok")
+  note         String?
+  scannedAt    DateTime           @default(now()) @map("scanned_at") @db.Timestamptz(3)
+  scannedById  String             @map("scanned_by_id") @db.Uuid
+  tenant       Tenant             @relation(fields: [tenantId], references: [id])
+  run          InspectionRoundRun @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  checkpoint   RoundCheckpoint    @relation(fields: [tenantId, checkpointId], references: [tenantId, id])
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, runId, checkpointId])
+  @@map("round_scan")
+}

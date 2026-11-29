@@ -1,6 +1,6 @@
 # Inspections and audits
 
-Inspection forms and inspections, built in batches. This guide covers the data model and API (P2A-02a), and remedial actions and schedules (P2A-02b). Building rounds and the screens follow.
+Inspection forms and inspections, built in batches. This guide covers the data model and API (P2A-02a), and remedial actions and schedules (P2A-02b), and building rounds with checkpoints (P2A-02c). The screens follow.
 
 ## Forms
 
@@ -32,6 +32,23 @@ A schedule (`/api/inspections/schedules`) repeats a form at a place, and optiona
 - Switching a schedule off (edit with `active: false`) or retiring its form stops new inspections. Existing ones stay, and a schedule can still be switched off after its form is retired.
 - Changing a schedule's dates does not remove inspections already raised for the old days. Cancel those by hand.
 
+## Building rounds
+
+A building round (`/api/inspections/rounds`) is a route of checkpoints at a place, such as an evening walk of a site. Each checkpoint has a label, optional instructions, an optional place or asset, and whether it must be scanned (`required`). Managers (`inspections.manage`) design rounds and are the only people shown a checkpoint's **code**, which is what its printed QR label or NFC tag carries. The label holds `fmstead:chk:<code>`, and the prefix is optional when a code is sent.
+
+- Editing a round keeps a checkpoint's code if the edit sends its `id`, so printed labels keep working. A checkpoint left out of an edit is retired (it stays on record with its scans), and one without an `id` is new. The order sent is the walking order.
+- A round can be given to someone who can carry out inspections. Then only they, or a manager, can walk it. A round can be switched off with `active: false`, and then it cannot be started.
+
+### Walking a round
+
+`POST /api/inspections/rounds/:id/runs` starts a walk (`inspections.perform`). The checkpoints are copied onto the walk, so editing the round never changes a walk in progress. Starting again while a walk is open returns that walk, so a retry is safe.
+
+`POST /api/inspections/rounds/runs/:runId/scans` records a stop with a `method` of `qr`, `nfc` or `manual`, and an `outcome` of `ok` or `issue`. A scan names the checkpoint by its `code`. A label that will not read can be entered by hand (`manual`) by naming the `checkpointId` and writing a note. An `issue` needs a note. A checkpoint is scanned once in a walk, so a repeat changes nothing, except that an `issue` sent after a clean scan is kept so a problem is never lost. A code from another round or another organisation is refused.
+
+`POST .../complete` finishes the walk once every required checkpoint is scanned, and answers 422 with the missing ones otherwise. `POST .../abandon` stops a walk that will not be finished. The scans made stay on record either way. Both take the walk's `version`.
+
+People limited to their own records see only the walks they made, and only the walker (or a manager) can add scans or finish a walk. Starting, finishing and abandoning a walk, and any scan that is an issue or typed in by hand, are written to the audit log. Ordinary scans are not, because there are many.
+
 ## Who can do what
 
 - `inspections.read`: see forms and inspections in the sites you can access.
@@ -48,3 +65,6 @@ FM managers and Compliance officers manage; planners and technicians perform; au
 - Each question can appear once in a single save of answers.
 - Failed questions raise a medium-priority action due in 14 days. Managers can change the priority.
 - Schedules are switched off, never deleted, so the inspections they raised keep their link.
+- A checkpoint's code is shown to managers only, because anyone who holds it could prove a visit from elsewhere. Checkpoints are retired, never deleted.
+- A hand-typed checkpoint needs a note, so a visit proved without a scan is visible as such.
+- A scan is recorded at the time the server receives it. Offline scanning with the phone's own clock comes with the mobile screens.

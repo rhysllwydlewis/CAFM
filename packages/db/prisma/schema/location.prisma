@@ -28,6 +28,9 @@ model Location {
   requestMailboxes       RequestMailbox[]
   inspections            Inspection[]
   inspectionSchedules    InspectionSchedule[]
+  inspectionRounds       InspectionRound[]
+  roundCheckpoints       RoundCheckpoint[]
+  inspectionRoundRuns    InspectionRoundRun[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])

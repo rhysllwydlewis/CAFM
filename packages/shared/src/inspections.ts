@@ -242,3 +242,64 @@ export const createInspectionScheduleSchema = z.object(scheduleFields).refine(en
 export const updateInspectionScheduleSchema = z
   .object({ ...scheduleFields, version, active: z.boolean().default(true) })
   .refine(endsAfterStart, endsMessage);
+
+/** How a checkpoint was reached: a scanned QR code, a tapped NFC tag, or typed in with a note when a label won't read. */
+export const ROUND_SCAN_METHODS = ['qr', 'nfc', 'manual'] as const;
+export type RoundScanMethod = (typeof ROUND_SCAN_METHODS)[number];
+export const ROUND_SCAN_OUTCOMES = ['ok', 'issue'] as const;
+export const ROUND_RUN_STATUSES = ['in_progress', 'completed', 'abandoned'] as const;
+export type RoundRunStatus = (typeof ROUND_RUN_STATUSES)[number];
+
+/** What a printed label or NFC tag holds: this prefix and the checkpoint's code. */
+export const ROUND_CODE_PREFIX = 'fmstead:chk:';
+
+const checkpointFields = {
+  /** Present when editing a checkpoint that already exists, so its printed label keeps working. */
+  id: z.string().uuid().optional(),
+  label: shortText(120),
+  instructions: z.string().trim().max(500).optional(),
+  locationId: z.string().uuid().optional(),
+  assetId: z.string().uuid().optional(),
+  required: z.boolean().default(true),
+};
+const checkpoints = z.array(z.object(checkpointFields).strict()).min(1).max(100);
+
+const roundFields = {
+  name: shortText(120),
+  description: z.string().trim().max(500).optional(),
+  locationId: z.string().uuid(),
+  assigneeId: z.string().uuid().optional(),
+  /** In walking order. A checkpoint left out of an update is retired. */
+  checkpoints,
+};
+
+export const createInspectionRoundSchema = z.object(roundFields).strict();
+export const updateInspectionRoundSchema = z
+  .object({ ...roundFields, version, active: z.boolean().default(true) })
+  .strict();
+
+export const startRoundRunSchema = z.object({}).strict();
+export const completeRoundRunSchema = z.object({ version, note: z.string().trim().max(500).optional() }).strict();
+
+/** A scan names the checkpoint by the code on its label. Typing one in by hand (`manual`) needs the checkpoint and a note. */
+export const roundScanSchema = z
+  .object({
+    method: z.enum(ROUND_SCAN_METHODS),
+    code: z
+      .string()
+      .trim()
+      .max(100)
+      .transform((value) => (value.startsWith(ROUND_CODE_PREFIX) ? value.slice(ROUND_CODE_PREFIX.length) : value))
+      .optional(),
+    checkpointId: z.string().uuid().optional(),
+    outcome: z.enum(ROUND_SCAN_OUTCOMES).default('ok'),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .refine((v) => (v.method === 'manual' ? !!v.checkpointId && !!v.note : !!v.code), {
+    message: 'Scan a label, or choose the checkpoint and say why it was not scanned.',
+  })
+  .refine((v) => v.outcome !== 'issue' || !!v.note, {
+    message: 'Say what the problem is.',
+    path: ['note'],
+  });

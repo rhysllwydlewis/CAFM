@@ -118,3 +118,86 @@ export function toSchedule(
     version: row.version,
   };
 }
+
+type Round = Prisma.InspectionRoundGetPayload<object>;
+type Checkpoint = Prisma.RoundCheckpointGetPayload<object>;
+type Run = Prisma.InspectionRoundRunGetPayload<object>;
+type Scan = Prisma.RoundScanGetPayload<object>;
+
+/** A checkpoint. Its code is what a label carries, so only people who manage rounds are given it. */
+export function toCheckpoint(row: Checkpoint, withCode: boolean) {
+  return {
+    id: row.id,
+    label: row.label,
+    instructions: row.instructions,
+    locationId: row.locationId,
+    assetId: row.assetId,
+    required: row.required,
+    position: row.position,
+    active: row.active,
+    ...(withCode ? { code: row.code } : {}),
+  };
+}
+
+export function toRound(
+  row: Round & { location: { name: string }; assignee?: { account: { name: string } } | null },
+  extra: { checkpointCount: number; lastWalkedAt: Date | null },
+  checkpointRows?: Checkpoint[],
+  withCode = false,
+) {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    locationId: row.locationId,
+    locationName: row.location.name,
+    assigneeId: row.assigneeId,
+    assigneeName: row.assignee?.account.name ?? null,
+    active: row.active,
+    version: row.version,
+    checkpointCount: extra.checkpointCount,
+    lastWalkedAt: extra.lastWalkedAt?.toISOString() ?? null,
+    ...(checkpointRows ? { checkpoints: checkpointRows.map((c) => toCheckpoint(c, withCode)) } : {}),
+  };
+}
+
+export type RunSnapshot = { id: string; label: string; required: boolean; position: number };
+
+export function toScan(row: Scan) {
+  return {
+    id: row.id,
+    checkpointId: row.checkpointId,
+    method: row.method,
+    outcome: row.outcome,
+    note: row.note,
+    scannedAt: row.scannedAt.toISOString(),
+  };
+}
+
+export function toRun(
+  row: Run & { location: { name: string }; startedBy: { account: { name: string } } },
+  scans: Scan[],
+) {
+  const stops = row.checkpoints as unknown as RunSnapshot[];
+  const scanned = new Set(scans.map((s) => s.checkpointId));
+  const required = stops.filter((s) => s.required);
+  return {
+    id: row.id,
+    roundId: row.roundId,
+    roundName: row.roundName,
+    locationId: row.locationId,
+    locationName: row.location.name,
+    status: row.status,
+    startedById: row.startedById,
+    startedByName: row.startedBy.account.name,
+    startedAt: row.startedAt.toISOString(),
+    endedAt: row.endedAt?.toISOString() ?? null,
+    endedNote: row.endedNote,
+    version: row.version,
+    checkpoints: stops.map((s) => ({ ...s, scanned: scanned.has(s.id) })),
+    scans: scans.map(toScan),
+    requiredCount: required.length,
+    requiredScanned: required.filter((s) => scanned.has(s.id)).length,
+    issueCount: scans.filter((s) => s.outcome === 'issue').length,
+  };
+}
