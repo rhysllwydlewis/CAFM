@@ -73,3 +73,24 @@ test('keeps a requester out', async ({ page }) => {
   await page.goto('/app/inspections/forms/new');
   await expect(page).toHaveURL(/\/app\/inspections$/);
 });
+
+test('shows the actions and schedules, and adds a schedule', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/actions');
+  await expect(page.getByRole('heading', { level: 1, name: 'Inspection actions' })).toBeVisible();
+  await assertAccessible(page);
+  await page.goto('/app/inspections/schedules');
+  await expect(page.getByRole('heading', { level: 1, name: 'Inspection schedules' })).toBeVisible();
+  const name = 'Quarterly walk ' + randomUUID().slice(0, 8);
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Add schedule' }).click();
+  await expect(page.getByRole('region', { name: 'Schedules' }).getByText(name)).toBeVisible();
+  await assertAccessible(page);
+});
+
+test('hides schedule editing from someone who cannot manage inspections', async ({ page }) => {
+  await signInAs(page, 'technician');
+  await page.goto('/app/inspections/schedules');
+  await expect(page.getByRole('heading', { level: 1, name: 'Inspection schedules' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add schedule' })).toHaveCount(0);
+});

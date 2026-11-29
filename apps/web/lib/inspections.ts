@@ -84,3 +84,44 @@ async function readOne<T>(path: string): Promise<T | null> {
 export const inspectionRecord = (id: string) => readOne<InspectionRecord>('/inspections/' + encodeURIComponent(id));
 export const inspectionTemplate = async (id: string) =>
   (await inspectionTemplates()).find((template) => template.id === id) ?? null;
+
+export interface InspectionActionRow {
+  id: string;
+  inspectionId: string;
+  inspectionNumber: string | null;
+  locationName: string | null;
+  title: string;
+  description: string | null;
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  dueOn: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  status: 'open' | 'in_progress' | 'done' | 'cancelled';
+  closedNote: string | null;
+  version: number;
+}
+
+export interface InspectionScheduleRow {
+  id: string;
+  name: string;
+  templateId: string;
+  templateName: string;
+  locationId: string;
+  locationName: string;
+  unit: 'day' | 'week' | 'month' | 'year';
+  interval: number;
+  startOn: string;
+  endsOn: string | null;
+  leadDays: number;
+  active: boolean;
+  nextDueOn: string | null;
+  version: number;
+}
+
+export const inspectionActions = (status?: string, mine?: boolean) => {
+  const search = new URLSearchParams();
+  if (status) search.set('status', status);
+  if (mine) search.set('mine', '1');
+  return read<InspectionActionRow[]>('/inspections/actions' + (search.size ? '?' + search : ''));
+};
+export const inspectionSchedules = () => read<InspectionScheduleRow[]>('/inspections/schedules');
