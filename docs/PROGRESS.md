@@ -8,18 +8,18 @@ The one page to read first in any new session, by any agent (Claude, Codex or ot
 
 | | |
 |---|---|
-| **Current phase** | Phase 1 (Core CAFM MVP) is under way. Phase 0 (Foundations) is **done**. |
+| **Current phase** | Phase 2A (Comply) is next to build. Phase 1 (Core CAFM MVP) is built apart from two deferred items (P1-09d, P1-13). Phase 0 (Foundations) is **done**. |
 | **Overall progress** | **About 18%** of the planned build (25 of 83 top-level roadmap items) |
 | **Live demo** | https://cafm-production.up.railway.app: pick any demo account on the login page |
-| **Approved to build** | Phase 1, with the product owner's go-ahead |
-| **Next up** | Phase 1 admin console (P1-09) |
+| **Approved to build** | Phases 1 and 2A, with the product owner's go-ahead (Phase 2A opened 29 Nov 2026) |
+| **Next up** | Phase 2A (see `pnpm progress`) |
 
-<!-- approved-phase: 1 -->
+<!-- approved-phase: 2A -->
 
 | Phase | Items done | Status |
 |---|---|---|
 | 0 · Foundations | 15 / 15 | Done (21 Nov 2026) |
-| 1 · Core CAFM MVP | 11 / 13 | In progress |
+| 1 · Core CAFM MVP | 11 / 13 | Built; P1-09d and P1-13 deferred |
 | 2A · Comply | 0 / 12 | Not started |
 | 2B · Commercial operations | 0 / 10 | Not started |
 | 3 · Workplace and sustainability | 0 / 7 | Not started |
@@ -30,7 +30,7 @@ The percentage is weighted by each phase's planned length in doc 08, because the
 
 ## Deferred
 
-Items the product owner has chosen to put off, with the reason. Agents don't build these and don't wait on them. They stay unticked until the reason goes away. (Added 27 Nov 2026. The Phase 2A gate stays closed until the Phase 1 audit and its mop-up PR are merged.)
+Items the product owner has chosen to put off, with the reason. Agents don't build these and don't wait on them. They stay unticked until the reason goes away. (Added 27 Nov 2026. The product owner opened the Phase 2A gate on 29 Nov 2026, after the Phase 1 audit and its mop-up.)
 
 - P1-13, first design-partner tenants live: deferred. There are no design partners yet.
 - P1-09d, custom domain and own sender address: deferred. There is no domain yet. Build it when a customer needs one.

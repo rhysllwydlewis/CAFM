@@ -2,7 +2,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { check, overlaps, parse, prProblems, progressLines, weightedPercent } from './progress.mjs';
+import {
+  check,
+  currentPhase,
+  isDeferred,
+  overlaps,
+  parse,
+  prProblems,
+  progressLines,
+  weightedPercent,
+} from './progress.mjs';
 
 const real = readFileSync(new URL('../docs/PROGRESS.md', import.meta.url), 'utf8');
 
@@ -205,4 +214,88 @@ test('a handover of a parent item requires every overlapping base claim', () => 
   const args = { body, base, head, headRef: 'codex/assets', ownerHandover: true };
   assert.match(prProblems(args)[0], /already claimed .*agent\/meters/);
   assert.deepEqual(prProblems({ ...args, body: body + '\nHandover: P1-02b from agent/meters' }), []);
+});
+
+test('deferred items do not hold their phase open, and stay unticked', () => {
+  const text = [
+    '## Deferred',
+    '',
+    '- P1-13, first partners: deferred.',
+    '- P1-09d, custom domain: deferred.',
+    '- **Not an item line** P1-02 is mentioned here and ignored.',
+    '',
+    '## Phase checklists',
+    '',
+    '### Phase 1 · Core',
+    '',
+    '- [ ] **P1-09** Admin console',
+    '  - [x] **P1-09a** Shell',
+    '  - [ ] **P1-09d** Domain',
+    '- [ ] **P1-13** Partners',
+    '',
+    '### Phase 2A · Comply',
+    '',
+    '- [ ] **P2A-01** First',
+  ].join('\n');
+  const { items, deferred } = parse(text);
+  assert.deepEqual([...deferred].sort(), ['P1-09d', 'P1-13']);
+  assert.equal(
+    isDeferred(
+      items.find((i) => i.id === 'P1-09'),
+      items,
+      deferred,
+    ),
+    true,
+  );
+  assert.equal(
+    isDeferred(
+      items.find((i) => i.id === 'P1-09a'),
+      items,
+      deferred,
+    ),
+    false,
+  );
+  assert.equal(currentPhase(items), '1');
+  assert.equal(currentPhase(items, deferred), '2A');
+  // A part that is not deferred keeps the parent open.
+  const open = parse(text.replace('- P1-09d, custom domain: deferred.\n', ''));
+  assert.equal(currentPhase(open.items, open.deferred), '1');
+});
+
+test('a deferred parent defers its sub-items too, and a later item is offered instead', () => {
+  const text = [
+    '## Deferred',
+    '',
+    '- P2A-01, first: deferred.',
+    '',
+    '## Phase checklists',
+    '',
+    '### Phase 2A · Comply',
+    '',
+    '- [ ] **P2A-01** First',
+    '  - [x] **P2A-01a** Part a',
+    '  - [ ] **P2A-01b** Part b',
+    '- [ ] **P2A-02** Second',
+  ].join('\n');
+  const { items, deferred } = parse(text);
+  const sub = items.find((i) => i.id === 'P2A-01b');
+  assert.equal(isDeferred(sub, items, deferred), true);
+  assert.equal(
+    isDeferred(
+      items.find((i) => i.id === 'P2A-02'),
+      items,
+      deferred,
+    ),
+    false,
+  );
+  assert.equal(currentPhase(items, deferred), '2A');
+});
+
+test('every id under Deferred in the real tracker is a checklist item', () => {
+  const { items, deferred } = parse(real);
+  for (const id of deferred)
+    assert.ok(
+      items.some((i) => i.id === id),
+      `${id} is deferred but is not a checklist item`,
+    );
 });

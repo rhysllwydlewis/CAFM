@@ -47,6 +47,7 @@ export function parse(text) {
   let section = '';
   let percent = null;
   let approved = null;
+  const deferred = new Set();
   for (const line of lines) {
     const gate = line.match(/<!-- approved-phase: (0|1|2A|2B|3|4|5) -->/);
     if (gate) approved = gate[1];
@@ -54,6 +55,9 @@ export function parse(text) {
       section = line.slice(3).trim();
       phase = null;
     }
+    // "- P1-13, ..." under "## Deferred": the owner has put this item off, so it doesn't hold its phase open.
+    const put = section === 'Deferred' && line.match(/^- (P(?:0|1|2A|2B|3|4|5)-\d{2}[a-z]?)[,:]/);
+    if (put) deferred.add(put[1]);
     const heading = line.match(PHASE_HEADING);
     if (heading && section === 'Phase checklists') phase = heading[1];
     const item = line.match(ITEM);
@@ -67,7 +71,7 @@ export function parse(text) {
     const pct = line.match(/\*\*About (\d+)%\*\*/);
     if (pct && percent === null) percent = Number(pct[1]);
   }
-  return { items, table, claims, percent, approved };
+  return { items, table, claims, percent, approved, deferred };
 }
 
 /** Progress weighted by each phase's planned length (doc 08). */
@@ -81,9 +85,23 @@ export function weightedPercent(items) {
   return Math.round((done / total) * 100);
 }
 
-/** The first phase with anything left to do. */
-export function currentPhase(items) {
-  return PHASES.find((p) => items.some((i) => i.phase === p.key && !i.sub && !i.done))?.key ?? null;
+/**
+ * True when the owner deferred this item, or it was split and everything still open in it is deferred. Such an item
+ * stays unticked (a tick must be true) but doesn't hold its phase open or get offered to the Builder.
+ */
+export function isDeferred(item, items, deferred = new Set()) {
+  if (item.done) return false;
+  if (deferred.has(item.id) || (item.sub && deferred.has(parentOf(item.id)))) return true;
+  const open = items.filter((s) => s.sub && parentOf(s.id) === item.id && !s.done);
+  return !item.sub && open.length > 0 && open.every((s) => deferred.has(s.id));
+}
+
+/** The first phase with anything left to do, leaving out deferred items. */
+export function currentPhase(items, deferred = new Set()) {
+  return (
+    PHASES.find((p) => items.some((i) => i.phase === p.key && !i.sub && !i.done && !isDeferred(i, items, deferred)))
+      ?.key ?? null
+  );
 }
 
 /** Problems with the tracker itself. Empty when it is consistent. */
@@ -293,14 +311,18 @@ async function main() {
     return;
   }
 
-  const { items, claims, approved } = parse(text);
-  const phase = currentPhase(items);
+  const { items, claims, approved, deferred } = parse(text);
+  const phase = currentPhase(items, deferred);
   const done = items.filter((i) => i.done).length;
   console.log(`Overall: about ${weightedPercent(items)}% (${done} of ${items.length} roadmap items).`);
   if (!phase) return console.log('Every phase is done.');
   // An item that was split shows its open sub-items instead of itself.
   const left = items.filter(
-    (i) => i.phase === phase && !i.done && !items.some((s) => s.sub && parentOf(s.id) === i.id),
+    (i) =>
+      i.phase === phase &&
+      !i.done &&
+      !isDeferred(i, items, deferred) &&
+      !items.some((s) => s.sub && parentOf(s.id) === i.id && !isDeferred(s, items, deferred)),
   );
   console.log(`Current phase: ${phase} (${left.length} items left). Approved to build: Phase ${approved}.`);
   if (phaseIndex(phase) > phaseIndex(approved)) {
