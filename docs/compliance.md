@@ -1,0 +1,45 @@
+# Compliance register
+
+The statutory compliance register records what has to be checked, where, how often and by whom, and the certificates and remedial actions that evidence it. It is Phase 2A item P2A-01; this page covers what is built so far (the data and API, P2A-01a).
+
+Everything is per organisation. Compliance types are copied into each organisation and edited there, never shared.
+
+## Concepts
+
+- **Compliance type**: a kind of check, such as gas safety or a fire risk assessment. It carries the legislation behind it, the nations it applies to (England, Wales, Scotland, Northern Ireland, or all four when none is chosen), how often it repeats in months, how many days before the date to warn, whether it applies to a place or to an asset, and which results a certificate can record.
+- **Requirement**: a type applied to one location, or to one asset at it, with a person responsible, a contractor's name and a first due date. A requirement can be marked **not applicable**, with a reason that is kept as evidence.
+- **Certificate**: the evidence a check was done: when it was issued, when it runs out, the result, the reference and who issued it. A certificate that finds defects creates a **remedial action** for each.
+- **Remedial action**: a defect to put right, with a severity (C1 danger present, C2 potentially dangerous, C3 improvement recommended, FI further investigation), a due date and a status (open, in progress, done or cancelled). If no due date is given it is set from the severity: C1 the day of the certificate, C2 and FI in 28 days, C3 in 180 days.
+
+## Status
+
+A requirement's status is worked out each time it is read, never stored, so a certificate that runs out turns the requirement overdue with nothing having to run.
+
+| Status | When |
+|---|---|
+| Compliant | The newest certificate is in date and passed, and no remedial action is open. |
+| Compliant with actions | In date, but remedial actions are still open. |
+| Due soon | The date is within the type's warning days, or there is no certificate yet and the first due date is still ahead. |
+| Overdue | The certificate has run out, the last check failed, or there is no certificate and the first due date has passed (or there is none). |
+| Not applicable | Marked as such, with a reason. |
+
+The newest certificate is the one with the latest issue date. A certificate runs to its own expiry date, or, when it has none, to the type's frequency after it was issued. A requirement with no certificate is never called compliant.
+
+## API
+
+All under `/api/compliance`. Reading needs `compliance.read`, changing needs `compliance.manage`, and every call needs the Compliance certificates feature (Starter plan and above). People limited to some sites only see and change requirements at those sites.
+
+| Call | Does |
+|---|---|
+| `GET/POST /types`, `PUT/DELETE /types/:id` | List, add, edit (with the version) and retire types. A type with active requirements can't be retired. |
+| `GET/POST /requirements`, `GET/PUT/DELETE /requirements/:id` | The register. Filter the list by `locationId`, `typeId` and `status`. Removing takes it off the register and keeps its history. |
+| `POST /requirements/:id/certificates` | Record a certificate, with its defects as `remedials`. |
+| `POST /requirements/:id/remedials` | Add a remedial action by hand. |
+| `GET /remedials` | Remedial actions across the register, filtered by `state` (open or closed) and `severity`. |
+| `PUT /remedials/:id` | Change a remedial action's status. |
+
+Every change is recorded in the audit log.
+
+## Not built yet
+
+The pre-built UK type library and demo data (P2A-01b), expiry alerts and work orders raised ahead of due dates (P2A-01c), the compliance matrix, certificate and remedial screens (P2A-01d), uploading the certificate file (with the Documents module, P2A-05) and reading certificates with AI (P2A-11).

@@ -36,6 +36,11 @@ export const PERMISSIONS = {
   'inspections.read': { module: 'inspections', label: 'See inspection forms and results' },
   'inspections.perform': { module: 'inspections', label: 'Carry out inspections and building rounds' },
   'inspections.manage': { module: 'inspections', label: 'Design inspection forms and schedule inspections' },
+  'compliance.read': { module: 'compliance', label: 'See the compliance register, certificates and remedial actions' },
+  'compliance.manage': {
+    module: 'compliance',
+    label: 'Manage compliance requirements, certificates and remedial actions',
+  },
   'costs.read': { module: 'finance', label: 'See costs and rates' },
   'costs.manage_rates': { module: 'finance', label: 'Set labour rates', admin: true },
   'time.record': { module: 'work_orders', label: 'Record time on work orders' },
@@ -78,6 +83,7 @@ const OPERATIONS: Permission[] = [
   'work_orders.read',
   'ppm.read',
   'inspections.read',
+  'compliance.read',
   'reports.read',
 ];
 
@@ -115,6 +121,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
       'ppm.manage',
       'inspections.manage',
       'inspections.perform',
+      'compliance.manage',
       'costs.read',
       'views.share',
       ...OPERATIONS,
@@ -178,7 +185,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
     key: 'compliance',
     name: 'Compliance / H&S Officer',
     description: 'Compliance, audits, incidents, permits and risk',
-    permissions: ['people.read', 'inspections.manage', 'inspections.perform', ...OPERATIONS],
+    permissions: ['people.read', 'inspections.manage', 'inspections.perform', 'compliance.manage', ...OPERATIONS],
     scope: 'all',
   },
   {
@@ -213,7 +220,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
     key: 'auditor',
     name: 'Auditor',
     description: 'Read-only compliance evidence',
-    permissions: ['locations.read', 'assets.read', 'ppm.read', 'inspections.read', 'reports.read'],
+    permissions: ['locations.read', 'assets.read', 'ppm.read', 'inspections.read', 'compliance.read', 'reports.read'],
     scope: 'all',
   },
   {
