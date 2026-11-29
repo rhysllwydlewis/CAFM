@@ -120,6 +120,8 @@ describe('demo reset', () => {
       expect(await db.locationPath.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.membershipSite.count({ where: { tenantId: tenant.id } })).toBe(0);
     } finally {
+      await db.complianceRemedial.deleteMany({ where: { tenantId: tenant.id } });
+      await db.complianceCertificate.deleteMany({ where: { tenantId: tenant.id } });
       await db.complianceRequirement.deleteMany({ where: { tenantId: tenant.id } });
       await db.complianceType.deleteMany({ where: { tenantId: tenant.id } });
       await db.moduleSetting.deleteMany({ where: { tenantId: tenant.id } });

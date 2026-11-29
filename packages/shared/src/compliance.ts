@@ -3,16 +3,14 @@ import { addMonths, daysBetween } from './ppm';
 
 const uuid = z.string().uuid();
 const shortText = (max: number) => z.string().trim().min(1).max(max);
-/** A real calendar day written 2026-12-01: 2026-02-30 and 2026-13-01 are refused, not moved to another day. */
-function isRealDay(value: string): boolean {
-  const [year, month, date] = value.split('-').map(Number) as [number, number, number];
-  const moved = new Date(Date.UTC(year, month - 1, date));
-  return moved.getUTCFullYear() === year && moved.getUTCMonth() === month - 1 && moved.getUTCDate() === date;
-}
+/** A real calendar day as YYYY-MM-DD, so 2026-02-30 and 2026-13-01 are refused instead of being shifted or crashing. */
 const day = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date in the form 2026-12-01.')
-  .refine(isRealDay, 'That is not a real date.');
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, 'Use a real date.');
 const version = z.number().int().positive();
 
 /** The nations a statutory duty can differ between (doc 02 § 6). An empty list means the whole of the UK. */
