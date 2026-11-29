@@ -14,6 +14,7 @@ import { LocationsModule } from './modules/locations/locations.module';
 import { HelpdeskModule } from './modules/helpdesk/helpdesk.module';
 import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
 import { MobileModule } from './modules/mobile/mobile.module';
+import { ComplianceModule } from './modules/compliance/compliance.module';
 import { PpmModule } from './modules/ppm/ppm.module';
 import { ViewsModule } from './modules/views/views.module';
 import { ReportsModule } from './modules/reports/reports.module';
@@ -36,6 +37,7 @@ import { RolesModule } from './modules/roles/roles.module';
     WorkOrdersModule,
     MobileModule,
     PpmModule,
+    ComplianceModule,
     ViewsModule,
     ReportsModule,
   ],

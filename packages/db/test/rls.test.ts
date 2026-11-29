@@ -1070,3 +1070,128 @@ it('has at least one policy on every table that has row-level security switched 
   // Row security on with no policy denies everything: a table that nothing can read or write.
   expect(rows.map((r) => r.table)).toEqual([]);
 });
+
+it('isolates the compliance register and refuses rows the API never produces', async () => {
+  for (const count of [
+    db.complianceType.count(),
+    db.complianceRequirement.count(),
+    db.complianceCertificate.count(),
+    db.complianceRemedial.count(),
+  ]) {
+    expect(await count).toBe(0);
+  }
+  const site = seedId('location:demo-estates:CDF');
+  const type = (data: object = {}) =>
+    withTenant(db, demo, (tx) =>
+      tx.complianceType.create({
+        data: {
+          tenantId: demo,
+          name: 'Check ' + randomUUID(),
+          discipline: 'Fire',
+          jurisdictions: [],
+          ...data,
+        } as never,
+      }),
+    );
+  const made = await type();
+  const requirement = await withTenant(db, demo, (tx) =>
+    tx.complianceRequirement.create({ data: { tenantId: demo, typeId: made.id, locationId: site } }),
+  );
+  const certificate = await withTenant(db, demo, (tx) =>
+    tx.complianceCertificate.create({
+      data: { tenantId: demo, requirementId: requirement.id, issuedOn: new Date('2026-11-01'), result: 'pass' },
+    }),
+  );
+  const remedial = await withTenant(db, demo, (tx) =>
+    tx.complianceRemedial.create({
+      data: {
+        tenantId: demo,
+        requirementId: requirement.id,
+        certificateId: certificate.id,
+        title: 'Fix',
+        severity: 'c2',
+        dueOn: new Date('2026-12-01'),
+      },
+    }),
+  );
+  try {
+    // Another organisation sees none of it and can change none of it.
+    expect(
+      await withTenant(db, starter, async (tx) => [
+        await tx.complianceType.count(),
+        await tx.complianceRequirement.count(),
+        await tx.complianceCertificate.count(),
+        await tx.complianceRemedial.count(),
+      ]),
+    ).toEqual([0, 0, 0, 0]);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.complianceType.updateMany({ where: { id: made.id }, data: { name: 'x' } }),
+      ),
+    ).toEqual({ count: 0 });
+    expect(
+      await withTenant(db, starter, (tx) => tx.complianceRemedial.deleteMany({ where: { id: remedial.id } })),
+    ).toEqual({ count: 0 });
+    // And it can't write a row for the demo estate, or point at its type or location.
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.complianceType.create({ data: { tenantId: demo, name: 'x', discipline: 'x' } }),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.complianceRequirement.create({ data: { tenantId: starter, typeId: made.id, locationId: site } }),
+      ),
+    ).rejects.toThrow(/Foreign key constraint/);
+
+    // The database refuses what the API never produces.
+    await expect(type({ appliesTo: 'room' })).rejects.toThrow(/compliance_type_applies_to_valid/);
+    await expect(type({ resultScheme: 'stars' })).rejects.toThrow(/compliance_type_result_scheme_valid/);
+    await expect(type({ frequencyMonths: 0 })).rejects.toThrow(/compliance_type_frequency_valid/);
+    await expect(type({ warnDays: 400 })).rejects.toThrow(/compliance_type_warn_valid/);
+    await expect(type({ jurisdictions: ['mars'] })).rejects.toThrow(/compliance_type_jurisdictions_valid/);
+    await expect(type({ name: ' ' })).rejects.toThrow(/compliance_type_text_valid/);
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.complianceRequirement.updateMany({ where: { id: requirement.id }, data: { notApplicable: true } }),
+      ),
+    ).rejects.toThrow(/compliance_requirement_na_valid/);
+    const certificateOf = (data: object) =>
+      withTenant(db, demo, (tx) =>
+        tx.complianceCertificate.create({
+          data: {
+            tenantId: demo,
+            requirementId: requirement.id,
+            issuedOn: new Date('2026-11-01'),
+            result: 'pass',
+            ...data,
+          } as never,
+        }),
+      );
+    await expect(certificateOf({ result: 'great' })).rejects.toThrow(/compliance_certificate_result_valid/);
+    await expect(certificateOf({ expiresOn: new Date('2026-10-01') })).rejects.toThrow(
+      /compliance_certificate_dates_valid/,
+    );
+    const remedialOf = (data: object) =>
+      withTenant(db, demo, (tx) =>
+        tx.complianceRemedial.create({
+          data: {
+            tenantId: demo,
+            requirementId: requirement.id,
+            title: 'x',
+            severity: 'c3',
+            dueOn: new Date('2026-12-01'),
+            ...data,
+          } as never,
+        }),
+      );
+    await expect(remedialOf({ severity: 'c4' })).rejects.toThrow(/compliance_remedial_severity_valid/);
+    await expect(remedialOf({ status: 'maybe' })).rejects.toThrow(/compliance_remedial_status_valid/);
+    await expect(remedialOf({ title: ' ' })).rejects.toThrow(/compliance_remedial_text_valid/);
+  } finally {
+    await withTenant(db, demo, async (tx) => {
+      await tx.complianceRequirement.delete({ where: { id: requirement.id } });
+      await tx.complianceType.delete({ where: { id: made.id } });
+    });
+  }
+});

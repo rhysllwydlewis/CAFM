@@ -16,6 +16,7 @@ export * from './mobile-sync';
 export * from './work-order-time';
 export * from './work-order-costs';
 export * from './work-order-forms';
+export * from './compliance';
 export * from './ppm';
 export * from './views';
 export * from './admin';
