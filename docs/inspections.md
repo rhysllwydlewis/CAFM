@@ -1,6 +1,6 @@
 # Inspections and audits
 
-Inspection forms and inspections, built in batches. This guide covers the data model and API (P2A-02a), and remedial actions and schedules (P2A-02b), and building rounds with checkpoints (P2A-02c). The screens follow.
+Inspection forms and inspections, built in batches. This guide covers the data model and API (P2A-02a), and remedial actions and schedules (P2A-02b), and building rounds with checkpoints (P2A-02c). The first screens (forms, starting and carrying out an inspection) are described under Screens; rounds on a phone follow.
 
 ## Forms
 
@@ -66,3 +66,14 @@ FM managers and Compliance officers manage; planners and technicians perform; au
 - A checkpoint's code is shown to managers only, because anyone who holds it could prove a visit from elsewhere. Checkpoints are retired, never deleted.
 - A hand-typed checkpoint needs a note, so a visit proved without a scan is visible as such.
 - A scan is recorded at the time the server receives it. Offline scanning with the phone's own clock comes with the mobile screens.
+
+## Screens
+
+Under **Inspections & audits** in the side menu (Professional plan and above, needs `inspections.read`):
+
+- `/app/inspections` lists inspections, filtered by status or "Assigned to me". Each row opens the inspection.
+- `/app/inspections/new` (managers) starts an inspection from a form and a place, with an optional date. The form is copied onto it.
+- `/app/inspections/[id]` shows the questions. Someone who can carry out inspections answers them (pass, fail, yes, no, not applicable, a number or a note), saves, and completes. Completing saves first, says which required questions are missing, and lists the actions raised for failed questions. A manager can cancel it. A completed or cancelled inspection is read-only.
+- `/app/inspections/forms` lists forms. `/app/inspections/forms/new` and `/app/inspections/forms/[id]` (managers) design one: sections of questions, each with an answer type, whether it is required, whether not applicable is allowed, and whether a fail needs a note, and how the form is marked. A question's key is made from its wording when it is first saved and never changes. A form can be retired from its page.
+
+Not yet on screen: the schedule, actions and rounds screens, an asset picker and assignee on the start form, and the phone layout for carrying out inspections and walking rounds.

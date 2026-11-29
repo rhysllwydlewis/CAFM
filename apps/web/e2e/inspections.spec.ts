@@ -33,7 +33,7 @@ test('designs a form, starts an inspection from it, answers it and completes it'
   await signInAs(page, 'manager');
   await page.goto('/app/inspections/forms/new');
   await page.getByLabel('Name', { exact: true }).fill(name);
-  await page.getByLabel('Question 1 in section 1').fill('Gutters clear');
+  await page.getByLabel('Question 1 in section 1', { exact: true }).fill('Gutters clear');
   await page.getByRole('button', { name: 'Save form' }).click();
   await expect(page.getByRole('link', { name })).toBeVisible();
 
@@ -57,7 +57,7 @@ test('designs a form, starts an inspection from it, answers it and completes it'
 test('keeps a requester out', async ({ page }) => {
   await signInAs(page, 'requester');
   await page.goto('/app/inspections');
-  await expect(page.getByRole('heading', { level: 1, name: 'Inspections and audits' })).toBeVisible();
+  await expect(page.getByText('Your role doesn’t include Inspections & audits')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Start an inspection' })).toHaveCount(0);
   await page.goto('/app/inspections/forms/new');
   await expect(page).toHaveURL(/\/app\/inspections$/);
