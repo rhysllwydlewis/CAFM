@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { PrismaClient } from '@fmstead/db';
+import { PrismaClient, withTenant } from '@fmstead/db';
 import { createTestAccount, createTestTenant, signIn, startApp } from './helpers';
 
 let app: NestExpressApplication;
@@ -45,6 +45,7 @@ async function fixture(plan = 'professional') {
     outsiderA: outsiderA!,
     site,
     techMembershipId: tech.memberships[0]!,
+    tenantId: mine.tenant.id,
     cleanup: async () => {
       await mine.cleanup();
       await other.cleanup();
@@ -164,6 +165,45 @@ describe('inspections', () => {
           }),
         )
         .expect(400);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('shows a technician only the inspections assigned to them, and records changed answers', async () => {
+    const f = await fixture();
+    try {
+      const form = (await f.officerA.post(templates).send(formBody()).expect(201)).body;
+      const mineRow = (
+        await f.officerA
+          .post(inspections)
+          .send({ templateId: form.id, locationId: f.site.id, assigneeId: f.techMembershipId })
+          .expect(201)
+      ).body;
+      const theirs = (
+        await f.officerA.post(inspections).send({ templateId: form.id, locationId: f.site.id }).expect(201)
+      ).body;
+      expect((await f.techA.get(inspections).expect(200)).body.map((r: { id: string }) => r.id)).toEqual([mineRow.id]);
+      await f.techA.get(`${inspections}/${theirs.id}`).expect(404);
+      await f.techA.get(`${inspections}/${mineRow.id}`).expect(200);
+      expect((await f.officerA.get(inspections).expect(200)).body).toHaveLength(2);
+
+      // Changing an answer already given leaves an audit event holding the old one.
+      const first = (
+        await f.techA
+          .put(`${inspections}/${mineRow.id}/answers`)
+          .send({ version: 1, answers: [{ key: 'closes', value: 'fail', note: 'Gap at the hinge' }] })
+          .expect(200)
+      ).body;
+      await f.techA
+        .put(`${inspections}/${mineRow.id}/answers`)
+        .send({ version: first.version, answers: [{ key: 'closes', value: 'pass' }] })
+        .expect(200);
+      const events = await withTenant(db, f.tenantId, (tx) =>
+        tx.auditEvent.findMany({ where: { action: 'inspection.answers_changed', entityId: mineRow.id } }),
+      );
+      expect(events).toHaveLength(1);
+      expect(JSON.stringify(events[0]!.changes)).toContain('Gap at the hinge');
     } finally {
       await f.cleanup();
     }

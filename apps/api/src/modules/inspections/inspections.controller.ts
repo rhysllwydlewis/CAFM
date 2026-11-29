@@ -29,10 +29,10 @@ import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, Tenan
 import type { AuthContext } from '../../core/session';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
-import { locationScope } from '../locations/location-tree';
 import { memberLabel, toInspection } from './inspections-records';
 import {
   missingInspection,
+  inspectionScope,
   missingTemplate,
   staleRecord,
   visibleLocation,
@@ -70,8 +70,7 @@ export class InspectionsController {
     return withTenant(this.db, tenantId, async (tx) => {
       const rows = await tx.inspection.findMany({
         where: {
-          tenantId,
-          location: locationScope(auth),
+          ...inspectionScope(auth),
           ...(status ? { status } : {}),
           ...(mine === '1' ? { assigneeId: memberId } : {}),
         },
@@ -90,7 +89,7 @@ export class InspectionsController {
     const { tenantId } = auth.membership!;
     return withTenant(this.db, tenantId, async (tx) => {
       const row = await tx.inspection.findFirst({
-        where: { tenantId, id, location: locationScope(auth) },
+        where: { ...inspectionScope(auth), id },
         include: { ...include, answers: true },
       });
       if (!row) throw missingInspection();
@@ -167,7 +166,23 @@ export class InspectionsController {
         if (!item) throw new UnprocessableEntityException(`There is no question ${answer.key} on this form.`);
         checkAnswer(item, answer.value ?? null, answer.number ?? null);
       }
+      const existing = new Map(
+        (await tx.inspectionAnswer.findMany({ where: { tenantId, inspectionId: id } })).map((a) => [a.itemKey, a]),
+      );
+      const changed: { key: string; before: { value: string | null; number: number | null; note: string | null } }[] =
+        [];
       for (const answer of input.answers) {
+        const previous = existing.get(answer.key);
+        if (previous) {
+          changed.push({
+            key: answer.key,
+            before: {
+              value: previous.value,
+              number: previous.numberValue === null ? null : Number(previous.numberValue),
+              note: previous.note,
+            },
+          });
+        }
         const data = {
           value: answer.value ?? null,
           numberValue: answer.number ?? null,
@@ -180,6 +195,19 @@ export class InspectionsController {
           create: { tenantId, inspectionId: id, itemKey: answer.key, ...data },
           update: data,
         });
+      }
+      if (changed.length) {
+        await audit(
+          tx,
+          auth,
+          {
+            action: 'inspection.answers_changed',
+            entityType: 'inspection',
+            entityId: id,
+            changes: { number: row.number, replaced: changed },
+          },
+          req.ip,
+        );
       }
       const updated = await tx.inspection.update({
         where: { id },
@@ -279,7 +307,7 @@ export class InspectionsController {
   /** The inspection if this person can work on it: in their sites, not finished, at the version they saw. */
   private async open(tx: Tx, auth: AuthContext, id: string, version: number) {
     const tenantId = auth.membership!.tenantId;
-    const row = await tx.inspection.findFirst({ where: { tenantId, id, location: locationScope(auth) } });
+    const row = await tx.inspection.findFirst({ where: { ...inspectionScope(auth), id } });
     if (!row) throw missingInspection();
     if (row.version !== version) throw staleRecord('inspection');
     if (row.status === 'completed' || row.status === 'cancelled') {

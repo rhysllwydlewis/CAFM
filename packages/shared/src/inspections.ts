@@ -168,8 +168,9 @@ export function scoreInspection(
   if (scoring === 'none' || possible === 0) {
     return { counted, points, possible, percent: null, outcome: 'not_scored', missing, failed };
   }
-  const percent = Math.round((points / possible) * 1000) / 10;
+  const exact = (points / possible) * 100;
+  const percent = Math.round(exact * 10) / 10;
   const outcome =
-    scoring === 'pass_fail' ? (failed.length === 0 ? 'pass' : 'fail') : percent >= passMarkPercent ? 'pass' : 'fail';
+    scoring === 'pass_fail' ? (failed.length === 0 ? 'pass' : 'fail') : exact >= passMarkPercent ? 'pass' : 'fail';
   return { counted, points, possible, percent, outcome, missing: [...new Set(missing)], failed };
 }

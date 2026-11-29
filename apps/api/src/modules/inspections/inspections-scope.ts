@@ -1,10 +1,23 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { withTenant, type PrismaClient, type Tx } from '@fmstead/db';
+import { withTenant, type Prisma, type PrismaClient, type Tx } from '@fmstead/db';
 import type { Permission } from '@fmstead/shared';
 import { loadAccess } from '../../core/access';
 import { assertAccess } from '../../core/auth.guards';
 import type { AuthContext } from '../../core/session';
+import { dataScope, visibleMembers } from '../../core/data-scope';
 import { locationScope } from '../locations/location-tree';
+
+/**
+ * An inspection is visible when its location is. Someone whose role is limited to their own records (or their
+ * team's) sees only the inspections assigned to them (or their team), as for work orders (doc 03).
+ */
+export function inspectionScope(auth: AuthContext): Prisma.InspectionWhereInput {
+  return {
+    tenantId: auth.membership!.tenantId,
+    location: locationScope(auth),
+    ...(dataScope(auth) === 'all' ? {} : { assignee: visibleMembers(auth) }),
+  };
+}
 
 /**
  * Serialises inspection writes for the organisation and rechecks the member's access and permission inside the

@@ -19,6 +19,20 @@ const sections: InspectionSection[] = [
 ];
 
 describe('scoreInspection', () => {
+  it('compares the pass mark before rounding the reported percentage', () => {
+    const wide: InspectionSection[] = [{ title: 'A', items: [item('a', { weight: 799 }), item('b', { weight: 200 })] }];
+    const result = scoreInspection(
+      wide,
+      [
+        { key: 'a', value: 'pass' },
+        { key: 'b', value: 'fail' },
+      ],
+      'score',
+      80,
+    );
+    expect(result).toMatchObject({ percent: 80, outcome: 'fail' });
+  });
+
   it('passes a pass-or-fail form only when nothing failed', () => {
     const ok = scoreInspection(
       sections,
