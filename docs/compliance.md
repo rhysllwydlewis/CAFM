@@ -25,7 +25,7 @@ A requirement's status is worked out each time it is read, never stored, so a ce
 |---|---|
 | Compliant | The newest certificate is in date and passed, and no remedial action is open. |
 | Compliant with actions | In date, but remedial actions are still open. |
-| Due soon | The date is within the type's warning days, or there is no certificate yet and the first due date is still ahead. |
+| Due soon | The date is within the type's warning days, or there is no certificate yet and the first due date is still ahead. Alerts and jobs for a first check wait until its due date is within the warning days. |
 | Overdue | The certificate has run out, the last check failed, or there is no certificate and the first due date has passed (or there is none). |
 | Not applicable | Marked as such, with a reason. |
 

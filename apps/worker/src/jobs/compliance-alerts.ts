@@ -8,6 +8,7 @@ import {
   type Tx,
 } from '@fmstead/db';
 import {
+  complianceNeedsAction,
   complianceStatus,
   localDate,
   REMEDIAL_OPEN,
@@ -69,15 +70,18 @@ async function alertBatch(tx: Tx, tenantId: string, today: string, after?: strin
       },
       today,
     );
-    return state.status === 'due_soon' || state.status === 'overdue' ? [{ row, state }] : [];
+    return complianceNeedsAction(state, row.type.warnDays, today) ? [{ row, state }] : [];
   });
   if (!due.length) return rows;
 
   const roles = await tx.role.findMany({
-    where: { tenantId, permissions: { hasEvery: ['compliance.manage', 'compliance.read'] } },
-    select: { key: true, scope: true },
+    where: { tenantId, permissions: { has: 'compliance.read' } },
+    select: { key: true, scope: true, permissions: true },
   });
   const scopes = new Map(roles.map(({ key, scope }) => [key, scope]));
+  const managers = new Set(
+    roles.filter(({ permissions }) => permissions.includes('compliance.manage')).map(({ key }) => key),
+  );
   const members = await tx.membership.findMany({
     where: { tenantId, status: 'active' },
     select: {
@@ -104,13 +108,14 @@ async function alertBatch(tx: Tx, tenantId: string, today: string, after?: strin
     const title = overdue ? 'Compliance check overdue' : 'Compliance check due soon';
     const body = `${row.type.name} for ${subject} is ${overdue ? 'overdue' : 'due'}${state.dueOn ? ` (${overdue ? 'was due' : 'due'} ${state.dueOn})` : ''}.`;
     const grants = ancestry.get(row.locationId);
-    const recipients = row.responsibleId
-      ? members.filter((m) => m.id === row.responsibleId)
-      : members.filter(
-          (m) =>
-            scopes.has(m.role) &&
-            (hasAllLocationAccess(m, scopes.get(m.role)) || m.sites.some(({ locationId }) => grants?.has(locationId))),
-        );
+    // The person responsible, or with nobody named the people who manage compliance, in both cases only those whose
+    // role can read compliance and who can see the place now (an assignment can outlive a change of site access).
+    const recipients = members.filter(
+      (m) =>
+        (row.responsibleId ? m.id === row.responsibleId : managers.has(m.role)) &&
+        scopes.has(m.role) &&
+        (hasAllLocationAccess(m, scopes.get(m.role)) || m.sites.some(({ locationId }) => grants?.has(locationId))),
+    );
     const rowsToAdd = recipients.map((m) => ({
       tenantId,
       recipientId: m.id,

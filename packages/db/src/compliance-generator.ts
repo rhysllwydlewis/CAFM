@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  complianceNeedsAction,
   complianceStatus,
   endOfLocalDay,
   REMEDIAL_OPEN,
@@ -81,13 +82,15 @@ export async function generateComplianceJobs(
         },
         today,
       );
-      if ((state.status !== 'due_soon' && state.status !== 'overdue') || row.workOrders.length) {
+      if (!complianceNeedsAction(state, row.type.warnDays, today) || row.workOrders.length) {
         result.skipped += 1;
         continue;
       }
       // The day the job is for: the date the check falls due (even once past, so a finished job that was not followed
-      // by a certificate is not raised again each day), or today when there is no date.
-      const dueOn = state.dueOn ?? today;
+      // by a certificate is not raised again each day). With no date at all it is the day the requirement was
+      // registered, which never changes, and the job is due today.
+      const dueOn = state.dueOn ?? dayOf(row.createdAt);
+      const fixOn = state.dueOn ?? today;
       if (
         await tx.workOrder.findFirst({
           where: { tenantId, complianceRequirementId: row.id, complianceDueOn: asDate(dueOn) },
@@ -127,7 +130,7 @@ export async function generateComplianceJobs(
           impact: 3,
           urgency: 3,
           priority: overdue ? 2 : 3,
-          fixDueAt: endOfLocalDay(dueOn, zone),
+          fixDueAt: endOfLocalDay(fixOn, zone),
           complianceRequirementId: row.id,
           complianceDueOn: asDate(dueOn),
           currency: 'GBP',

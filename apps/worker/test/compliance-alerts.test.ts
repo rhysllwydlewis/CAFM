@@ -179,3 +179,63 @@ it('does nothing for not-applicable requirements, for a plan without compliance,
     await other.cleanup();
   }
 });
+
+it('waits for the warning window on a first check, and does not raise an undated one again after its job closes', async () => {
+  const o = await organisation('professional');
+  try {
+    // First check due in a year with a 30-day warning window: nothing yet.
+    await owner.complianceRequirement.create({
+      data: {
+        ...o.where,
+        typeId: o.type.id,
+        locationId: o.site.id,
+        responsibleId: o.person.id,
+        firstDueOn: date(addDays(today(), 365)),
+      },
+    });
+    expect(await scanCompliance(db, o.tenant.id)).toEqual({ alerted: true, created: 0 });
+    expect(await withTenant(db, o.tenant.id, (tx) => tx.notification.count())).toBe(0);
+    // A requirement with no date at all is overdue, raised once, and stays quiet after its job is closed.
+    await owner.complianceRequirement.deleteMany({ where: o.where });
+    await owner.complianceRequirement.create({
+      data: { ...o.where, typeId: o.type.id, locationId: o.site.id, responsibleId: o.person.id },
+    });
+    expect(await scanCompliance(db, o.tenant.id)).toEqual({ alerted: true, created: 1 });
+    await owner.workOrder.updateMany({ where: o.where, data: { status: 'closed' } });
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    expect(await scanCompliance(db, o.tenant.id, tomorrow)).toEqual({ alerted: true, created: 0 });
+  } finally {
+    await o.cleanup();
+  }
+});
+
+it('does not tell a named person who cannot see the place', async () => {
+  const o = await organisation('professional');
+  let accountId: string | undefined;
+  try {
+    const account = await owner.account.create({
+      data: { name: 'Elsewhere', email: randomUUID() + '@test.example', passwordHash: 'fixture' },
+    });
+    await owner.role.create({
+      data: { ...o.where, key: 'viewer', name: 'Viewer', permissions: ['compliance.read'], scope: 'assigned_sites' },
+    });
+    accountId = account.id;
+    const other = await owner.membership.create({
+      data: { ...o.where, role: 'viewer', licence: 'full', accountId: account.id, locationScoped: true },
+    });
+    await owner.complianceRequirement.create({
+      data: {
+        ...o.where,
+        typeId: o.type.id,
+        locationId: o.site.id,
+        responsibleId: other.id,
+        firstDueOn: date(addDays(today(), 5)),
+      },
+    });
+    await scanCompliance(db, o.tenant.id);
+    expect(await withTenant(db, o.tenant.id, (tx) => tx.notification.count())).toBe(0);
+  } finally {
+    await o.cleanup();
+    if (accountId) await owner.account.delete({ where: { id: accountId } });
+  }
+});
