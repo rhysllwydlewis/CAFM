@@ -67,6 +67,7 @@ model Asset {
   complianceRequirements ComplianceRequirement[]
   notifications          Notification[]
   inspections            Inspection[]
+  inspectionSchedules    InspectionSchedule[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])

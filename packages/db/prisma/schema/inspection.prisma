@@ -1,22 +1,23 @@
 /// A reusable inspection or audit form: sections of questions, how it is scored and the pass mark. Starting an
 /// inspection copies the sections onto it, so editing a form never rewrites an inspection already done.
 model InspectionTemplate {
-  id              String       @id @default(uuid(7)) @db.Uuid
-  tenantId        String       @map("tenant_id") @db.Uuid
+  id              String               @id @default(uuid(7)) @db.Uuid
+  tenantId        String               @map("tenant_id") @db.Uuid
   name            String
   description     String?
   discipline      String?
   /// none, pass_fail (any failed question fails it) or score (weighted points against the pass mark).
-  scoring         String       @default("pass_fail")
-  passMarkPercent Int          @default(80) @map("pass_mark_percent")
+  scoring         String               @default("pass_fail")
+  passMarkPercent Int                  @default(80) @map("pass_mark_percent")
   /// The form: a list of { title, items: [{ key, label, kind, required, weight, allowNa, evidenceOnFail, guidance? }] }.
   sections        Json
-  active          Boolean      @default(true)
-  version         Int          @default(1)
-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tenant          Tenant       @relation(fields: [tenantId], references: [id])
+  active          Boolean              @default(true)
+  version         Int                  @default(1)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant          Tenant               @relation(fields: [tenantId], references: [id])
   inspections     Inspection[]
+  schedules       InspectionSchedule[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, name])
@@ -27,39 +28,44 @@ model InspectionTemplate {
 /// One inspection of a place (or an asset in it) against a form, with who does it and when. The form is copied onto it
 /// when it is created.
 model Inspection {
-  id              String             @id @default(uuid(7)) @db.Uuid
-  tenantId        String             @map("tenant_id") @db.Uuid
+  id              String              @id @default(uuid(7)) @db.Uuid
+  tenantId        String              @map("tenant_id") @db.Uuid
   number          String
-  templateId      String             @map("template_id") @db.Uuid
-  templateName    String             @map("template_name")
+  templateId      String              @map("template_id") @db.Uuid
+  templateName    String              @map("template_name")
   sections        Json
   scoring         String
-  passMarkPercent Int                @map("pass_mark_percent")
-  locationId      String             @map("location_id") @db.Uuid
-  assetId         String?            @map("asset_id") @db.Uuid
-  assigneeId      String?            @map("assignee_id") @db.Uuid
-  scheduledOn     DateTime?          @map("scheduled_on") @db.Date
+  passMarkPercent Int                 @map("pass_mark_percent")
+  locationId      String              @map("location_id") @db.Uuid
+  assetId         String?             @map("asset_id") @db.Uuid
+  assigneeId      String?             @map("assignee_id") @db.Uuid
+  scheduledOn     DateTime?           @map("scheduled_on") @db.Date
+  /// The schedule that raised it, if any. One inspection per schedule and day.
+  scheduleId      String?             @map("schedule_id") @db.Uuid
   /// scheduled, in_progress, completed or cancelled.
-  status          String             @default("scheduled")
-  startedAt       DateTime?          @map("started_at") @db.Timestamptz(3)
-  completedAt     DateTime?          @map("completed_at") @db.Timestamptz(3)
-  completedById   String?            @map("completed_by_id") @db.Uuid
+  status          String              @default("scheduled")
+  startedAt       DateTime?           @map("started_at") @db.Timestamptz(3)
+  completedAt     DateTime?           @map("completed_at") @db.Timestamptz(3)
+  completedById   String?             @map("completed_by_id") @db.Uuid
   /// Set when completed: pass, fail or not_scored, and the percentage where it is scored.
   outcome         String?
-  scorePercent    Decimal?           @map("score_percent") @db.Decimal(5, 1)
-  version         Int                @default(1)
-  createdById     String             @map("created_by_id") @db.Uuid
-  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tenant          Tenant             @relation(fields: [tenantId], references: [id])
-  template        InspectionTemplate @relation(fields: [tenantId, templateId], references: [tenantId, id])
-  location        Location           @relation(fields: [tenantId, locationId], references: [tenantId, id])
-  asset           Asset?             @relation(fields: [tenantId, assetId], references: [tenantId, id])
-  assignee        Membership?        @relation("InspectionAssignee", fields: [tenantId, assigneeId], references: [tenantId, id])
+  scorePercent    Decimal?            @map("score_percent") @db.Decimal(5, 1)
+  version         Int                 @default(1)
+  createdById     String              @map("created_by_id") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant          Tenant              @relation(fields: [tenantId], references: [id])
+  template        InspectionTemplate  @relation(fields: [tenantId, templateId], references: [tenantId, id])
+  location        Location            @relation(fields: [tenantId, locationId], references: [tenantId, id])
+  asset           Asset?              @relation(fields: [tenantId, assetId], references: [tenantId, id])
+  assignee        Membership?         @relation("InspectionAssignee", fields: [tenantId, assigneeId], references: [tenantId, id])
+  schedule        InspectionSchedule? @relation(fields: [tenantId, scheduleId], references: [tenantId, id])
   answers         InspectionAnswer[]
+  actions         InspectionAction[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
+  @@unique([tenantId, scheduleId, scheduledOn])
   @@index([tenantId, status, scheduledOn])
   @@index([tenantId, locationId])
   @@map("inspection")
@@ -83,4 +89,73 @@ model InspectionAnswer {
   @@unique([tenantId, id])
   @@unique([tenantId, inspectionId, itemKey])
   @@map("inspection_answer")
+}
+
+/// A recurring inspection: the form, the place, how often and how far ahead to raise each one. Inspections are
+/// raised from it by the worker, one per due day, and the days are worked out from the start date, so a late run
+/// never moves them.
+model InspectionSchedule {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  tenantId      String             @map("tenant_id") @db.Uuid
+  name          String
+  templateId    String             @map("template_id") @db.Uuid
+  locationId    String             @map("location_id") @db.Uuid
+  assetId       String?            @map("asset_id") @db.Uuid
+  assigneeId    String?            @map("assignee_id") @db.Uuid
+  /// day, week, month or year, and how many of them between inspections.
+  unit          String
+  intervalCount Int                @map("interval_count")
+  /// The first due day. Every later one is a whole number of intervals from it.
+  startOn       DateTime           @map("start_on") @db.Date
+  endsOn        DateTime?          @map("ends_on") @db.Date
+  /// How many days before the due day the inspection is raised.
+  leadDays      Int                @default(7) @map("lead_days")
+  active        Boolean            @default(true)
+  version       Int                @default(1)
+  createdById   String             @map("created_by_id") @db.Uuid
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant        Tenant             @relation(fields: [tenantId], references: [id])
+  template      InspectionTemplate @relation(fields: [tenantId, templateId], references: [tenantId, id])
+  location      Location           @relation(fields: [tenantId, locationId], references: [tenantId, id])
+  asset         Asset?             @relation(fields: [tenantId, assetId], references: [tenantId, id])
+  assignee      Membership?        @relation("InspectionScheduleAssignee", fields: [tenantId, assigneeId], references: [tenantId, id])
+  inspections   Inspection[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@index([tenantId, active])
+  @@map("inspection_schedule")
+}
+
+/// Something to put right that an inspection found: raised from a failed question when the inspection is completed,
+/// or added by hand. A question gives at most one action per inspection.
+model InspectionAction {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  tenantId     String      @map("tenant_id") @db.Uuid
+  inspectionId String      @map("inspection_id") @db.Uuid
+  /// The question it came from, empty for one added by hand.
+  itemKey      String?     @map("item_key")
+  title        String
+  description  String?
+  /// low, medium, high or urgent.
+  priority     String      @default("medium")
+  dueOn        DateTime    @map("due_on") @db.Date
+  assigneeId   String?     @map("assignee_id") @db.Uuid
+  /// open, in_progress, done or cancelled.
+  status       String      @default("open")
+  closedAt     DateTime?   @map("closed_at") @db.Timestamptz(3)
+  closedNote   String?     @map("closed_note")
+  version      Int         @default(1)
+  createdById  String      @map("created_by_id") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant       Tenant      @relation(fields: [tenantId], references: [id])
+  inspection   Inspection  @relation(fields: [tenantId, inspectionId], references: [tenantId, id], onDelete: Cascade)
+  assignee     Membership? @relation("InspectionActionAssignee", fields: [tenantId, assigneeId], references: [tenantId, id])
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, inspectionId, itemKey])
+  @@index([tenantId, status, dueOn])
+  @@map("inspection_action")
 }

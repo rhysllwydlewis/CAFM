@@ -1,6 +1,6 @@
 # Compliance register
 
-The statutory compliance register records what has to be checked, where, how often and by whom, and the certificates and remedial actions that evidence it. It is Phase 2A item P2A-01; this page covers what is built so far (the data and API, P2A-01a).
+The statutory compliance register records what has to be checked, where, how often and by whom, and the certificates and remedial actions that evidence it. It is Phase 2A item P2A-01; this page covers what is built so far (the data and API, P2A-01a, and the UK type library with demo data, P2A-01b).
 
 Everything is per organisation. Compliance types are copied into each organisation and edited there, never shared.
 
@@ -11,6 +11,12 @@ Everything is per organisation. Compliance types are copied into each organisati
 - **Certificate**: the evidence a check was done: when it was issued, when it runs out, the result, the reference and who issued it. A certificate that finds defects creates a **remedial action** for each.
 - **Remedial action**: a defect to put right, with a severity (C1 danger present, C2 potentially dangerous, C3 improvement recommended, FI further investigation), a due date and a status (open, in progress, done or cancelled). If no due date is given it is set from the severity: C1 the day of the certificate, C2 and FI in 28 days, C3 in 180 days.
 
+## UK type library
+
+Fifteen ready-made types cover the usual statutory checks: gas safety, EICR, PAT, fire risk assessment, fire alarm, emergency lighting, extinguishers, legionella risk assessment, asbestos re-inspection, LOLER (lifts, lifting equipment and lifting accessories), PSSR, lightning protection and the energy performance certificate. Each carries its legislation for England, Wales, Scotland and Northern Ireland, a usual interval and the results it records. The intervals are common practice, not a legal minimum in every case, so check them against your own risk assessments and edit the copy. The definitions are in `packages/shared/src/compliance-library.ts`.
+
+The demo organisation has the library installed, with requirements at Cardiff, Bristol and Manchester that show every status.
+
 ## Status
 
 A requirement's status is worked out each time it is read, never stored, so a certificate that runs out turns the requirement overdue with nothing having to run.
@@ -19,7 +25,7 @@ A requirement's status is worked out each time it is read, never stored, so a ce
 |---|---|
 | Compliant | The newest certificate is in date and passed, and no remedial action is open. |
 | Compliant with actions | In date, but remedial actions are still open. |
-| Due soon | The date is within the type's warning days, or there is no certificate yet and the first due date is still ahead. |
+| Due soon | The date is within the type's warning days, or there is no certificate yet and the first due date is still ahead. Alerts and jobs for a first check wait until its due date is within the warning days. |
 | Overdue | The certificate has run out, the last check failed, or there is no certificate and the first due date has passed (or there is none). |
 | Not applicable | Marked as such, with a reason. |
 
@@ -31,6 +37,7 @@ All under `/api/compliance`. Reading needs `compliance.read`, changing needs `co
 
 | Call | Does |
 |---|---|
+| `GET /types/library`, `POST /types/library/install` | List the UK library and copy entries into the organisation (all, or the `keys` given). Types it already has are skipped, even if renamed. |
 | `GET/POST /types`, `PUT/DELETE /types/:id` | List, add, edit (with the version) and retire types. A type with active requirements can't be retired. |
 | `GET/POST /requirements`, `GET/PUT/DELETE /requirements/:id` | The register. Filter the list by `locationId`, `typeId` and `status`. Removing takes it off the register and keeps its history. |
 | `POST /requirements/:id/certificates` | Record a certificate, with its defects as `remedials`. |
@@ -40,6 +47,13 @@ All under `/api/compliance`. Reading needs `compliance.read`, changing needs `co
 
 Every change is recorded in the audit log.
 
+## Alerts and jobs ahead of due dates
+
+A background job runs every morning at 06:30 UK time and, for each organisation with the Compliance certificates feature, looks at every active requirement that is not marked not applicable, whose type is active and whose place is open.
+
+- **Alerts.** A requirement that is due soon or overdue sends a notification to the person responsible. With nobody responsible, it goes to active people whose role can manage compliance and who can see the place. One notice goes out per person, requirement, due date and state, so nothing repeats each day, and a requirement that moves from due soon to overdue is announced again.
+- **Jobs.** If the organisation also has work orders, a requirement that is due soon or overdue gets a work order of type compliance, with the type's name and the place or asset in its title and the legislation and contractor in its description. It is left logged for someone to assign, because the person responsible is accountable for the requirement and not always someone who does jobs. Overdue checks are raised at priority 2 and due-soon ones at priority 3, and the fix-by time is the end of the due day at the site. One job is raised per requirement and due date, and none while an earlier one is still open, so a finished job that was not followed by a certificate does not come back every day. Recording the certificate moves the due date on.
+
 ## Not built yet
 
-The pre-built UK type library and demo data (P2A-01b), expiry alerts and work orders raised ahead of due dates (P2A-01c), the compliance matrix, certificate and remedial screens (P2A-01d), uploading the certificate file (with the Documents module, P2A-05) and reading certificates with AI (P2A-11).
+The compliance matrix, certificate and remedial screens (P2A-01d), uploading the certificate file (with the Documents module, P2A-05) and reading certificates with AI (P2A-11).

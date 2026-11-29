@@ -13,11 +13,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { nextNumber, Prisma, scopedLocations, withTenant, type Tx } from '@fmstead/db';
+import { INSPECTION_TIME_ZONE, nextNumber, Prisma, scopedLocations, withTenant, type Tx } from '@fmstead/db';
 import {
+  addDays,
   completeInspectionSchema,
   createInspectionSchema,
+  INSPECTION_ACTION_DUE_DAYS,
   INSPECTION_STATUSES,
+  localDate,
   saveInspectionAnswersSchema,
   scoreInspection,
   type InspectionItem,
@@ -30,7 +33,7 @@ import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, Tenan
 import type { AuthContext } from '../../core/session';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
-import { memberLabel, toInspection } from './inspections-records';
+import { memberLabel, toAction, toInspection } from './inspections-records';
 import {
   missingInspection,
   inspectionScope,
@@ -98,10 +101,17 @@ export class InspectionsController {
     return withTenant(this.db, tenantId, async (tx) => {
       const row = await tx.inspection.findFirst({
         where: { ...inspectionScope(auth), id },
-        include: { ...include, answers: true },
+        include: {
+          ...include,
+          answers: true,
+          actions: {
+            include: { assignee: memberLabel },
+            orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+          },
+        },
       });
       if (!row) throw missingInspection();
-      return toInspection(row, row.answers);
+      return { ...toInspection(row, row.answers), actions: row.actions.map((a) => toAction(a)) };
     });
   }
 
@@ -271,6 +281,13 @@ export class InspectionsController {
         },
         include: { ...include, answers: true },
       });
+      const raised = await raiseActions(
+        tx,
+        { tenantId, inspectionId: id, memberId: auth.membership!.id },
+        row.sections as unknown as InspectionSection[],
+        answers,
+        score.failed,
+      );
       await audit(
         tx,
         auth,
@@ -283,6 +300,7 @@ export class InspectionsController {
             outcome: score.outcome,
             scorePercent: score.percent,
             failed: score.failed.length,
+            actionsRaised: raised,
           },
         },
         req.ip,
@@ -343,4 +361,39 @@ function checkAnswer(item: InspectionItem, value: string | null, number: number 
   if (value !== null && !allowed.includes(value)) {
     throw new UnprocessableEntityException(`${item.label} accepts: ${allowed.join(', ')}.`);
   }
+}
+
+/**
+ * Raises an action for each failed question, due in the days allowed for a medium priority, with the note the
+ * inspector wrote as its description. A question that already has one (added by hand before completing) is left
+ * alone. Returns how many were raised.
+ */
+async function raiseActions(
+  tx: Tx,
+  input: { tenantId: string; inspectionId: string; memberId: string },
+  sections: InspectionSection[],
+  answers: { itemKey: string; note: string | null }[],
+  failed: string[],
+): Promise<number> {
+  if (!failed.length) return 0;
+  const { tenantId, inspectionId, memberId } = input;
+  const labels = new Map(sections.flatMap((section) => section.items).map((item) => [item.key, item.label]));
+  const notes = new Map(answers.map((answer) => [answer.itemKey, answer.note]));
+  const dueOn = new Date(
+    `${addDays(localDate(new Date(), INSPECTION_TIME_ZONE), INSPECTION_ACTION_DUE_DAYS.medium)}T00:00:00Z`,
+  );
+  const { count } = await tx.inspectionAction.createMany({
+    data: failed.map((key) => ({
+      tenantId,
+      inspectionId,
+      itemKey: key,
+      title: `Put right: ${labels.get(key) ?? key}`.slice(0, 200),
+      description: notes.get(key) ?? null,
+      priority: 'medium',
+      dueOn,
+      createdById: memberId,
+    })),
+    skipDuplicates: true,
+  });
+  return count;
 }

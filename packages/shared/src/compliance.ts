@@ -129,6 +129,16 @@ export function complianceStatus(input: ComplianceStatusInput, today: string): C
   return withActions('compliant', dueOn, 'in_date', input);
 }
 
+/**
+ * Whether a requirement's status calls for an alert or a job now: overdue, or due soon with the due day inside the
+ * type's warning window. A first check due further off than that still shows as due soon on the register but waits.
+ */
+export function complianceNeedsAction(state: ComplianceStatusResult, warnDays: number, today: string): boolean {
+  if (state.status === 'overdue') return true;
+  if (state.status !== 'due_soon') return false;
+  return !state.dueOn || daysBetween(today, state.dueOn) <= warnDays;
+}
+
 function withActions(
   status: 'compliant',
   dueOn: string | null,

@@ -9,8 +9,10 @@ export { hashToken, newToken } from './tokens';
 export { createTenant, listTenants, setTenantPlan, setTenantStatus } from './tenants';
 export { resetDemo, type DemoResetResult } from './demo-reset';
 export { seed, seedRoles } from './seed';
+export { seedCompliance } from './seed-compliance';
 export { nextNumber } from './numbering';
 export { eligibleTechnician, JOB_LICENCES } from './eligibility';
+export { generateComplianceJobs, type ComplianceGenerateResult } from './compliance-generator';
 export {
   generatePpm,
   PPM_TIME_ZONE,
@@ -19,6 +21,13 @@ export {
   startingPoint,
   type PpmGenerateResult,
 } from './ppm-generator';
+
+export {
+  dueDays,
+  generateInspections,
+  INSPECTION_TIME_ZONE,
+  type InspectionGenerateResult,
+} from './inspection-generator';
 
 export type Tx = Prisma.TransactionClient;
 
