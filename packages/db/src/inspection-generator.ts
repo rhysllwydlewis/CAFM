@@ -56,7 +56,7 @@ export async function generateInspections(
         template: { active: true },
         OR: [{ endsOn: null }, { endsOn: { gte: asDate(today) } }],
       },
-      include: { template: true, asset: { select: { status: true } } },
+      include: { template: true, asset: { select: { status: true, locationId: true } } },
       orderBy: { id: 'asc' },
       take: BATCH,
     });
@@ -73,7 +73,7 @@ export async function generateInspections(
 }
 
 type ScheduleRow = Prisma.InspectionScheduleGetPayload<{
-  include: { template: true; asset: { select: { status: true } } };
+  include: { template: true; asset: { select: { status: true; locationId: true } } };
 }>;
 
 /** Of these people, the ones still active whose role lets them carry out inspections. */
@@ -110,6 +110,8 @@ async function raiseFor(
     today,
   );
   if (!days.length || schedule.asset?.status === 'decommissioned') return;
+  // An asset that has moved to another location is no longer inspected under this schedule.
+  if (schedule.asset && schedule.asset.locationId !== schedule.locationId) return;
   const existing = new Set(
     (
       await tx.inspection.findMany({

@@ -129,6 +129,37 @@ describe('inspection actions', () => {
     }
   });
 
+  it('shows and lets a technician work an action given to them on an inspection that is not theirs', async () => {
+    const f = await fixture();
+    try {
+      const form = (await f.officerA.post(templates).send(formBody()).expect(201)).body;
+      const inspection = (
+        await f.officerA.post(inspections).send({ templateId: form.id, locationId: f.site.id }).expect(201)
+      ).body;
+      const given = (
+        await f.officerA
+          .post(actions)
+          .send({
+            inspectionId: inspection.id,
+            title: 'Replace the seal',
+            priority: 'high',
+            assigneeId: f.techMembershipId,
+          })
+          .expect(201)
+      ).body;
+      await f.officerA
+        .post(actions)
+        .send({ inspectionId: inspection.id, title: 'Not for the technician', priority: 'low' })
+        .expect(201);
+      const mine = (await f.techA.get(actions).expect(200)).body;
+      expect(mine.map((a: { id: string }) => a.id)).toEqual([given.id]);
+      await f.techA.put(`${actions}/${given.id}`).send({ version: given.version, status: 'in_progress' }).expect(200);
+      await f.outsiderA.get(actions).expect(200).expect([]);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('lets the assignee work an action, but only a manager change its priority, due day or owner', async () => {
     const f = await fixture();
     try {

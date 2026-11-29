@@ -29,7 +29,14 @@ import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, Tenan
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
 import { memberLabel, toAction } from './inspections-records';
-import { canPerform, inspectionScope, missingInspection, staleRecord, withInspectionWrite } from './inspections-scope';
+import {
+  actionScope,
+  canPerform,
+  inspectionScope,
+  missingInspection,
+  staleRecord,
+  withInspectionWrite,
+} from './inspections-scope';
 
 const include = {
   assignee: memberLabel,
@@ -66,8 +73,7 @@ export class InspectionActionsController {
     return withTenant(this.db, tenantId, async (tx) => {
       const rows = await tx.inspectionAction.findMany({
         where: {
-          tenantId,
-          inspection: inspectionScope(auth),
+          ...actionScope(auth),
           ...(status ? { status } : {}),
           ...(inspectionId ? { inspectionId } : {}),
           ...(mine === '1' ? { assigneeId: memberId } : {}),
@@ -151,7 +157,7 @@ export class InspectionActionsController {
       const tenantId = auth.membership!.tenantId;
       const memberId = auth.membership!.id;
       const before = await tx.inspectionAction.findFirst({
-        where: { tenantId, id, inspection: inspectionScope(auth) },
+        where: { ...actionScope(auth), id },
         include: { inspection: { select: { assigneeId: true } } },
       });
       if (!before) throw missingAction();

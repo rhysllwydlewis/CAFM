@@ -174,6 +174,48 @@ it('does not give the work to someone who has left, and skips a decommissioned a
   }
 });
 
+it('stops raising inspections for an asset that has moved to another location', async () => {
+  const org = await organisation('professional');
+  try {
+    const elsewhere = await owner.location.create({
+      data: { tenantId: org.tenant.id, code: 'OTHER', name: 'Other site', kind: 'site' },
+    });
+    const asset = await owner.asset.create({
+      data: {
+        tenantId: org.tenant.id,
+        locationId: org.location.id,
+        number: 'AST-2',
+        name: 'Boiler',
+        status: 'in_service',
+      },
+    });
+    await owner.inspectionSchedule.create({
+      data: {
+        tenantId: org.tenant.id,
+        name: 'Boiler',
+        templateId: org.template.id,
+        locationId: org.location.id,
+        assetId: asset.id,
+        unit: 'day',
+        intervalCount: 1,
+        startOn: asDate(today()),
+        leadDays: 0,
+        createdById: randomUUID(),
+      },
+    });
+    await owner.inspectionSchedule.update({ where: { id: org.schedule.id }, data: { active: false } });
+    await owner.asset.update({ where: { id: asset.id }, data: { locationId: elsewhere.id } });
+    expect(await generateInspectionsForTenant(db, org.tenant.id)).toMatchObject({ created: 0 });
+    await owner.asset.update({ where: { id: asset.id }, data: { locationId: org.location.id } });
+    expect(await generateInspectionsForTenant(db, org.tenant.id)).toMatchObject({ created: 1 });
+  } finally {
+    await owner.inspection.deleteMany({ where: { tenantId: org.tenant.id } });
+    await owner.inspectionSchedule.deleteMany({ where: { tenantId: org.tenant.id } });
+    await owner.asset.deleteMany({ where: { tenantId: org.tenant.id } });
+    await org.cleanup();
+  }
+});
+
 it('works out due days from the start date, keeps month ends, and caps one run', () => {
   const base = { endsOn: null, unit: 'month' as const, interval: 1 };
   // A schedule that started on the 31st falls on the last day of shorter months, and is back on the 31st after.
