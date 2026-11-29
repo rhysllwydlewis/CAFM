@@ -262,8 +262,40 @@ test('deferred items do not hold their phase open, and stay unticked', () => {
   assert.equal(currentPhase(open.items, open.deferred), '1');
 });
 
-test('the real tracker moves on to Phase 2A while the deferred items stay unticked', () => {
-  const { items, deferred } = parse(real);
+test('a deferred parent defers its sub-items too, and a later item is offered instead', () => {
+  const text = [
+    '## Deferred',
+    '',
+    '- P2A-01, first: deferred.',
+    '',
+    '## Phase checklists',
+    '',
+    '### Phase 2A · Comply',
+    '',
+    '- [ ] **P2A-01** First',
+    '  - [x] **P2A-01a** Part a',
+    '  - [ ] **P2A-01b** Part b',
+    '- [ ] **P2A-02** Second',
+  ].join('\n');
+  const { items, deferred } = parse(text);
+  const sub = items.find((i) => i.id === 'P2A-01b');
+  assert.equal(isDeferred(sub, items, deferred), true);
+  assert.equal(
+    isDeferred(
+      items.find((i) => i.id === 'P2A-02'),
+      items,
+      deferred,
+    ),
+    false,
+  );
   assert.equal(currentPhase(items, deferred), '2A');
-  assert.equal(items.find((i) => i.id === 'P1-13')?.done, false);
+});
+
+test('every id under Deferred in the real tracker is a checklist item', () => {
+  const { items, deferred } = parse(real);
+  for (const id of deferred)
+    assert.ok(
+      items.some((i) => i.id === id),
+      `${id} is deferred but is not a checklist item`,
+    );
 });

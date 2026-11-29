@@ -91,7 +91,7 @@ export function weightedPercent(items) {
  */
 export function isDeferred(item, items, deferred = new Set()) {
   if (item.done) return false;
-  if (deferred.has(item.id)) return true;
+  if (deferred.has(item.id) || (item.sub && deferred.has(parentOf(item.id)))) return true;
   const open = items.filter((s) => s.sub && parentOf(s.id) === item.id && !s.done);
   return !item.sub && open.length > 0 && open.every((s) => deferred.has(s.id));
 }
