@@ -3,8 +3,8 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
-import type { AdminUser, SiteAccessOverview } from '@fmstead/shared';
-import { adminWrite } from '@/lib/admin-client';
+import { ADMIN_USERS_PAGE_SIZE, type AdminUser, type AdminUsersPage, type SiteAccessOverview } from '@fmstead/shared';
+import { adminRead, adminWrite } from '@/lib/admin-client';
 import styles from '../admin.module.css';
 import { SiteAccessCard } from './site-access';
 import { UsernameAccountsCard } from './username-accounts';
@@ -31,7 +31,10 @@ function date(value: string | null) {
 }
 
 export function UsersManager({
-  users,
+  page,
+  pickers,
+  query,
+  includeDeactivated,
   roles,
   invites,
   canInvite,
@@ -40,7 +43,12 @@ export function UsersManager({
   canEditSiteAccess,
   canViewAs,
 }: {
-  users: AdminUser[];
+  /** The first page of the people the search finds. */
+  page: AdminUsersPage;
+  /** The first people in name order, for the pickers on this screen. */
+  pickers: AdminUser[];
+  query: string;
+  includeDeactivated: boolean;
   roles: RoleOption[];
   invites: PendingInvite[];
   canInvite: boolean;
@@ -56,14 +64,18 @@ export function UsersManager({
   const roleId = useId();
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState('');
-  const [showAll, setShowAll] = useState(false);
+  // Pages after the first, loaded with "Show more". A change made here reloads the first page, so they are dropped.
+  const [more, setMore] = useState<{ users: AdminUser[]; cursor: string | null }>();
+  const [loadingMore, setLoadingMore] = useState(false);
+  const rows = more ? [...page.users, ...more.users] : page.users;
+  const cursor = more ? more.cursor : page.nextCursor;
 
   async function run(action: () => Promise<unknown>, done: string): Promise<boolean> {
     setBusy(true);
     setFeedback(undefined);
     try {
       await action();
+      setMore(undefined);
       setFeedback({ text: done });
       router.refresh();
       return true;
@@ -86,11 +98,23 @@ export function UsersManager({
     if (sent) form.reset();
   }
 
-  const shown = users.filter((u) => {
-    if (!showAll && u.status !== 'active') return false;
-    const text = filter.trim().toLowerCase();
-    return !text || [u.name, u.email ?? '', u.username ?? ''].some((v) => v.toLowerCase().includes(text));
-  });
+  async function showMore() {
+    if (!cursor) return;
+    setLoadingMore(true);
+    try {
+      const next = await adminRead<AdminUsersPage>('/admin/users', {
+        q: query,
+        status: includeDeactivated ? 'all' : 'active',
+        limit: ADMIN_USERS_PAGE_SIZE,
+        after: cursor,
+      });
+      setMore((current) => ({ users: [...(current?.users ?? []), ...next.users], cursor: next.nextCursor }));
+    } catch (error) {
+      setFeedback({ text: error instanceof Error ? error.message : 'Could not load more people.', error: true });
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   return (
     <>
@@ -125,7 +149,7 @@ export function UsersManager({
           </form>
         </section>
       )}
-      <UsernameAccountsCard users={users} roles={roles} canCreate={!siteAccess.delegated} />
+      <UsernameAccountsCard users={pickers} roles={roles} canCreate={!siteAccess.delegated} />
       {feedback && (
         <p role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'field-error' : 'muted'}>
           {feedback.text}
@@ -177,25 +201,28 @@ export function UsersManager({
       <section className="card" aria-labelledby="people-title">
         <div className="card-h">
           <h2 className="card-t" id="people-title">
-            People ({shown.length})
+            People ({rows.length === page.total ? page.total : `${rows.length} of ${page.total}`})
           </h2>
         </div>
-        <div className="card-b row wrap g3">
+        <form className="card-b row wrap g3" method="get" role="search" aria-label="Find people">
           <label className="sr-only" htmlFor="user-filter">
             Search people
           </label>
           <TextInput
             id="user-filter"
+            name="q"
             type="search"
             placeholder="Name, email or username"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            defaultValue={query}
           />
           <label className="row g2">
-            <input type="checkbox" className="cb" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
+            <input type="checkbox" className="cb" name="all" value="1" defaultChecked={includeDeactivated} />
             Include deactivated
           </label>
-        </div>
+          <Button type="submit" variant="secondary">
+            Search
+          </Button>
+        </form>
         <div className={'card-b flush ' + styles.tableWrap}>
           <table className="tbl" aria-labelledby="people-title">
             <thead>
@@ -211,7 +238,7 @@ export function UsersManager({
               </tr>
             </thead>
             <tbody>
-              {shown.map((u) => {
+              {rows.map((u) => {
                 const self = u.membershipId === selfMembershipId;
                 return (
                   <tr key={u.membershipId}>
@@ -289,7 +316,7 @@ export function UsersManager({
                   </tr>
                 );
               })}
-              {!shown.length && (
+              {!rows.length && (
                 <tr>
                   <td colSpan={6} className="muted">
                     No one matches.
@@ -299,21 +326,26 @@ export function UsersManager({
             </tbody>
           </table>
         </div>
+        {cursor && (
+          <div className="card-b row g3">
+            <Button variant="secondary" disabled={loadingMore} onClick={showMore}>
+              {loadingMore ? 'Loading…' : 'Show more people'}
+            </Button>
+            <span className="faint sm">
+              Showing {rows.length} of {page.total}
+            </span>
+          </div>
+        )}
       </section>
       {canEditSiteAccess && (
         <SiteAccessCard
-          key={
-            users
-              .filter((u) => u.status === 'active')
-              .map((u) => u.membershipId)
-              .join() + siteAccess.members.map((m) => m.membershipId + m.restricted + m.locationIds.join()).join('|')
-          }
-          users={users}
+          key={siteAccess.areas.map((area) => area.id).join()}
+          users={pickers}
           overview={siteAccess}
           selfMembershipId={selfMembershipId}
         />
       )}
-      {canViewAs && <ViewAsCard users={users} selfMembershipId={selfMembershipId} />}
+      {canViewAs && <ViewAsCard users={pickers} selfMembershipId={selfMembershipId} />}
     </>
   );
 }

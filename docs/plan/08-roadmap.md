@@ -86,6 +86,12 @@ The product owner approved larger PRs for complete capabilities. The tracker sti
 - Passkeys (WebAuthn); SMS notifications; Teams/Slack notifications.
 - AI certificate reading (early AI feature, because it directly supports compliance).
 - **Cyber Essentials** certification.
+- **Phase 1 catalogue items deferred here** (product owner's decision of 29 Nov 2026, issue #123). They are marked Phase 1 in doc 02 but were never in the Phase 1 build plan, so they are chosen into Phase 2A batches one at a time rather than being owed:
+  - **Helpdesk:** automatic assignment rules (by category, location, skills, round-robin); guided triage scripts; announcements and banner messages to requesters; logging a request on behalf of someone, and VIP requesters; knowledge base answers before logging.
+  - **Work orders:** job templates and bulk create across sites; follow-on works; recall and callback tracking (first-time fix); root cause and failure codes; a quote-required flag; sub-tasks and multi-resource jobs; geo-verified arrival; risk assessment and RAMS acknowledgement as a step (with Permit to Work and RAMS above).
+  - **Locations:** site photos and documents (with the Documents module above).
+  - **Assets:** transfers, loans and check-out; linked documents such as O&M manuals (with the Documents module); reliability figures (MTBF, MTTR); F-Gas refrigerant fields.
+  - **Planned maintenance:** combining tasks into one visit (nested frequencies); grouping by route or contractor; missed-visit reasons; recording asset condition at each visit; drag to reschedule.
 
 ## Phase 2B · Commercial Operations
 

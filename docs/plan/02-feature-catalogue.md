@@ -5,6 +5,8 @@ The complete list of capabilities the Platform will provide, benchmarked against
 - **Phase**: when it is built: 0, 1, 2A, 2B, 3, 4 or 5 (see [08-roadmap](08-roadmap.md)).
 - **Tier**: lowest plan that includes it (see [07-monetisation](07-monetisation.md)). `F` Free · `S` Starter · `P` Professional · `E` Enterprise · `A` paid Add-on. Inline tags override the module default.
 
+Some features listed under Phase 1 modules were never in the Phase 1 build plan. The product owner deferred them to Phase 2A on 29 Nov 2026 (issue #123); the list is in [08-roadmap](08-roadmap.md) under Phase 2A.
+
 Every module is built on the shared platform services in §0, so every module automatically gets custom fields, configurable statuses and workflows, permissions, audit, attachments, comments, notifications, search, import/export, saved views and API access.
 
 ---

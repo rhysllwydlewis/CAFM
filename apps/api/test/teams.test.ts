@@ -48,7 +48,10 @@ describe('teams', () => {
 
   it('creates, renames, changes members of and deletes a team, with audit', async () => {
     const { agent } = await signIn(app, 'superuser@demo.example');
-    const people = (await agent.get('/api/admin/users').expect(200)).body as { membershipId: string; email: string }[];
+    const people = (await agent.get('/api/admin/users').expect(200)).body.users as {
+      membershipId: string;
+      email: string;
+    }[];
     const tom = people.find((p) => p.email === 'technician@demo.example')!;
     const hana = people.find((p) => p.email === 'helpdesk@demo.example')!;
     const created = await agent

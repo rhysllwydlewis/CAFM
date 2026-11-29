@@ -8,7 +8,7 @@ The Super User console lives at `/app/admin`. It has the overview, users and lic
 
 ## Users and licences
 
-`GET /api/admin/users` (needs `people.manage`) lists everyone in the organisation with role, licence, status and last sign-in. The screen changes things through the existing endpoints, so the same guard rails apply:
+`GET /api/admin/users` (needs `people.manage`) lists the people in the organisation with role, licence, status and last sign-in, one page at a time in name order: `q` (name, email or username), `status` (`active` or `all`), `limit` (up to 200, default 50) and `after` (the `nextCursor` of the page before). It returns `{ users, total, nextCursor }`; `total` counts everyone who matches. The Users screen shows 50 at a time with a search and **Show more people**, and its pickers, the team member picker and the audit log's Who filter search the server as you type. `GET /api/people` takes the same parameters and reports the total and next cursor in the `X-Total-Count` and `X-Next-Cursor` headers. One person's site limit is read at `GET /api/admin/site-access/:membershipId`. The screen changes things through the existing endpoints, so the same guard rails apply:
 
 - `POST /api/people/invites` and `DELETE /api/people/invites/:id` (`people.invite`): invite and withdraw.
 - `PATCH /api/people/:membershipId` (`people.manage`): change role, or deactivate and reactivate. You can't change yourself, grant more than you hold, or remove the last active Super User, and a full licence needs a free seat on the plan.

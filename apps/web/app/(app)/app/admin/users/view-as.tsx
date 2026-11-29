@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Button, Field, TextInput } from '@fmstead/ui';
 import type { AdminUser } from '@fmstead/shared';
+import { PersonSelect } from '@/components/person-select';
 import { adminWrite } from '@/lib/admin-client';
 import styles from '../admin.module.css';
 
@@ -13,9 +14,6 @@ import styles from '../admin.module.css';
 export function ViewAsCard({ users, selfMembershipId }: { users: AdminUser[]; selfMembershipId: string }) {
   const personId = useId();
   const reasonId = useId();
-  const people = users.filter(
-    (u) => u.status === 'active' && u.membershipId !== selfMembershipId && u.role !== 'super_user',
-  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -49,16 +47,14 @@ export function ViewAsCard({ users, selfMembershipId }: { users: AdminUser[]; se
           recorded in the audit log with your reason.
         </p>
         <Field label="Person" htmlFor={personId}>
-          <select className={styles.control} id={personId} name="person" required defaultValue="">
-            <option value="" disabled>
-              Choose a person
-            </option>
-            {people.map((u) => (
-              <option key={u.membershipId} value={u.membershipId}>
-                {u.name} ({u.roleLabel})
-              </option>
-            ))}
-          </select>
+          <PersonSelect
+            id={personId}
+            name="person"
+            required
+            selectClassName={styles.control}
+            initial={users}
+            accept={(u) => u.membershipId !== selfMembershipId && u.role !== 'super_user'}
+          />
         </Field>
         <Field label="Reason" htmlFor={reasonId}>
           <TextInput

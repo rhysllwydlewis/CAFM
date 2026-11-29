@@ -72,7 +72,8 @@ describe('the team data scope', () => {
         const { agent } = await signIn(app, me.email, password);
         for (const path of ['/api/admin/users', '/api/people']) {
           const res = await agent.get(path).expect(200);
-          const emails = res.body.map((u: { email: string }) => u.email).sort();
+          const list: { email: string }[] = Array.isArray(res.body) ? res.body : res.body.users;
+          const emails = list.map((u) => u.email).sort();
           expect(emails).toEqual([me.email, mate.email].sort());
           expect(emails).not.toContain(stranger.email);
         }
