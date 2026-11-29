@@ -4,6 +4,13 @@ import { seedId } from './ids';
 import { generateInspections, INSPECTION_TIME_ZONE } from './inspection-generator';
 import { nextNumber } from './numbering';
 
+const STOPS = [
+  ['plant-room', 'Plant room door', 'Check it is locked and the room is clear of stored items.', true],
+  ['car-park', 'Car park gate', 'Gate closes and latches, and the lighting is on.', true],
+  ['fire-panel', 'Fire alarm panel', 'No faults or alarms showing.', true],
+  ['roof-hatch', 'Roof hatch', 'Only if it is safe and dry. Check the hatch is secured.', false],
+] as const;
+
 const item = (key: string, label: string, kind: 'pass_fail' | 'yes_no' | 'number', evidenceOnFail = false) => ({
   key,
   label,
@@ -142,5 +149,86 @@ export async function seedInspections(db: PrismaClient): Promise<void> {
       });
     }
     await generateInspections(tx, { tenantId, today, scheduleId });
+    await seedRound(tx, { tenantId, location, technician, officer, today });
   });
+}
+
+/** An evening round at Cardiff with four checkpoints, one walk finished yesterday and a walk in progress today. */
+async function seedRound(
+  tx: Prisma.TransactionClient,
+  input: { tenantId: string; location: string; technician: string; officer: string; today: string },
+): Promise<void> {
+  const { tenantId, location, technician, officer, today } = input;
+  const slug = 'demo-estates';
+  const roundId = seedId(`inspection-round:${slug}:evening`);
+  await tx.inspectionRound.upsert({
+    where: { id: roundId },
+    create: {
+      id: roundId,
+      tenantId,
+      name: 'Evening security and safety round, Cardiff',
+      description: 'A walk of the site before it is locked up.',
+      locationId: location,
+      assigneeId: technician,
+      createdById: officer,
+    },
+    update: {},
+  });
+  const stops: { id: string; label: string; required: boolean }[] = [];
+  for (const [index, [key, label, instructions, required]] of STOPS.entries()) {
+    const id = seedId(`round-checkpoint:${slug}:${key}`);
+    stops.push({ id, label, required });
+    await tx.roundCheckpoint.upsert({
+      where: { id },
+      create: {
+        id,
+        tenantId,
+        roundId,
+        label,
+        instructions,
+        required,
+        // Fixed, so a label printed from the demo keeps working after a reseed.
+        code: seedId(`round-code:${slug}:${key}`).replace(/-/g, ''),
+        position: index,
+      },
+      update: {},
+    });
+  }
+  const snapshot = stops.map((s, position) => ({ ...s, position }));
+  const yesterday = addDays(today, -1);
+  const walks = [
+    { key: 'done', status: 'completed', at: `${yesterday}T18:00:00Z`, scanned: stops.length, issue: 'car-park' },
+    { key: 'open', status: 'in_progress', at: `${today}T06:00:00Z`, scanned: 2, issue: null },
+  ] as const;
+  for (const walk of walks) {
+    const id = seedId(`round-run:${slug}:${walk.key}`);
+    if (await tx.inspectionRoundRun.findFirst({ where: { tenantId, id }, select: { id: true } })) continue;
+    await tx.inspectionRoundRun.create({
+      data: {
+        id,
+        tenantId,
+        roundId,
+        roundName: 'Evening security and safety round, Cardiff',
+        locationId: location,
+        checkpoints: snapshot,
+        status: walk.status,
+        startedById: technician,
+        startedAt: new Date(walk.at),
+        endedAt: walk.status === 'completed' ? new Date(yesterday + 'T18:25:00Z') : null,
+        scans: {
+          create: stops.slice(0, walk.scanned).map((stop, index) => ({
+            checkpointId: stop.id,
+            method: index % 2 === 0 ? 'qr' : 'nfc',
+            outcome: walk.issue && stop.id === seedId(`round-checkpoint:${slug}:${walk.issue}`) ? 'issue' : 'ok',
+            note:
+              walk.issue && stop.id === seedId(`round-checkpoint:${slug}:${walk.issue}`)
+                ? 'Gate latch sticks; the chain is slack'
+                : null,
+            scannedAt: new Date(new Date(walk.at).getTime() + (index + 1) * 5 * 60_000),
+            scannedById: technician,
+          })),
+        },
+      },
+    });
+  }
 }

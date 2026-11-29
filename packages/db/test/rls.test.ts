@@ -1365,3 +1365,120 @@ it('isolates inspection schedules and actions and refuses rows the API never pro
     });
   }
 });
+
+it('isolates building rounds, checkpoints, walks and scans and refuses rows the API never produces', async () => {
+  for (const count of [
+    db.inspectionRound.count(),
+    db.roundCheckpoint.count(),
+    db.inspectionRoundRun.count(),
+    db.roundScan.count(),
+  ]) {
+    expect(await count).toBe(0);
+  }
+  const site = seedId('location:demo-estates:CDF');
+  const member = seedId('membership:demo-estates:technician');
+  const round = (tenantId: string, data: Record<string, unknown> = {}) =>
+    withTenant(db, tenantId, (tx) =>
+      tx.inspectionRound.create({
+        data: {
+          tenantId,
+          name: `RLS round ${randomUUID()}`,
+          locationId: site,
+          createdById: randomUUID(),
+          ...data,
+        } as never,
+      }),
+    );
+  let roundId: string | undefined;
+  try {
+    await expect(round(starter)).rejects.toThrow();
+    await expect(round(demo, { name: ' ' })).rejects.toThrow(/inspection_round_name_valid/);
+    const row = await round(demo);
+    roundId = row.id;
+    expect(await withTenant(db, starter, (tx) => tx.inspectionRound.count())).toBe(0);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.inspectionRound.updateMany({ where: { id: row.id }, data: { name: 'x' } }),
+      ),
+    ).toEqual({ count: 0 });
+
+    const stop = (tenantId: string, data: Record<string, unknown> = {}) =>
+      withTenant(db, tenantId, (tx) =>
+        tx.roundCheckpoint.create({
+          data: {
+            tenantId,
+            roundId: row.id,
+            label: 'Gate',
+            code: randomUUID().replace(/-/g, ''),
+            position: 0,
+            ...data,
+          } as never,
+        }),
+      );
+    await expect(stop(starter)).rejects.toThrow();
+    await expect(stop(demo, { label: ' ' })).rejects.toThrow(/round_checkpoint_label_valid/);
+    await expect(stop(demo, { code: 'short' })).rejects.toThrow(/round_checkpoint_code_valid/);
+    await expect(stop(demo, { position: -1 })).rejects.toThrow(/round_checkpoint_position_valid/);
+    const checkpoint = await stop(demo);
+    // A code identifies one checkpoint in the organisation.
+    await expect(stop(demo, { code: checkpoint.code })).rejects.toThrow();
+    expect(await withTenant(db, starter, (tx) => tx.roundCheckpoint.count())).toBe(0);
+
+    const run = (tenantId: string, data: Record<string, unknown> = {}) =>
+      withTenant(db, tenantId, (tx) =>
+        tx.inspectionRoundRun.create({
+          data: {
+            tenantId,
+            roundId: row.id,
+            roundName: 'R',
+            locationId: site,
+            checkpoints: [],
+            startedById: member,
+            ...data,
+          } as never,
+        }),
+      );
+    await expect(run(starter)).rejects.toThrow();
+    await expect(run(demo, { status: 'paused', endedAt: new Date() })).rejects.toThrow(
+      /inspection_round_run_status_valid/,
+    );
+    // A finished walk has an end time and an open one has none.
+    await expect(run(demo, { status: 'completed' })).rejects.toThrow(/inspection_round_run_ended_valid/);
+    await expect(run(demo, { endedAt: new Date() })).rejects.toThrow(/inspection_round_run_ended_valid/);
+    const walk = await run(demo);
+    expect(await withTenant(db, starter, (tx) => tx.inspectionRoundRun.count())).toBe(0);
+
+    const scan = (tenantId: string, data: Record<string, unknown> = {}) =>
+      withTenant(db, tenantId, (tx) =>
+        tx.roundScan.create({
+          data: {
+            tenantId,
+            runId: walk.id,
+            checkpointId: checkpoint.id,
+            method: 'qr',
+            scannedById: member,
+            ...data,
+          } as never,
+        }),
+      );
+    await expect(scan(starter)).rejects.toThrow();
+    await expect(scan(demo, { method: 'telepathy' })).rejects.toThrow(/round_scan_method_valid/);
+    await expect(scan(demo, { outcome: 'maybe' })).rejects.toThrow(/round_scan_outcome_valid/);
+    await expect(scan(demo, { method: 'manual' })).rejects.toThrow(/round_scan_manual_note_valid/);
+    await scan(demo);
+    // A checkpoint is scanned once in a walk.
+    await expect(scan(demo)).rejects.toThrow();
+    expect(await withTenant(db, starter, (tx) => tx.roundScan.count())).toBe(0);
+    expect(await withTenant(db, starter, (tx) => tx.roundScan.updateMany({ data: { note: 'x' } }))).toEqual({
+      count: 0,
+    });
+  } finally {
+    await withTenant(db, demo, async (tx) => {
+      if (roundId) {
+        await tx.roundScan.deleteMany({ where: { run: { roundId } } });
+        await tx.inspectionRoundRun.deleteMany({ where: { roundId } });
+        await tx.inspectionRound.delete({ where: { id: roundId } });
+      }
+    });
+  }
+});

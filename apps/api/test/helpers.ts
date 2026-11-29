@@ -83,6 +83,10 @@ export async function createTestTenant(db: PrismaClient, plan = 'starter') {
       await owner.workOrder.deleteMany({ where });
       await owner.checklistTemplate.deleteMany({ where });
       await owner.savedView.deleteMany({ where });
+      await owner.roundScan.deleteMany({ where });
+      await owner.inspectionRoundRun.deleteMany({ where });
+      await owner.roundCheckpoint.deleteMany({ where });
+      await owner.inspectionRound.deleteMany({ where });
       await owner.inspection.deleteMany({ where });
       await owner.inspectionSchedule.deleteMany({ where });
       await owner.inspectionTemplate.deleteMany({ where });
