@@ -54,14 +54,14 @@ export function InspectionForm({
   async function save(): Promise<number> {
     const body = {
       version,
-      answers: Object.values(answers)
-        .filter((a) => a.value !== null || a.number !== null || (a.note ?? '').trim())
-        .map((a) => ({
-          key: a.key,
-          ...(a.value ? { value: a.value } : {}),
-          ...(a.number !== null ? { number: a.number } : {}),
-          ...((a.note ?? '').trim() ? { note: (a.note ?? '').trim() } : {}),
-        })),
+      // Every answer in state was either saved before or touched, so a blank one is sent too: the API replaces
+      // an answer with what it is given, and leaving it out would keep the old value after the person cleared it.
+      answers: Object.values(answers).map((a) => ({
+        key: a.key,
+        ...(a.value ? { value: a.value } : {}),
+        ...(a.number !== null ? { number: a.number } : {}),
+        ...((a.note ?? '').trim() ? { note: (a.note ?? '').trim() } : {}),
+      })),
     };
     const next = await helpdeskWrite<{ version: number }>(`/inspections/${id}/answers`, body, 'PUT');
     setVersion(next.version);

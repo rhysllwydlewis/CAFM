@@ -47,6 +47,17 @@ test('designs a form, starts an inspection from it, answers it and completes it'
   await page.getByRole('button', { name: 'Complete inspection' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
 
+  // An answer that is cleared and saved stays cleared after a reload.
+  const note = page.getByLabel('Note for Gutters clear');
+  await note.fill('Leaves in the gutter');
+  await page.getByRole('button', { name: 'Save answers' }).click();
+  await expect(page.getByText('Answers saved.')).toBeVisible();
+  await note.fill('');
+  await page.getByRole('button', { name: 'Save answers' }).click();
+  await expect(page.getByText('Answers saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Note for Gutters clear')).toHaveValue('');
+
   await page.getByLabel('Pass', { exact: true }).check();
   await page.getByRole('button', { name: 'Complete inspection' }).click();
   await expect(page.getByText('Completed', { exact: false }).first()).toBeVisible();
