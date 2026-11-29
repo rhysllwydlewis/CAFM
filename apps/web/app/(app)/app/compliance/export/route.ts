@@ -51,6 +51,9 @@ export async function GET() {
       .map(cell)
       .join(',');
   });
+  // The API returns at most 1000 requirements. Say so in the file rather than hand over a pack that looks complete.
+  if (rows.length >= 1000)
+    lines.push(cell('The register was cut at 1000 requirements, so the rest are not in this file.'));
   return new Response([head.map(cell).join(','), ...lines].join('\r\n') + '\r\n', {
     headers: {
       'content-type': 'text/csv; charset=utf-8',

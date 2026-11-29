@@ -88,7 +88,7 @@ export function RequirementForm({ types, places, assets }: Props) {
           </select>
         </label>
         {forAsset && (
-          <label className="field">
+          <label className="field" key={locationId}>
             <span className="label">Asset</span>
             <select className={styles.control} name="assetId" required>
               <option value="">Choose an asset</option>
@@ -113,6 +113,17 @@ export function RequirementForm({ types, places, assets }: Props) {
           <input className={styles.control} name="notes" maxLength={2000} />
         </label>
       </div>
+      {places.length === 0 && (
+        <p className="sm field-error" role="alert">
+          No places to choose from. Adding a requirement needs permission to see places.
+        </p>
+      )}
+      {forAsset && locationId && here.length === 0 && (
+        <p className="sm muted">No assets to choose at that place, so this check cannot be added there yet.</p>
+      )}
+      {(places.length >= 100 || assets.length >= 100) && (
+        <p className="sm muted">Only the first 100 places and assets are listed.</p>
+      )}
       <label className="row g2">
         <input type="checkbox" checked={na} onChange={(e) => setNa(e.target.checked)} />
         <span>This check does not apply here</span>

@@ -10,7 +10,9 @@ const monthName = (key: string) =>
 /** Requirements by the month their next check falls due, soonest first. Overdue ones come first, then those without a date. */
 export function ComplianceCalendar({ requirements }: { requirements: ComplianceRequirementRecord[] }) {
   const live = requirements.filter((item) => item.status !== 'not_applicable');
-  const overdue = live.filter((item) => item.status === 'overdue');
+  const overdue = live
+    .filter((item) => item.status === 'overdue')
+    .sort((a, b) => (a.dueOn ?? '').localeCompare(b.dueOn ?? ''));
   const groups = new Map<string, ComplianceRequirementRecord[]>();
   for (const item of live
     .filter((i) => i.status !== 'overdue' && i.dueOn)

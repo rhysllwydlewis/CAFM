@@ -40,7 +40,10 @@ export async function complianceChoices() {
     apiGet('/assets?limit=100').then((r) => (r.ok ? (r.json() as Promise<AssetPage>) : null)),
   ]);
   return {
-    places: (places?.items ?? []).map((item) => ({ id: item.id, name: item.name })),
+    places: (places?.items ?? []).map((item) => ({
+      id: item.id,
+      name: item.code ? `${item.name} (${item.code})` : item.name,
+    })),
     assets: (assets?.items ?? []).map((item) => ({
       id: item.id,
       name: `${item.number} ${item.name}`,
