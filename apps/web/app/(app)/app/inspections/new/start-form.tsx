@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
@@ -42,7 +43,7 @@ export function StartForm({
   if (!templates.length) {
     return (
       <p className="card card-b muted">
-        There are no inspection forms yet. <a href="/app/inspections/forms/new">Design one first.</a>
+        There are no inspection forms yet. <Link href="/app/inspections/forms/new">Design one first.</Link>
       </p>
     );
   }

@@ -60,8 +60,19 @@ export const inspectionList = (status?: string, mine?: boolean) => {
   return read<InspectionSummary[]>('/inspections' + (search.size ? '?' + search : ''));
 };
 export const inspectionTemplates = () => read<InspectionTemplateRecord[]>('/inspections/templates');
-export const inspectionPlaces = async () =>
-  (await read<{ items: PlaceOption[] }>('/locations?limit=100')).items.map(({ id, name }) => ({ id, name }));
+/** Every place the person can see, following the API's pages (it returns at most 100 at a time). */
+export async function inspectionPlaces(): Promise<PlaceOption[]> {
+  const places: PlaceOption[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < 20; page++) {
+    const query: string = '/locations?limit=100' + (after ? `&after=${encodeURIComponent(after)}` : '');
+    const body: { items: PlaceOption[]; nextCursor: string | null } = await read(query);
+    places.push(...body.items.map(({ id, name }) => ({ id, name })));
+    if (!body.nextCursor) break;
+    after = body.nextCursor;
+  }
+  return places;
+}
 
 async function readOne<T>(path: string): Promise<T | null> {
   const response = await apiGet(path);
