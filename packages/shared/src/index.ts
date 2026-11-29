@@ -27,3 +27,4 @@ export * from './branding';
 export * from './security';
 export * from './username';
 export * from './imports';
+export * from './compliance-library';

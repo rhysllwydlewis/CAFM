@@ -14,14 +14,28 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { withTenant } from '@fmstead/db';
-import { complianceTypeSchema, updateComplianceTypeSchema } from '@fmstead/shared';
+import { withTenant, type Tx } from '@fmstead/db';
+import { z } from 'zod';
+import { COMPLIANCE_UK_LIBRARY, complianceTypeSchema, updateComplianceTypeSchema } from '@fmstead/shared';
 import { audit } from '../../core/audit';
 import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
 import { toType } from './compliance-records';
 import { missingType, staleRecord, withComplianceWrite } from './compliance-scope';
+
+const installSchema = z.object({ keys: z.array(z.string().min(1).max(60)).max(100).optional() });
+
+/** Which library entries the organisation has: matched by template key, or by name for a type made by hand. */
+async function installedLibrary(tx: Tx, tenantId: string) {
+  const rows = await tx.complianceType.findMany({
+    where: { tenantId, active: true },
+    select: { name: true, templateKey: true },
+  });
+  const names = new Set(rows.map((row) => row.name));
+  const keys = new Set(rows.flatMap((row) => (row.templateKey ? [row.templateKey] : [])));
+  return (entry: { key: string; name: string }) => keys.has(entry.key) || names.has(entry.name);
+}
 
 /** The organisation's compliance types: what is checked, the law behind it and how often. Editable, never shared. */
 @Controller('compliance/types')
@@ -46,6 +60,67 @@ export class ComplianceTypesController {
       });
       const counts = new Map(used.map((row) => [row.typeId, row._count]));
       return rows.map((row) => toType(row, counts.get(row.id) ?? 0));
+    });
+  }
+
+  /** The UK library, with which entries this organisation already has (by template key, or by name for hand-made ones). */
+  @Get('library')
+  @RequirePermission('compliance.read')
+  library(@Req() req: Request) {
+    const { tenantId } = req.auth!.membership!;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const have = await installedLibrary(tx, tenantId);
+      return COMPLIANCE_UK_LIBRARY.map((entry) => ({ ...entry, installed: have(entry) }));
+    });
+  }
+
+  /**
+   * Copy library entries into the organisation (all of them when no keys are given). Ones it already has, even if
+   * renamed, are skipped. Two installs at once cannot make duplicates: the database refuses the second row of a name.
+   */
+  @Post('library/install')
+  @RequirePermission('compliance.manage')
+  installLibrary(@Req() req: Request, @Body() body: unknown) {
+    const { keys } = parse(installSchema, body);
+    const unknown = (keys ?? []).filter((key) => !COMPLIANCE_UK_LIBRARY.some((entry) => entry.key === key));
+    if (unknown.length) throw new UnprocessableEntityException(`Unknown library entries: ${unknown.join(', ')}.`);
+    return withComplianceWrite(this.db, req.auth!, 'compliance.manage', async (tx, auth) => {
+      const tenantId = auth.membership!.tenantId;
+      const wanted = COMPLIANCE_UK_LIBRARY.filter((entry) => !keys || keys.includes(entry.key));
+      const have = await installedLibrary(tx, tenantId);
+      const missing = wanted.filter((entry) => !have(entry));
+      const { count } = await tx.complianceType.createMany({
+        skipDuplicates: true,
+        data: missing.map(({ key, ...entry }) => ({
+          tenantId,
+          name: entry.name,
+          discipline: entry.discipline,
+          legislation: entry.legislation ?? null,
+          guidance: entry.guidance ?? null,
+          jurisdictions: entry.jurisdictions,
+          appliesTo: entry.appliesTo,
+          frequencyMonths: entry.frequencyMonths,
+          warnDays: entry.warnDays,
+          resultScheme: entry.resultScheme,
+          evidenceNote: entry.evidenceNote ?? null,
+          templateKey: key,
+          templateVersion: 1,
+          builtin: true,
+        })),
+      });
+      if (count) {
+        await audit(
+          tx,
+          auth,
+          {
+            action: 'compliance_type.install_library',
+            entityType: 'compliance_type',
+            changes: { added: count, keys: missing.map((entry) => entry.key) },
+          },
+          req.ip,
+        );
+      }
+      return { added: count, skipped: wanted.length - count };
     });
   }
 
