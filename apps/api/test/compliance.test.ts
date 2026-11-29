@@ -244,6 +244,48 @@ describe('compliance register', () => {
     }
   });
 
+  it('moves an asset’s requirements with it and refuses dates that are not real days', async () => {
+    const f = await fixture();
+    try {
+      const type = (
+        await f.officerA
+          .post(types)
+          .send(typeBody({ name: 'LOLER lift', appliesTo: 'asset' }))
+          .expect(201)
+      ).body;
+      const asset = (
+        await f.adminA.post('/api/assets').send({ name: 'Passenger lift', locationId: f.site.id }).expect(201)
+      ).body;
+      const annex = (
+        await f.adminA
+          .post('/api/locations')
+          .send({ code: 'WING', name: 'Wing', kind: 'building', parentId: f.site.id })
+          .expect(201)
+      ).body;
+      const req = (
+        await f.officerA
+          .post(requirements)
+          .send({ typeId: type.id, locationId: f.site.id, assetId: asset.id })
+          .expect(201)
+      ).body;
+      await f.adminA
+        .patch(`/api/assets/${asset.id}`)
+        .send({ version: asset.version, locationId: annex.id })
+        .expect(200);
+      const moved = (await f.officerA.get(`${requirements}/${req.id}`).expect(200)).body;
+      expect(moved.location.id).toBe(annex.id);
+
+      for (const bad of ['2026-02-30', '2026-13-01']) {
+        await f.officerA
+          .post(`${requirements}/${req.id}/certificates`)
+          .send({ issuedOn: bad, result: 'pass' })
+          .expect(400);
+      }
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('retires a type only when nothing uses it, and stops stale edits', async () => {
     const f = await fixture();
     try {

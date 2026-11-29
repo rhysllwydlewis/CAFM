@@ -618,6 +618,13 @@ export class AssetsController {
         },
         include: { class: true },
       });
+      // Compliance requirements for this asset follow it to its new place.
+      if (locationId !== before.locationId) {
+        await tx.complianceRequirement.updateMany({
+          where: { tenantId, assetId: before.id },
+          data: { locationId, version: { increment: 1 } },
+        });
+      }
       await audit(
         tx,
         auth,

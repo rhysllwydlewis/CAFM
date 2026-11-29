@@ -3,7 +3,14 @@ import { addMonths, daysBetween } from './ppm';
 
 const uuid = z.string().uuid();
 const shortText = (max: number) => z.string().trim().min(1).max(max);
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date in the form 2026-12-01.');
+/** A real calendar day as YYYY-MM-DD, so 2026-02-30 and 2026-13-01 are refused instead of being shifted or crashing. */
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date in the form 2026-12-01.')
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, 'Use a real date.');
 const version = z.number().int().positive();
 
 /** The nations a statutory duty can differ between (doc 02 § 6). An empty list means the whole of the UK. */
