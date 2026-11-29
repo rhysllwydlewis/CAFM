@@ -1,0 +1,127 @@
+/// A kind of statutory check: gas safety, fixed-wire testing, a fire risk assessment. It carries the law behind it, how
+/// often it falls due and which nations it applies to. Pre-built UK types are copied into each organisation as editable
+/// rows (`builtin`, with the `templateKey` and `templateVersion` they came from), so editing one never changes another
+/// organisation's copy.
+model ComplianceType {
+  id              String                  @id @default(uuid(7)) @db.Uuid
+  tenantId        String                  @map("tenant_id") @db.Uuid
+  name            String
+  /// A short group for the matrix columns, for example Fire, Gas, Water or Electrical.
+  discipline      String
+  /// The legislation, standard or guidance behind it.
+  legislation     String?
+  guidance        String?
+  /// england, wales, scotland, northern_ireland. Empty means the whole of the UK.
+  jurisdictions   String[]
+  /// location or asset: whether a requirement is set for a place or for a piece of equipment.
+  appliesTo       String                  @default("location") @map("applies_to")
+  /// How often it is repeated, in months. Null for a one-off with no repeat.
+  frequencyMonths Int?                    @map("frequency_months")
+  /// Warn this many days before it falls due.
+  warnDays        Int                     @default(60) @map("warn_days")
+  /// The results a certificate can record: pass_fail or severity (C1, C2, C3, FI) or none.
+  resultScheme    String                  @default("pass_fail") @map("result_scheme")
+  evidenceNote    String?                 @map("evidence_note")
+  /// Set for a type copied from the pre-built UK library.
+  templateKey     String?                 @map("template_key")
+  templateVersion Int?                    @map("template_version")
+  builtin         Boolean                 @default(false)
+  active          Boolean                 @default(true)
+  version         Int                     @default(1)
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant          Tenant                  @relation(fields: [tenantId], references: [id])
+  requirements    ComplianceRequirement[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@index([tenantId, active])
+  @@map("compliance_type")
+}
+
+/// A type that applies to one place, or to one asset in it, with who is responsible and when it is next due. Its
+/// status (compliant, due soon, overdue and so on) is worked out from the newest certificate and the open remedial
+/// actions, never stored.
+model ComplianceRequirement {
+  id               String                  @id @default(uuid(7)) @db.Uuid
+  tenantId         String                  @map("tenant_id") @db.Uuid
+  typeId           String                  @map("type_id") @db.Uuid
+  locationId       String                  @map("location_id") @db.Uuid
+  assetId          String?                 @map("asset_id") @db.Uuid
+  responsibleId    String?                 @map("responsible_id") @db.Uuid
+  /// The contractor who does it, by name until the contractor module exists.
+  contractorName   String?                 @map("contractor_name")
+  /// Set when the type does not apply here. The reason is kept as evidence.
+  notApplicable    Boolean                 @default(false) @map("not_applicable")
+  notApplicableWhy String?                 @map("not_applicable_why")
+  /// The first date it must be done by, until there is a certificate.
+  firstDueOn       DateTime?               @map("first_due_on") @db.Date
+  notes            String?
+  active           Boolean                 @default(true)
+  version          Int                     @default(1)
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant           Tenant                  @relation(fields: [tenantId], references: [id])
+  type             ComplianceType          @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict)
+  location         Location                @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  asset            Asset?                  @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Restrict)
+  responsible      Membership?             @relation(fields: [tenantId, responsibleId], references: [tenantId, id], onDelete: Restrict)
+  certificates     ComplianceCertificate[]
+  remedials        ComplianceRemedial[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, locationId])
+  @@index([tenantId, typeId])
+  @@map("compliance_requirement")
+}
+
+/// The evidence that a check was done: when, by whom, the result and when it runs out.
+model ComplianceCertificate {
+  id            String                @id @default(uuid(7)) @db.Uuid
+  tenantId      String                @map("tenant_id") @db.Uuid
+  requirementId String                @map("requirement_id") @db.Uuid
+  reference     String?
+  issuedOn      DateTime              @map("issued_on") @db.Date
+  expiresOn     DateTime?             @map("expires_on") @db.Date
+  /// pass or fail, satisfactory or unsatisfactory, or none, as the type's result scheme allows. Defects are remedial actions.
+  result        String
+  issuedBy      String?               @map("issued_by")
+  notes         String?
+  createdById   String?               @map("created_by_id") @db.Uuid
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant        Tenant                @relation(fields: [tenantId], references: [id])
+  requirement   ComplianceRequirement @relation(fields: [tenantId, requirementId], references: [tenantId, id], onDelete: Cascade)
+  createdBy     Membership?           @relation(fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict)
+  remedials     ComplianceRemedial[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, requirementId, issuedOn])
+  @@map("compliance_certificate")
+}
+
+/// A defect found by a check that has to be put right, with a priority from its severity.
+model ComplianceRemedial {
+  id            String                 @id @default(uuid(7)) @db.Uuid
+  tenantId      String                 @map("tenant_id") @db.Uuid
+  requirementId String                 @map("requirement_id") @db.Uuid
+  certificateId String?                @map("certificate_id") @db.Uuid
+  title         String
+  description   String?
+  /// c1 (immediate danger), c2 (potentially dangerous), c3 (improvement recommended), fi (further investigation).
+  severity      String
+  dueOn         DateTime               @map("due_on") @db.Date
+  /// open, in_progress, done or cancelled.
+  status        String                 @default("open")
+  closedAt      DateTime?              @map("closed_at") @db.Timestamptz(3)
+  closedNote    String?                @map("closed_note")
+  version       Int                    @default(1)
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant        Tenant                 @relation(fields: [tenantId], references: [id])
+  requirement   ComplianceRequirement  @relation(fields: [tenantId, requirementId], references: [tenantId, id], onDelete: Cascade)
+  certificate   ComplianceCertificate? @relation(fields: [tenantId, certificateId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, dueOn])
+  @@map("compliance_remedial")
+}

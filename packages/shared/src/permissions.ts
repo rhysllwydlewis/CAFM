@@ -33,6 +33,11 @@ export const PERMISSIONS = {
   'work_orders.close': { module: 'work_orders', label: 'Complete and close work orders' },
   'ppm.read': { module: 'ppm', label: 'See planned maintenance' },
   'ppm.manage': { module: 'ppm', label: 'Plan and schedule maintenance' },
+  'compliance.read': { module: 'compliance', label: 'See the compliance register, certificates and remedial actions' },
+  'compliance.manage': {
+    module: 'compliance',
+    label: 'Manage compliance requirements, certificates and remedial actions',
+  },
   'costs.read': { module: 'finance', label: 'See costs and rates' },
   'costs.manage_rates': { module: 'finance', label: 'Set labour rates', admin: true },
   'time.record': { module: 'work_orders', label: 'Record time on work orders' },
@@ -74,6 +79,7 @@ const OPERATIONS: Permission[] = [
   'requests.read',
   'work_orders.read',
   'ppm.read',
+  'compliance.read',
   'reports.read',
 ];
 
@@ -109,6 +115,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
       'work_orders.close',
       'time.record',
       'ppm.manage',
+      'compliance.manage',
       'costs.read',
       'views.share',
       ...OPERATIONS,
@@ -162,7 +169,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
     key: 'compliance',
     name: 'Compliance / H&S Officer',
     description: 'Compliance, audits, incidents, permits and risk',
-    permissions: ['people.read', ...OPERATIONS],
+    permissions: ['people.read', 'compliance.manage', ...OPERATIONS],
     scope: 'all',
   },
   {
@@ -197,7 +204,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
     key: 'auditor',
     name: 'Auditor',
     description: 'Read-only compliance evidence',
-    permissions: ['locations.read', 'assets.read', 'ppm.read', 'reports.read'],
+    permissions: ['locations.read', 'assets.read', 'ppm.read', 'compliance.read', 'reports.read'],
     scope: 'all',
   },
   {

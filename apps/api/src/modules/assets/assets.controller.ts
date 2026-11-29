@@ -618,6 +618,16 @@ export class AssetsController {
         },
         include: { class: true },
       });
+      // A compliance requirement on this asset follows it, so it never stays attributed to the place the asset left.
+      const movedRequirements =
+        locationId === before.locationId
+          ? 0
+          : (
+              await tx.complianceRequirement.updateMany({
+                where: { tenantId, assetId: before.id },
+                data: { locationId, version: { increment: 1 } },
+              })
+            ).count;
       await audit(
         tx,
         auth,
@@ -632,6 +642,7 @@ export class AssetsController {
             before: auditFields(before),
             after: auditFields(updated),
             ...(custom ? { customFields: Object.keys(custom) } : {}),
+            ...(movedRequirements ? { complianceRequirementsMoved: movedRequirements } : {}),
           },
         },
         req.ip,
