@@ -36,6 +36,24 @@ test.describe('compliance screens', () => {
     await assertAccessible(page);
   });
 
+  test('a compliance officer records a certificate with a defect and closes the action', async ({ page }) => {
+    await signInAs(page, 'compliance');
+    await page.goto('/app/compliance?view=register');
+    await page.getByRole('table', { name: 'Compliance requirements' }).getByRole('link').first().click();
+    const reference = 'E2E-' + Date.now();
+    const form = page.getByRole('form', { name: 'Record a certificate' });
+    await form.getByLabel('Reference').fill(reference);
+    await form.getByLabel('Issued on').fill(new Date().toISOString().slice(0, 10));
+    await form.getByLabel('Defect found (optional)').fill('Loose cover ' + reference);
+    await form.getByRole('button', { name: 'Record certificate' }).click();
+    await expect(page.getByRole('cell', { name: reference, exact: true })).toBeVisible();
+    const action = page.getByRole('listitem', { name: 'Loose cover ' + reference });
+    await action.locator('select[name=status]').selectOption('done');
+    await action.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('row').filter({ hasText: 'Loose cover ' + reference })).toContainText('done');
+    await assertAccessible(page);
+  });
+
   test('a requester is kept out', async ({ page }) => {
     await signInAs(page, 'requester');
     await page.goto('/app/compliance');

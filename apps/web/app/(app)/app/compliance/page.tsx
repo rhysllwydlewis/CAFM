@@ -130,7 +130,7 @@ export default async function CompliancePage({
             {register.length === 0 ? (
               <p className="card-b muted">No requirements match.</p>
             ) : (
-              <div className={styles.tableWrap}>
+              <div className={styles.tableWrap} role="region" aria-label="Compliance requirements" tabIndex={0}>
                 <table className="tbl">
                   <caption className="sr-only">Compliance requirements</caption>
                   <thead>
@@ -185,7 +185,7 @@ export default async function CompliancePage({
             {remedials.length === 0 ? (
               <p className="card-b muted">No {state} remedial actions.</p>
             ) : (
-              <div className={styles.tableWrap}>
+              <div className={styles.tableWrap} role="region" aria-label="Remedial actions" tabIndex={0}>
                 <table className="tbl">
                   <caption className="sr-only">Remedial actions</caption>
                   <thead>

@@ -12,6 +12,7 @@ import { complianceRequirement } from '@/lib/compliance';
 import { severityBadge, statusBadge } from '@/lib/compliance-matrix';
 import { longDay } from '@/lib/ppm-format';
 import { currentUser } from '@/lib/session';
+import { CertificateForm, RemedialStatusForm } from '../actions';
 import styles from '../compliance.module.css';
 
 export const metadata: Metadata = { title: 'Compliance requirement' };
@@ -23,6 +24,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
   if (!feature(user.entitlements, 'compliance_basic') || !can(user, 'compliance.read')) notFound();
   const item = await complianceRequirement((await params).id);
   if (!item) notFound();
+  const canManage = can(user, 'compliance.manage');
 
   return (
     <div className="page stack g4">
@@ -71,7 +73,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
         {item.certificates.length === 0 ? (
           <p className="card-b muted">No certificate has been recorded yet.</p>
         ) : (
-          <div className={styles.tableWrap}>
+          <div className={styles.tableWrap} role="region" aria-label="Certificates, newest first" tabIndex={0}>
             <table className="tbl">
               <caption className="sr-only">Certificates, newest first</caption>
               <thead>
@@ -97,6 +99,9 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
             </table>
           </div>
         )}
+        {canManage && !item.notApplicable && (
+          <CertificateForm requirementId={item.id} scheme={item.type.resultScheme} />
+        )}
       </section>
 
       <section className="card">
@@ -104,7 +109,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
         {item.remedials.length === 0 ? (
           <p className="card-b muted">No remedial actions.</p>
         ) : (
-          <div className={styles.tableWrap}>
+          <div className={styles.tableWrap} role="region" aria-label="Remedial actions" tabIndex={0}>
             <table className="tbl">
               <caption className="sr-only">Remedial actions</caption>
               <thead>
@@ -134,6 +139,16 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
               </tbody>
             </table>
           </div>
+        )}
+        {canManage && item.remedials.length > 0 && (
+          <ul className="card-b stack g3" aria-label="Change a remedial action">
+            {item.remedials.map((action) => (
+              <li key={action.id} className="stack g2" aria-label={action.title}>
+                <span className="sm medium">{action.title}</span>
+                <RemedialStatusForm id={action.id} status={action.status} version={action.version} />
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </div>
