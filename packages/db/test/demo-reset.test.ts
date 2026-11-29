@@ -38,6 +38,25 @@ describe('demo reset', () => {
       await db.asset.create({
         data: { tenantId: tenant.id, locationId: floor.id, parentId: parentAsset.id, number: 'AST-2', name: 'Part' },
       });
+      const complianceType = await db.complianceType.create({
+        data: { tenantId: tenant.id, name: 'Visitor type', discipline: 'Fire' },
+      });
+      const requirement = await db.complianceRequirement.create({
+        data: { tenantId: tenant.id, typeId: complianceType.id, locationId: floor.id, assetId: parentAsset.id },
+      });
+      const certificate = await db.complianceCertificate.create({
+        data: { tenantId: tenant.id, requirementId: requirement.id, issuedOn: new Date('2026-01-01'), result: 'pass' },
+      });
+      await db.complianceRemedial.create({
+        data: {
+          tenantId: tenant.id,
+          requirementId: requirement.id,
+          certificateId: certificate.id,
+          title: 'Fix it',
+          severity: 'c3',
+          dueOn: new Date('2026-06-01'),
+        },
+      });
       await db.role.create({ data: { tenantId: tenant.id, key: 'custom_x', name: 'X', permissions: [] } });
       await db.role.update({
         where: { tenantId_key: { tenantId: tenant.id, key: 'helpdesk' } },
@@ -84,12 +103,18 @@ describe('demo reset', () => {
       expect(await db.auditEvent.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.moduleSetting.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.termOverride.count({ where: { tenantId: tenant.id } })).toBe(0);
+      expect(await db.complianceRequirement.count({ where: { tenantId: tenant.id } })).toBe(0);
+      expect(await db.complianceType.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.asset.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.assetClass.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.location.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.locationPath.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.membershipSite.count({ where: { tenantId: tenant.id } })).toBe(0);
     } finally {
+      await db.complianceRemedial.deleteMany({ where: { tenantId: tenant.id } });
+      await db.complianceCertificate.deleteMany({ where: { tenantId: tenant.id } });
+      await db.complianceRequirement.deleteMany({ where: { tenantId: tenant.id } });
+      await db.complianceType.deleteMany({ where: { tenantId: tenant.id } });
       await db.moduleSetting.deleteMany({ where: { tenantId: tenant.id } });
       await db.termOverride.deleteMany({ where: { tenantId: tenant.id } });
       await db.asset.deleteMany({ where: { tenantId: tenant.id } });
