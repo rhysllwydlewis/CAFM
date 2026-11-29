@@ -7,6 +7,7 @@ export interface InspectionSummary {
   number: string;
   templateName: string;
   locationName: string;
+  assigneeId: string | null;
   assigneeName: string | null;
   scheduledOn: string | null;
   status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled';

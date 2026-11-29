@@ -16,6 +16,9 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
   const record = await inspectionRecord((await params).id);
   if (!record) notFound();
   const open = record.status === 'scheduled' || record.status === 'in_progress';
+  // The API lets only the assignee, or a manager, record answers; an unassigned inspection is open to anyone who can
+  // carry them out. Anyone else sees it read-only instead of filling it in and being refused on save.
+  const mayAnswer = can(user, 'inspections.manage') || !record.assigneeId || record.assigneeId === user.membershipId;
   return (
     <div className="page stack g4">
       <div className="page-head">
@@ -41,7 +44,7 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
         version={record.version}
         sections={record.sections}
         answers={record.answers}
-        editable={open && can(user, 'inspections.perform')}
+        editable={open && can(user, 'inspections.perform') && mayAnswer}
         canCancel={open && can(user, 'inspections.manage')}
       />
       {record.actions.length > 0 && (
