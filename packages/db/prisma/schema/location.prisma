@@ -27,6 +27,7 @@ model Location {
   workOrders             WorkOrder[]
   requestMailboxes       RequestMailbox[]
   inspections            Inspection[]
+  inspectionSchedules    InspectionSchedule[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])

@@ -1,6 +1,7 @@
 import { PrismaClient } from '@fmstead/db';
 import { createWorker } from './index';
 import { scheduleDemoReset } from './jobs/demo-reset';
+import { scheduleInspectionGeneration } from './jobs/inspection-generate';
 import { schedulePpmGeneration } from './jobs/ppm-generate';
 import { scheduleWarrantyAlerts } from './jobs/warranty-alerts';
 import { scheduleWorkOrderAlerts } from './jobs/work-order-alerts';
@@ -26,6 +27,10 @@ scheduleWorkOrderAlerts(worker.queue).catch((error: unknown) =>
 
 schedulePpmGeneration(worker.queue).catch((error: unknown) =>
   log(`could not schedule PPM generation: ${error instanceof Error ? error.message : String(error)}`),
+);
+
+scheduleInspectionGeneration(worker.queue).catch((error: unknown) =>
+  log(`could not schedule inspection generation: ${error instanceof Error ? error.message : String(error)}`),
 );
 
 // Demo environments only: the nightly reset needs the owner role (doc 06).

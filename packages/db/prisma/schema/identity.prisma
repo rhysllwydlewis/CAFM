@@ -57,6 +57,8 @@ model Tenant {
   inspectionTemplates        InspectionTemplate[]
   inspections                Inspection[]
   inspectionAnswers          InspectionAnswer[]
+  inspectionActions          InspectionAction[]
+  inspectionSchedules        InspectionSchedule[]
   ppmScheduleAssets          PpmScheduleAsset[]
   complianceTypes            ComplianceType[]
   complianceRequirements     ComplianceRequirement[]
@@ -143,6 +145,8 @@ model Membership {
   workOrderTimes         WorkOrderTime[]
   teamMemberships        TeamMember[]
   inspectionsAssigned    Inspection[]             @relation("InspectionAssignee")
+  inspectionActionsOwned InspectionAction[]       @relation("InspectionActionAssignee")
+  inspectionSchedulesRun InspectionSchedule[]     @relation("InspectionScheduleAssignee")
 
   @@unique([tenantId, id])
   @@unique([tenantId, accountId])

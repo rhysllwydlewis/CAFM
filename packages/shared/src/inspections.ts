@@ -175,3 +175,67 @@ export function scoreInspection(
     scoring === 'pass_fail' ? (failed.length === 0 ? 'pass' : 'fail') : exact >= passMarkPercent ? 'pass' : 'fail';
   return { counted, points, possible, percent, outcome, missing: [...new Set(missing)], failed };
 }
+
+/** Something to put right that an inspection found. */
+export const INSPECTION_ACTION_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
+export type InspectionActionPriority = (typeof INSPECTION_ACTION_PRIORITIES)[number];
+export const INSPECTION_ACTION_STATUSES = ['open', 'in_progress', 'done', 'cancelled'] as const;
+export type InspectionActionStatus = (typeof INSPECTION_ACTION_STATUSES)[number];
+
+/** Days allowed to put each priority right, counted from the day the inspection was completed. */
+export const INSPECTION_ACTION_DUE_DAYS: Record<InspectionActionPriority, number> = {
+  urgent: 1,
+  high: 7,
+  medium: 14,
+  low: 30,
+};
+
+export const createInspectionActionSchema = z.object({
+  inspectionId: z.string().uuid(),
+  itemKey: z.string().trim().min(1).max(40).optional(),
+  title: shortText(200),
+  description: z.string().trim().max(1000).optional(),
+  priority: z.enum(INSPECTION_ACTION_PRIORITIES).default('medium'),
+  /** Defaults to the days allowed for the priority. */
+  dueOn: day.optional(),
+  assigneeId: z.string().uuid().optional(),
+});
+
+export const updateInspectionActionSchema = z
+  .object({
+    version,
+    title: shortText(200).optional(),
+    description: z.string().trim().max(1000).nullable().optional(),
+    priority: z.enum(INSPECTION_ACTION_PRIORITIES).optional(),
+    dueOn: day.optional(),
+    assigneeId: z.string().uuid().nullable().optional(),
+    status: z.enum(INSPECTION_ACTION_STATUSES).optional(),
+    closedNote: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict();
+
+/** How often a scheduled inspection comes round. */
+export const INSPECTION_SCHEDULE_UNITS = ['day', 'week', 'month', 'year'] as const;
+export type InspectionScheduleUnit = (typeof INSPECTION_SCHEDULE_UNITS)[number];
+
+const scheduleFields = {
+  name: shortText(120),
+  templateId: z.string().uuid(),
+  locationId: z.string().uuid(),
+  assetId: z.string().uuid().optional(),
+  assigneeId: z.string().uuid().optional(),
+  unit: z.enum(INSPECTION_SCHEDULE_UNITS),
+  interval: z.number().int().min(1).max(365),
+  /** The first due day. Later ones are a whole number of intervals from it. */
+  startOn: day,
+  endsOn: day.optional(),
+  /** How many days before it is due that the inspection is raised. */
+  leadDays: z.number().int().min(0).max(90).default(7),
+};
+const endsAfterStart = (value: { startOn: string; endsOn?: string }) => !value.endsOn || value.endsOn >= value.startOn;
+const endsMessage = { message: 'The end date cannot be before the start date.', path: ['endsOn'] };
+
+export const createInspectionScheduleSchema = z.object(scheduleFields).refine(endsAfterStart, endsMessage);
+export const updateInspectionScheduleSchema = z
+  .object({ ...scheduleFields, version, active: z.boolean().default(true) })
+  .refine(endsAfterStart, endsMessage);

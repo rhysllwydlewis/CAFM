@@ -59,3 +59,62 @@ export function toInspection(
     ...(answers ? { sections: row.sections as unknown as InspectionSection[], answers: answers.map(toAnswer) } : {}),
   };
 }
+
+type InspectionAction = Prisma.InspectionActionGetPayload<object>;
+type InspectionSchedule = Prisma.InspectionScheduleGetPayload<object>;
+
+export const toDay = (value: Date) => value.toISOString().slice(0, 10);
+
+export function toAction(
+  row: InspectionAction & {
+    assignee?: { account: { name: string } } | null;
+    inspection?: { number: string; templateName: string; location: { name: string } };
+  },
+) {
+  return {
+    id: row.id,
+    inspectionId: row.inspectionId,
+    inspectionNumber: row.inspection?.number ?? null,
+    locationName: row.inspection?.location.name ?? null,
+    itemKey: row.itemKey,
+    title: row.title,
+    description: row.description,
+    priority: row.priority,
+    dueOn: toDay(row.dueOn),
+    assigneeId: row.assigneeId,
+    assigneeName: row.assignee?.account.name ?? null,
+    status: row.status,
+    closedAt: row.closedAt?.toISOString() ?? null,
+    closedNote: row.closedNote,
+    version: row.version,
+  };
+}
+
+export function toSchedule(
+  row: InspectionSchedule & {
+    template: { name: string };
+    location: { name: string };
+    assignee?: { account: { name: string } } | null;
+  },
+  nextDueOn: string | null,
+) {
+  return {
+    id: row.id,
+    name: row.name,
+    templateId: row.templateId,
+    templateName: row.template.name,
+    locationId: row.locationId,
+    locationName: row.location.name,
+    assetId: row.assetId,
+    assigneeId: row.assigneeId,
+    assigneeName: row.assignee?.account.name ?? null,
+    unit: row.unit,
+    interval: row.intervalCount,
+    startOn: toDay(row.startOn),
+    endsOn: row.endsOn ? toDay(row.endsOn) : null,
+    leadDays: row.leadDays,
+    active: row.active,
+    nextDueOn,
+    version: row.version,
+  };
+}

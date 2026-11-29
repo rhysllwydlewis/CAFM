@@ -59,3 +59,14 @@ export const staleRecord = (what: string) =>
     code: 'stale_inspection',
     message: `This ${what} has changed. Refresh it and try again.`,
   });
+
+/** Whether this member's role lets them carry out inspections. */
+export async function canPerform(tx: Tx, tenantId: string, memberId: string): Promise<boolean> {
+  const member = await tx.membership.findFirst({
+    where: { tenantId, id: memberId, status: 'active' },
+    select: { role: true },
+  });
+  if (!member) return false;
+  const role = await tx.role.findUnique({ where: { tenantId_key: { tenantId, key: member.role } } });
+  return !!role?.permissions.includes('inspections.perform');
+}
