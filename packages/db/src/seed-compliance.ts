@@ -15,8 +15,7 @@ export async function seedCompliance(db: PrismaClient): Promise<void> {
 
   const typeIds = new Map<string, string>();
   for (const { key, ...entry } of COMPLIANCE_UK_LIBRARY) {
-    const id = seedId(`compliance-type:${slug}:${key}`);
-    typeIds.set(key, id);
+    const seededId = seedId(`compliance-type:${slug}:${key}`);
     const data = {
       name: entry.name,
       discipline: entry.discipline,
@@ -32,10 +31,23 @@ export async function seedCompliance(db: PrismaClient): Promise<void> {
       templateVersion: 1,
       builtin: true,
     };
+    // A user may have retired the seeded row and installed the library entry again (a new row with the same name),
+    // or renamed it. Reuse whichever active row stands for the entry and never write a name that is already taken.
+    const active = await db.complianceType.findFirst({
+      where: { tenantId, active: true, OR: [{ id: seededId }, { templateKey: key }, { name: entry.name }] },
+      select: { id: true },
+    });
+    if (active) {
+      const { name: _name, ...keepName } = data;
+      await db.complianceType.update({ where: { id: active.id }, data: keepName });
+      typeIds.set(key, active.id);
+      continue;
+    }
+    typeIds.set(key, seededId);
     await db.complianceType.upsert({
-      where: { id },
-      create: { id, tenantId, ...data },
-      update: data,
+      where: { id: seededId },
+      create: { id: seededId, tenantId, ...data },
+      update: { ...data, active: true },
     });
   }
 

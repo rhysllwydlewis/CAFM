@@ -9,6 +9,7 @@ export { hashToken, newToken } from './tokens';
 export { createTenant, listTenants, setTenantPlan, setTenantStatus } from './tenants';
 export { resetDemo, type DemoResetResult } from './demo-reset';
 export { seed, seedRoles } from './seed';
+export { seedCompliance } from './seed-compliance';
 export { nextNumber } from './numbering';
 export { eligibleTechnician, JOB_LICENCES } from './eligibility';
 export {

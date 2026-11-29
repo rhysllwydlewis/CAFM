@@ -13,7 +13,7 @@ Everything is per organisation. Compliance types are copied into each organisati
 
 ## UK type library
 
-Fourteen ready-made types cover the usual statutory checks: gas safety, EICR, PAT, fire risk assessment, fire alarm, emergency lighting, extinguishers, legionella risk assessment, asbestos re-inspection, LOLER (lifts and other lifting equipment), PSSR, lightning protection and the energy performance certificate. Each carries its legislation for England, Wales, Scotland and Northern Ireland, a usual interval and the results it records. The intervals are common practice, not a legal minimum in every case, so check them against your own risk assessments and edit the copy. The definitions are in `packages/shared/src/compliance-library.ts`.
+Fifteen ready-made types cover the usual statutory checks: gas safety, EICR, PAT, fire risk assessment, fire alarm, emergency lighting, extinguishers, legionella risk assessment, asbestos re-inspection, LOLER (lifts, lifting equipment and lifting accessories), PSSR, lightning protection and the energy performance certificate. Each carries its legislation for England, Wales, Scotland and Northern Ireland, a usual interval and the results it records. The intervals are common practice, not a legal minimum in every case, so check them against your own risk assessments and edit the copy. The definitions are in `packages/shared/src/compliance-library.ts`.
 
 The demo organisation has the library installed, with requirements at Cardiff, Bristol and Manchester that show every status.
 

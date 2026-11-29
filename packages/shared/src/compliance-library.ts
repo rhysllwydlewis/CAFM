@@ -155,10 +155,26 @@ export const COMPLIANCE_UK_LIBRARY: readonly ComplianceLibraryType[] = [
     discipline: 'Lifting',
     legislation:
       'Lifting Operations and Lifting Equipment Regulations 1998; Lifting Operations and Lifting Equipment Regulations (Northern Ireland) 1999',
-    guidance: 'Hoists, slings and other lifting equipment are normally examined every twelve months.',
+    guidance:
+      'Hoists and other lifting equipment (not accessories such as slings) are normally examined every twelve months, unless a competent person’s scheme sets another interval.',
     jurisdictions: [],
     appliesTo: 'asset',
     frequencyMonths: 12,
+    warnDays: 30,
+    resultScheme: 'pass_fail',
+    evidenceNote: 'Report of thorough examination.',
+  },
+  {
+    key: 'loler_accessories',
+    name: 'Lifting accessories thorough examination (LOLER)',
+    discipline: 'Lifting',
+    legislation:
+      'Lifting Operations and Lifting Equipment Regulations 1998; Lifting Operations and Lifting Equipment Regulations (Northern Ireland) 1999',
+    guidance:
+      'Slings, shackles and other lifting accessories are examined every six months unless a competent person’s scheme sets another interval.',
+    jurisdictions: [],
+    appliesTo: 'asset',
+    frequencyMonths: 6,
     warnDays: 30,
     resultScheme: 'pass_fail',
     evidenceNote: 'Report of thorough examination.',

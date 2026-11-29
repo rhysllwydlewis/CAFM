@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { PrismaClient } from '@fmstead/db';
+import { PrismaClient, seedCompliance } from '@fmstead/db';
 import { COMPLIANCE_UK_LIBRARY, addDays, localDate } from '@fmstead/shared';
 import { createTestAccount, createTestTenant, signIn, startApp } from './helpers';
 
@@ -559,5 +559,29 @@ describe('the demo compliance register', () => {
       expect(seen, status).toContain(status);
     }
     expect((await agent.get(types).expect(200)).body).toHaveLength(COMPLIANCE_UK_LIBRARY.length);
+  });
+
+  it('reseeds after a seeded type was retired and installed again', async () => {
+    const { agent } = await signIn(app, 'compliance@demo.example');
+    const list = (await agent.get(types).expect(200)).body as {
+      id: string;
+      name: string;
+      templateKey: string | null;
+    }[];
+    const lightning = list.find((type) => type.templateKey === 'lightning_protection');
+    expect(lightning).toBeDefined();
+    await agent.delete(`${types}/${lightning!.id}`).expect(200);
+    await agent
+      .post(`${types}/library/install`)
+      .send({ keys: ['lightning_protection'] })
+      .expect(201);
+    const owner = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL });
+    try {
+      await expect(seedCompliance(owner)).resolves.toBeUndefined();
+    } finally {
+      await owner.$disconnect();
+    }
+    const after = (await agent.get(types).expect(200)).body as unknown[];
+    expect(after).toHaveLength(COMPLIANCE_UK_LIBRARY.length);
   });
 });
