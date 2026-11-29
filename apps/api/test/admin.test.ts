@@ -147,7 +147,7 @@ describe('GET /api/admin/users', () => {
   it('lists people with licence and role', async () => {
     const { agent } = await signIn(app, 'superuser@demo.example');
     const res = await agent.get('/api/admin/users').expect(200);
-    const sam = res.body.find((u: { email: string }) => u.email === 'superuser@demo.example');
+    const sam = res.body.users.find((u: { email: string }) => u.email === 'superuser@demo.example');
     expect(sam).toMatchObject({ role: 'super_user', status: 'active' });
     expect(sam.licence).toBe('full');
   });
@@ -155,7 +155,56 @@ describe('GET /api/admin/users', () => {
   it('cross-tenant: another organisation sees none of these people', async () => {
     const { agent } = await signIn(app, 'starter@demo.example');
     const res = await agent.get('/api/admin/users').expect(200);
-    expect(res.body.map((u: { email: string }) => u.email)).toEqual(['starter@demo.example']);
+    expect(res.body.users.map((u: { email: string }) => u.email)).toEqual(['starter@demo.example']);
+  });
+
+  it('pages through everyone in a stable order, with a search and an active-only switch', async () => {
+    const t = await createTestTenant(db);
+    const people = [];
+    try {
+      const password = testPassword();
+      // Seven people who all have the same name, so the order between them has to hold on something else.
+      for (let i = 0; i < 7; i++)
+        people.push(await createTestAccount(db, [t.tenant.id], password, i === 0 ? 'super_user' : 'helpdesk'));
+      const { agent } = await signIn(app, people[0]!.email, password);
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      const sizes: number[] = [];
+      do {
+        const res: { body: { users: { membershipId: string }[]; total: number; nextCursor: string | null } } =
+          await agent
+            .get('/api/admin/users')
+            .query({ limit: 3, ...(cursor ? { after: cursor } : {}) })
+            .expect(200);
+        expect(res.body.total).toBe(7);
+        sizes.push(res.body.users.length);
+        seen.push(...res.body.users.map((u) => u.membershipId));
+        cursor = res.body.nextCursor;
+      } while (cursor);
+      // Pages of 3, 3 and 1, every person once and none twice.
+      expect(sizes).toEqual([3, 3, 1]);
+      expect(new Set(seen).size).toBe(7);
+      // A last page that is exactly full has no next page.
+      const exact = (await agent.get('/api/admin/users').query({ limit: 7 }).expect(200)).body;
+      expect([exact.users.length, exact.nextCursor]).toEqual([7, null]);
+      // Search matches email and keeps the total true.
+      const found = (await agent.get('/api/admin/users').query({ q: people[3]!.email.toUpperCase() }).expect(200)).body;
+      expect(found.users.map((u: { email: string }) => u.email)).toEqual([people[3]!.email]);
+      expect(found.total).toBe(1);
+      // Someone who has left drops out of the active-only list but not the full one.
+      await withTenant(db, t.tenant.id, (tx) =>
+        tx.membership.updateMany({ where: { id: people[6]!.memberships[0]! }, data: { status: 'deactivated' } }),
+      );
+      const active = (await agent.get('/api/admin/users').query({ status: 'active' }).expect(200)).body;
+      expect(active.total).toBe(6);
+      expect((await agent.get('/api/admin/users').expect(200)).body.total).toBe(7);
+      await agent.get('/api/admin/users').query({ limit: 0 }).expect(400);
+      await agent.get('/api/admin/users').query({ limit: 500 }).expect(400);
+      await agent.get('/api/admin/users').query({ after: 'not-an-id' }).expect(400);
+    } finally {
+      for (const p of people) await p.cleanup();
+      await t.cleanup();
+    }
   });
 
   it('applies the data scope: a role with scope "own" sees only itself', async () => {
@@ -178,8 +227,8 @@ describe('GET /api/admin/users', () => {
       try {
         const { agent } = await signIn(app, scoped.email, password);
         const res = await agent.get('/api/admin/users').expect(200);
-        expect(res.body.map((u: { email: string }) => u.email)).toEqual([scoped.email]);
-        expect(res.body.some((u: { email: string }) => u.email === other.email)).toBe(false);
+        expect(res.body.users.map((u: { email: string }) => u.email)).toEqual([scoped.email]);
+        expect(res.body.users.some((u: { email: string }) => u.email === other.email)).toBe(false);
       } finally {
         await other.cleanup();
         await scoped.cleanup();

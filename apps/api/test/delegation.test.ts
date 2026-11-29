@@ -57,10 +57,10 @@ it('shows a delegated admin only the people inside their own sites', async () =>
     const straddling = await member('technician', [siteA.id, siteB.id]);
     const unrestricted = await member('technician', null);
 
-    const everyone = (await admin.get('/api/admin/users').expect(200)).body as { membershipId: string }[];
+    const everyone = (await admin.get('/api/admin/users').expect(200)).body.users as { membershipId: string }[];
     expect(everyone.map((u) => u.membershipId)).toEqual(expect.arrayContaining([inside, outside, unrestricted]));
 
-    const seen = ((await delegate.get('/api/admin/users').expect(200)).body as { membershipId: string }[]).map(
+    const seen = ((await delegate.get('/api/admin/users').expect(200)).body.users as { membershipId: string }[]).map(
       (u) => u.membershipId,
     );
     expect(seen.sort()).toEqual([inside, regional.memberships[0]!].sort());
@@ -100,7 +100,7 @@ it('gives a delegated admin the same narrowed people list from the API, and ever
     // so the narrowed screen cannot be bypassed with a direct request. Nobody else's name or email is returned.
     const seen = (await delegate.get('/api/people').expect(200)).body as { membershipId: string; email: string }[];
     expect(seen.map((p) => p.membershipId).sort()).toEqual([inside, regional.memberships[0]!].sort());
-    const users = (await delegate.get('/api/admin/users').expect(200)).body as { membershipId: string }[];
+    const users = (await delegate.get('/api/admin/users').expect(200)).body.users as { membershipId: string }[];
     expect(seen.map((p) => p.membershipId).sort()).toEqual(users.map((u) => u.membershipId).sort());
     expect(JSON.stringify(seen)).not.toContain(superUser.email);
   } finally {
@@ -189,7 +189,7 @@ it('keeps a role limited to its own record to that record', async () => {
       .expect(200);
     await member('technician', [siteA.id]);
     const agent = (await signIn(app, own.email, own.password)).agent;
-    const seen = (await agent.get('/api/admin/users').expect(200)).body as { membershipId: string }[];
+    const seen = (await agent.get('/api/admin/users').expect(200)).body.users as { membershipId: string }[];
     expect(seen.map((u) => u.membershipId)).toEqual([own.memberships[0]]);
   } finally {
     await cleanup();

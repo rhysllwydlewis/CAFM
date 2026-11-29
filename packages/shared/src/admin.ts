@@ -55,6 +55,22 @@ export type AdminCalendarSite = {
   code: string;
   calendar: SiteCalendar | null;
 };
+/** How many people the Users screen and its pickers load at a time. */
+export const ADMIN_USERS_PAGE_SIZE = 50;
+export const MAX_ADMIN_USERS_PAGE_SIZE = 200;
+/**
+ * One page of people for the Users screen, in name order. `q` matches name, email or username. `status: 'active'` leaves
+ * out people who have left or been suspended. `after` is the `nextCursor` of the page before.
+ */
+export const adminUsersQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(['active', 'all']).default('all'),
+  after: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_ADMIN_USERS_PAGE_SIZE).default(ADMIN_USERS_PAGE_SIZE),
+});
+/** `total` counts everyone who matches, not just this page. `nextCursor` is null on the last page. */
+export type AdminUsersPage = { users: AdminUser[]; total: number; nextCursor: string | null };
+
 /** How many sites the calendars screen shows at a time. */
 export const ADMIN_CALENDARS_PAGE_SIZE = 100;
 export const adminCalendarsQuerySchema = z.object({ page: z.coerce.number().int().min(1).max(100_000).default(1) });
