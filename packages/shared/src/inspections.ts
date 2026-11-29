@@ -102,7 +102,10 @@ export const saveInspectionAnswersSchema = z.object({
         note: z.string().trim().max(1000).optional(),
       }),
     )
-    .max(3000),
+    .max(3000)
+    .refine((answers) => new Set(answers.map((answer) => answer.key)).size === answers.length, {
+      message: 'Send each question once.',
+    }),
 });
 
 export const completeInspectionSchema = z.object({ version });

@@ -61,6 +61,8 @@ FM managers and Compliance officers manage; planners and technicians perform; au
 
 - Pass or fail scoring fails the whole inspection on any failed question. Scored forms use weights against the pass mark (default 80%).
 - Inspections can only be created in places the person can access.
+- An inspection can only be assigned to someone whose role allows inspections and who has access to its location.
+- Each question can appear once in a single save of answers.
 - Failed questions raise a medium-priority action due in 14 days. Managers can change the priority.
 - Schedules are switched off, never deleted, so the inspections they raised keep their link.
 - A checkpoint's code is shown to managers only, because anyone who holds it could prove a visit from elsewhere. Checkpoints are retired, never deleted.
