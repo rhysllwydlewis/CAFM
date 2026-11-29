@@ -102,7 +102,13 @@ export function toRequirement(row: RequirementRow, now = today()): ComplianceReq
   );
   return {
     id: row.id,
-    type: { id: row.type.id, name: row.type.name, discipline: row.type.discipline, legislation: row.type.legislation },
+    type: {
+      id: row.type.id,
+      name: row.type.name,
+      discipline: row.type.discipline,
+      legislation: row.type.legislation,
+      resultScheme: row.type.resultScheme as ComplianceResultScheme,
+    },
     location: row.location,
     asset: row.asset,
     responsible: row.responsible ? { id: row.responsible.id, name: row.responsible.account.name } : null,

@@ -243,7 +243,13 @@ export const complianceRequirementQuerySchema = z.object({
 
 export interface ComplianceRequirementRecord {
   id: string;
-  type: { id: string; name: string; discipline: string; legislation: string | null };
+  type: {
+    id: string;
+    name: string;
+    discipline: string;
+    legislation: string | null;
+    resultScheme: ComplianceResultScheme;
+  };
   location: { id: string; name: string };
   asset: { id: string; number: string; name: string } | null;
   responsible: { id: string; name: string } | null;
