@@ -57,3 +57,7 @@ A background job runs every morning at 06:30 UK time and, for each organisation 
 ## Not built yet
 
 The compliance matrix, certificate and remedial screens (P2A-01d), uploading the certificate file (with the Documents module, P2A-05) and reading certificates with AI (P2A-11).
+
+## Screens
+
+`/app/compliance` shows the **matrix** (sites down the side, checks across the top, the most pressing status where they meet, each cell labelled in words as well as colour), the **register** (filter by status) and **remedial actions** (open or closed). Each requirement has a page at `/app/compliance/<id>` listing its certificates and actions. The screens read the API above, so the data scope and permission checks are the API's. Recording a certificate and closing an action from the screens, and the certificate upload with AI reading (P2A-11), come later.

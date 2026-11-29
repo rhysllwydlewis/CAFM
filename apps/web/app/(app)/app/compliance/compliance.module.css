@@ -1,0 +1,99 @@
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.filters {
+  padding: 12px;
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wrap {
+  position: relative;
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+}
+
+.matrix {
+  border-collapse: separate;
+  border-spacing: 3px;
+  min-width: 100%;
+  font-size: 12px;
+}
+
+.matrix th {
+  font-weight: 500;
+  text-align: center;
+  padding: 6px 3px;
+}
+
+.matrix th.site {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--bg-surface);
+  min-width: 180px;
+}
+
+.rag {
+  display: grid;
+  place-items: center;
+  min-width: 56px;
+  height: 28px;
+  border-radius: 5px;
+  font-weight: 600;
+  font-size: 11.5px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.g {
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.a {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.r {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.n {
+  background: var(--bg-muted);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.empty {
+  background: transparent;
+}
+
+.score {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-left: 8px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px;
+  font-size: 12px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.tableWrap table {
+  min-width: 720px;
+}
