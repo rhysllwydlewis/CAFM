@@ -68,6 +68,7 @@ model Asset {
   notifications          Notification[]
   inspections            Inspection[]
   inspectionSchedules    InspectionSchedule[]
+  roundCheckpoints       RoundCheckpoint[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
