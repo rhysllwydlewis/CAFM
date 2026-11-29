@@ -54,6 +54,41 @@ test.describe('compliance screens', () => {
     await assertAccessible(page);
   });
 
+  test('a compliance officer adds a requirement, sees the calendar and exports the evidence pack', async ({ page }) => {
+    await signInAs(page, 'compliance');
+    const name = 'E2E check ' + Date.now();
+    const created = await page.request.post('/api/compliance/types', {
+      data: { name, discipline: 'Test', appliesTo: 'location', frequencyMonths: 12 },
+    });
+    expect(created.ok()).toBeTruthy();
+
+    await page.goto('/app/compliance');
+    await page.getByRole('link', { name: 'Add a requirement' }).click();
+    const form = page.getByRole('form', { name: 'Add a requirement' });
+    await form.getByRole('combobox', { name: /^Check/ }).selectOption({ label: name });
+    await form.getByRole('combobox', { name: /^Place/ }).selectOption({ index: 1 });
+    await form.getByLabel('Contractor').fill('Sparks Electrical Ltd');
+    await assertAccessible(page);
+    await form.getByRole('button', { name: 'Add requirement' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
+
+    await page.goto('/app/compliance?view=calendar');
+    await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+    await assertAccessible(page);
+
+    const pack = await page.request.get('/app/compliance/export');
+    expect(pack.ok()).toBeTruthy();
+    expect(pack.headers()['content-type']).toContain('text/csv');
+    expect(await pack.text()).toContain(name);
+  });
+
+  test('a requester cannot add a requirement or export', async ({ page }) => {
+    await signInAs(page, 'requester');
+    const response = await page.goto('/app/compliance/new');
+    expect(response?.status()).toBe(404);
+    expect((await page.request.get('/app/compliance/export')).status()).toBe(404);
+  });
+
   test('a requester is kept out', async ({ page }) => {
     await signInAs(page, 'requester');
     await page.goto('/app/compliance');

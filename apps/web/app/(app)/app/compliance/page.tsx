@@ -15,6 +15,7 @@ import { complianceRemedials, complianceRequirements } from '@/lib/compliance';
 import { longDay } from '@/lib/ppm-format';
 import { currentUser } from '@/lib/session';
 import ModulePage from '../[module]/page';
+import { ComplianceCalendar } from './calendar';
 import { ComplianceMatrix } from './matrix';
 import styles from './compliance.module.css';
 
@@ -23,6 +24,7 @@ export const metadata: Metadata = { title: 'Compliance' };
 const VIEWS = [
   ['matrix', 'Matrix'],
   ['register', 'Register'],
+  ['calendar', 'Calendar'],
   ['remedials', 'Remedial actions'],
 ] as const;
 type View = (typeof VIEWS)[number][0];
@@ -80,6 +82,16 @@ export default async function CompliancePage({
             {percent !== null && ` · ${percent.toFixed(1)}% compliant`} · {overdue} overdue
           </p>
         </div>
+        <div className="row g2">
+          <a className="btn" href="/app/compliance/export" download>
+            Export evidence pack
+          </a>
+          {can(user, 'compliance.manage') && (
+            <Link className="btn primary" href="/app/compliance/new">
+              Add a requirement
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className={styles.metrics}>
@@ -109,6 +121,8 @@ export default async function CompliancePage({
         </nav>
 
         {view === 'matrix' && <ComplianceMatrix requirements={all} />}
+
+        {view === 'calendar' && <ComplianceCalendar requirements={all} />}
 
         {view === 'register' && (
           <>
