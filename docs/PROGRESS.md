@@ -35,6 +35,13 @@ Items the product owner has chosen to put off, with the reason. Agents don't bui
 - P1-13, first design-partner tenants live: deferred. There are no design partners yet.
 - P1-09d, custom domain and own sender address: deferred. There is no domain yet. Build it when a customer needs one.
 
+- **Phase 1 catalogue items that were never in the build plan** (issue #123, decided 29 Nov 2026): deferred to Phase 2A, listed in doc 08 under Phase 2A. They are not Phase 1 checklist items, so they hold nothing open:
+  - **Helpdesk:** automatic assignment rules (by category, location, skills, round-robin); guided triage scripts; announcements and banner messages to requesters; logging a request on behalf of someone, and VIP requesters; knowledge base answers before logging.
+  - **Work orders:** job templates and bulk create across sites; follow-on works; recall and callback tracking (first-time fix); root cause and failure codes; a quote-required flag; sub-tasks and multi-resource jobs; geo-verified arrival; risk assessment and RAMS acknowledgement as a step (with Permit to Work and RAMS above).
+  - **Locations:** site photos and documents (with the Documents module above).
+  - **Assets:** transfers, loans and check-out; linked documents such as O&M manuals (with the Documents module); reliability figures (MTBF, MTTR); F-Gas refrigerant fields.
+  - **Planned maintenance:** combining tasks into one visit (nested frequencies); grouping by route or contractor; missed-visit reasons; recording asset condition at each visit; drag to reschedule.
+
 These stay unticked in the Phase 1 checklist below, so the tracker stays true.
 
 Configurable statuses are not deferred, they moved: on 27 Nov 2026 they went from P1-09d to P2A-06 (doc 08 changed first), because they need the workflow engine. They are no longer a Phase 1 item.
