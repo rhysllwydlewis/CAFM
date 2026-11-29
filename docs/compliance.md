@@ -25,7 +25,7 @@ A requirement's status is worked out each time it is read, never stored, so a ce
 |---|---|
 | Compliant | The newest certificate is in date and passed, and no remedial action is open. |
 | Compliant with actions | In date, but remedial actions are still open. |
-| Due soon | The date is within the type's warning days, or there is no certificate yet and the first due date is still ahead. |
+| Due soon | The date is within the type's warning days, or there is no certificate yet and the first due date is still ahead. Alerts and jobs for a first check wait until its due date is within the warning days. |
 | Overdue | The certificate has run out, the last check failed, or there is no certificate and the first due date has passed (or there is none). |
 | Not applicable | Marked as such, with a reason. |
 
@@ -47,6 +47,13 @@ All under `/api/compliance`. Reading needs `compliance.read`, changing needs `co
 
 Every change is recorded in the audit log.
 
+## Alerts and jobs ahead of due dates
+
+A background job runs every morning at 06:30 UK time and, for each organisation with the Compliance certificates feature, looks at every active requirement that is not marked not applicable, whose type is active and whose place is open.
+
+- **Alerts.** A requirement that is due soon or overdue sends a notification to the person responsible. With nobody responsible, it goes to active people whose role can manage compliance and who can see the place. One notice goes out per person, requirement, due date and state, so nothing repeats each day, and a requirement that moves from due soon to overdue is announced again.
+- **Jobs.** If the organisation also has work orders, a requirement that is due soon or overdue gets a work order of type compliance, with the type's name and the place or asset in its title and the legislation and contractor in its description. It is left logged for someone to assign, because the person responsible is accountable for the requirement and not always someone who does jobs. Overdue checks are raised at priority 2 and due-soon ones at priority 3, and the fix-by time is the end of the due day at the site. One job is raised per requirement and due date, and none while an earlier one is still open, so a finished job that was not followed by a certificate does not come back every day. Recording the certificate moves the due date on.
+
 ## Not built yet
 
-Expiry alerts and work orders raised ahead of due dates (P2A-01c), the compliance matrix, certificate and remedial screens (P2A-01d), uploading the certificate file (with the Documents module, P2A-05) and reading certificates with AI (P2A-11).
+The compliance matrix, certificate and remedial screens (P2A-01d), uploading the certificate file (with the Documents module, P2A-05) and reading certificates with AI (P2A-11).

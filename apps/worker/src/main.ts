@@ -1,5 +1,6 @@
 import { PrismaClient } from '@fmstead/db';
 import { createWorker } from './index';
+import { scheduleComplianceScan } from './jobs/compliance-alerts';
 import { scheduleDemoReset } from './jobs/demo-reset';
 import { scheduleInspectionGeneration } from './jobs/inspection-generate';
 import { schedulePpmGeneration } from './jobs/ppm-generate';
@@ -23,6 +24,10 @@ scheduleWarrantyAlerts(worker.queue).catch((error: unknown) =>
 );
 scheduleWorkOrderAlerts(worker.queue).catch((error: unknown) =>
   log(`could not schedule work order alerts: ${error instanceof Error ? error.message : String(error)}`),
+);
+
+scheduleComplianceScan(worker.queue).catch((error: unknown) =>
+  log(`could not schedule compliance alerts: ${error instanceof Error ? error.message : String(error)}`),
 );
 
 schedulePpmGeneration(worker.queue).catch((error: unknown) =>
