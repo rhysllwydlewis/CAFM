@@ -54,6 +54,9 @@ model Tenant {
   ppmTaskTemplates           PpmTaskTemplate[]
   savedViews                 SavedView[]
   ppmSchedules               PpmSchedule[]
+  inspectionTemplates        InspectionTemplate[]
+  inspections                Inspection[]
+  inspectionAnswers          InspectionAnswer[]
   ppmScheduleAssets          PpmScheduleAsset[]
   workOrderChecklists        WorkOrderChecklist[]
   workOrderChecklistItems    WorkOrderChecklistItem[]
@@ -128,6 +131,7 @@ model Membership {
   workOrderCosts       WorkOrderCost[]
   workOrderChecklists  WorkOrderChecklist[]
   ppmSchedules         PpmSchedule[]
+  inspectionsAssigned  Inspection[]             @relation("InspectionAssignee")
   checklistItemAnswers WorkOrderChecklistItem[]
   workOrderSignatures  WorkOrderSignature[]
   mobileMutations      MobileMutation[]

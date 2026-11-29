@@ -1,0 +1,311 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+  Req,
+  UnprocessableEntityException,
+  UseGuards,
+} from '@nestjs/common';
+import type { Request } from 'express';
+import { nextNumber, Prisma, withTenant, type Tx } from '@fmstead/db';
+import {
+  completeInspectionSchema,
+  createInspectionSchema,
+  INSPECTION_STATUSES,
+  saveInspectionAnswersSchema,
+  scoreInspection,
+  type InspectionItem,
+  type InspectionScoring,
+  type InspectionSection,
+} from '@fmstead/shared';
+import { audit } from '../../core/audit';
+import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
+import type { AuthContext } from '../../core/session';
+import { PrismaService } from '../../core/prisma.service';
+import { parse } from '../../core/validation';
+import { locationScope } from '../locations/location-tree';
+import { memberLabel, toInspection } from './inspections-records';
+import {
+  missingInspection,
+  missingTemplate,
+  staleRecord,
+  visibleLocation,
+  withInspectionWrite,
+} from './inspections-scope';
+
+const include = { location: { select: { name: true } }, assignee: memberLabel } as const;
+
+/** Whether this member's role lets them carry out inspections. */
+async function canPerform(tx: Tx, tenantId: string, memberId: string): Promise<boolean> {
+  const member = await tx.membership.findFirst({
+    where: { tenantId, id: memberId, status: 'active' },
+    select: { role: true },
+  });
+  if (!member) return false;
+  const role = await tx.role.findUnique({ where: { tenantId_key: { tenantId, key: member.role } } });
+  return !!role?.permissions.includes('inspections.perform');
+}
+
+/** Inspections: scheduled or ad hoc checks of a place against a form, answered, scored and completed. */
+@Controller('inspections')
+@UseGuards(SessionGuard, TenantGuard, PermissionGuard)
+@RequireFeature('compliance')
+export class InspectionsController {
+  constructor(private readonly db: PrismaService) {}
+
+  @Get()
+  @RequirePermission('inspections.read')
+  list(@Req() req: Request, @Query('status') status?: string, @Query('mine') mine?: string) {
+    const auth = req.auth!;
+    const { tenantId, id: memberId } = auth.membership!;
+    if (status && !(INSPECTION_STATUSES as readonly string[]).includes(status)) {
+      throw new BadRequestException('Unknown status.');
+    }
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.inspection.findMany({
+        where: {
+          tenantId,
+          location: locationScope(auth),
+          ...(status ? { status } : {}),
+          ...(mine === '1' ? { assigneeId: memberId } : {}),
+        },
+        include,
+        orderBy: [{ scheduledOn: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
+        take: 500,
+      });
+      return rows.map((row) => toInspection(row));
+    });
+  }
+
+  @Get(':id')
+  @RequirePermission('inspections.read')
+  get(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
+    const auth = req.auth!;
+    const { tenantId } = auth.membership!;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const row = await tx.inspection.findFirst({
+        where: { tenantId, id, location: locationScope(auth) },
+        include: { ...include, answers: true },
+      });
+      if (!row) throw missingInspection();
+      return toInspection(row, row.answers);
+    });
+  }
+
+  @Post()
+  @RequirePermission('inspections.manage')
+  create(@Req() req: Request, @Body() body: unknown) {
+    const input = parse(createInspectionSchema, body);
+    return withInspectionWrite(this.db, req.auth!, 'inspections.manage', async (tx, auth) => {
+      const tenantId = auth.membership!.tenantId;
+      const template = await tx.inspectionTemplate.findFirst({
+        where: { tenantId, id: input.templateId, active: true },
+      });
+      if (!template) throw missingTemplate();
+      await visibleLocation(tx, auth, input.locationId);
+      if (input.assetId) {
+        const asset = await tx.asset.findFirst({
+          where: { tenantId, id: input.assetId, locationId: input.locationId },
+          select: { id: true },
+        });
+        if (!asset) throw new UnprocessableEntityException('That asset is not at this location.');
+      }
+      if (input.assigneeId && !(await canPerform(tx, tenantId, input.assigneeId))) {
+        throw new UnprocessableEntityException('That person cannot carry out inspections.');
+      }
+      const row = await tx.inspection.create({
+        data: {
+          tenantId,
+          number: await nextNumber(tx, tenantId, 'inspection'),
+          templateId: template.id,
+          templateName: template.name,
+          sections: template.sections as Prisma.InputJsonValue,
+          scoring: template.scoring,
+          passMarkPercent: template.passMarkPercent,
+          locationId: input.locationId,
+          assetId: input.assetId ?? null,
+          assigneeId: input.assigneeId ?? null,
+          scheduledOn: input.scheduledOn ? new Date(`${input.scheduledOn}T00:00:00Z`) : null,
+          createdById: auth.membership!.id,
+        },
+        include,
+      });
+      await audit(
+        tx,
+        auth,
+        {
+          action: 'inspection.create',
+          entityType: 'inspection',
+          entityId: row.id,
+          changes: { number: row.number, template: row.templateName, locationId: row.locationId },
+        },
+        req.ip,
+      );
+      return toInspection(row);
+    });
+  }
+
+  /** Saves answers. The first save starts the inspection. Only the assignee, or a manager, can record answers. */
+  @Put(':id/answers')
+  @RequirePermission('inspections.perform')
+  saveAnswers(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const input = parse(saveInspectionAnswersSchema, body);
+    return withInspectionWrite(this.db, req.auth!, 'inspections.perform', async (tx, auth) => {
+      const tenantId = auth.membership!.tenantId;
+      const row = await this.open(tx, auth, id, input.version);
+      const items = new Map(
+        (row.sections as unknown as InspectionSection[]).flatMap((s) => s.items).map((item) => [item.key, item]),
+      );
+      for (const answer of input.answers) {
+        const item = items.get(answer.key);
+        if (!item) throw new UnprocessableEntityException(`There is no question ${answer.key} on this form.`);
+        checkAnswer(item, answer.value ?? null, answer.number ?? null);
+      }
+      for (const answer of input.answers) {
+        const data = {
+          value: answer.value ?? null,
+          numberValue: answer.number ?? null,
+          note: answer.note ?? null,
+          answeredAt: new Date(),
+          answeredById: auth.membership!.id,
+        };
+        await tx.inspectionAnswer.upsert({
+          where: { tenantId_inspectionId_itemKey: { tenantId, inspectionId: id, itemKey: answer.key } },
+          create: { tenantId, inspectionId: id, itemKey: answer.key, ...data },
+          update: data,
+        });
+      }
+      const updated = await tx.inspection.update({
+        where: { id },
+        data: {
+          status: 'in_progress',
+          startedAt: row.startedAt ?? new Date(),
+          assigneeId: row.assigneeId ?? auth.membership!.id,
+          version: { increment: 1 },
+        },
+        include: { ...include, answers: true },
+      });
+      return toInspection(updated, updated.answers);
+    });
+  }
+
+  /** Marks and completes. Required questions must be answered, and a failed question that needs evidence needs a note. */
+  @Post(':id/complete')
+  @RequirePermission('inspections.perform')
+  complete(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const input = parse(completeInspectionSchema, body);
+    return withInspectionWrite(this.db, req.auth!, 'inspections.perform', async (tx, auth) => {
+      const tenantId = auth.membership!.tenantId;
+      const row = await this.open(tx, auth, id, input.version);
+      const answers = await tx.inspectionAnswer.findMany({ where: { tenantId, inspectionId: id } });
+      const score = scoreInspection(
+        row.sections as unknown as InspectionSection[],
+        answers.map((a) => ({
+          key: a.itemKey,
+          value: a.value as never,
+          number: a.numberValue === null ? null : Number(a.numberValue),
+          note: a.note,
+        })),
+        row.scoring as InspectionScoring,
+        row.passMarkPercent,
+      );
+      if (score.missing.length) {
+        throw new UnprocessableEntityException({
+          code: 'inspection_incomplete',
+          message: 'Answer every required question, and add a note to each failed question that needs one.',
+          missing: score.missing,
+        });
+      }
+      const updated = await tx.inspection.update({
+        where: { id },
+        data: {
+          status: 'completed',
+          completedAt: new Date(),
+          completedById: auth.membership!.id,
+          startedAt: row.startedAt ?? new Date(),
+          outcome: score.outcome,
+          scorePercent: score.percent,
+          version: { increment: 1 },
+        },
+        include: { ...include, answers: true },
+      });
+      await audit(
+        tx,
+        auth,
+        {
+          action: 'inspection.complete',
+          entityType: 'inspection',
+          entityId: id,
+          changes: {
+            number: row.number,
+            outcome: score.outcome,
+            scorePercent: score.percent,
+            failed: score.failed.length,
+          },
+        },
+        req.ip,
+      );
+      return toInspection(updated, updated.answers);
+    });
+  }
+
+  @Post(':id/cancel')
+  @RequirePermission('inspections.manage')
+  cancel(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const input = parse(completeInspectionSchema, body);
+    return withInspectionWrite(this.db, req.auth!, 'inspections.manage', async (tx, auth) => {
+      const row = await this.open(tx, auth, id, input.version);
+      const updated = await tx.inspection.update({
+        where: { id },
+        data: { status: 'cancelled', version: { increment: 1 } },
+        include,
+      });
+      await audit(
+        tx,
+        auth,
+        { action: 'inspection.cancel', entityType: 'inspection', entityId: id, changes: { number: row.number } },
+        req.ip,
+      );
+      return toInspection(updated);
+    });
+  }
+
+  /** The inspection if this person can work on it: in their sites, not finished, at the version they saw. */
+  private async open(tx: Tx, auth: AuthContext, id: string, version: number) {
+    const tenantId = auth.membership!.tenantId;
+    const row = await tx.inspection.findFirst({ where: { tenantId, id, location: locationScope(auth) } });
+    if (!row) throw missingInspection();
+    if (row.version !== version) throw staleRecord('inspection');
+    if (row.status === 'completed' || row.status === 'cancelled') {
+      throw new UnprocessableEntityException(`This inspection is ${row.status}.`);
+    }
+    const manager = auth.access?.permissions.has('inspections.manage');
+    if (!manager && row.assigneeId && row.assigneeId !== auth.membership!.id) {
+      throw missingInspection();
+    }
+    return row;
+  }
+}
+
+function checkAnswer(item: InspectionItem, value: string | null, number: number | null) {
+  if (item.kind === 'number') {
+    if (value !== null) throw new UnprocessableEntityException(`${item.label} takes a number.`);
+    return;
+  }
+  if (item.kind === 'text') {
+    if (value !== null || number !== null) throw new UnprocessableEntityException(`${item.label} takes a note only.`);
+    return;
+  }
+  if (number !== null) throw new UnprocessableEntityException(`${item.label} does not take a number.`);
+  const allowed = item.kind === 'pass_fail' ? ['pass', 'fail'] : ['yes', 'no'];
+  if (item.allowNa) allowed.push('na');
+  if (value !== null && !allowed.includes(value)) {
+    throw new UnprocessableEntityException(`${item.label} accepts: ${allowed.join(', ')}.`);
+  }
+}

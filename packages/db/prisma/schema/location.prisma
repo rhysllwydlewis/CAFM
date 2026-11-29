@@ -17,6 +17,7 @@ model Location {
   tenant           Tenant           @relation(fields: [tenantId], references: [id])
   parent           Location?        @relation("LocationParent", fields: [tenantId, parentId], references: [tenantId, id], onDelete: NoAction)
   children         Location[]       @relation("LocationParent")
+  inspections      Inspection[]
   ancestors        LocationPath[]   @relation("LocationDescendant")
   descendants      LocationPath[]   @relation("LocationAncestor")
   grants           MembershipSite[]

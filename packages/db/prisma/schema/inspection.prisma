@@ -1,0 +1,86 @@
+/// A reusable inspection or audit form: sections of questions, how it is scored and the pass mark. Starting an
+/// inspection copies the sections onto it, so editing a form never rewrites an inspection already done.
+model InspectionTemplate {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  tenantId        String       @map("tenant_id") @db.Uuid
+  name            String
+  description     String?
+  discipline      String?
+  /// none, pass_fail (any failed question fails it) or score (weighted points against the pass mark).
+  scoring         String       @default("pass_fail")
+  passMarkPercent Int          @default(80) @map("pass_mark_percent")
+  /// The form: a list of { title, items: [{ key, label, kind, required, weight, allowNa, evidenceOnFail, guidance? }] }.
+  sections        Json
+  active          Boolean      @default(true)
+  version         Int          @default(1)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant          Tenant       @relation(fields: [tenantId], references: [id])
+  inspections     Inspection[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@index([tenantId, active])
+  @@map("inspection_template")
+}
+
+/// One inspection of a place (or an asset in it) against a form, with who does it and when. The form is copied onto it
+/// when it is created.
+model Inspection {
+  id              String             @id @default(uuid(7)) @db.Uuid
+  tenantId        String             @map("tenant_id") @db.Uuid
+  number          String
+  templateId      String             @map("template_id") @db.Uuid
+  templateName    String             @map("template_name")
+  sections        Json
+  scoring         String
+  passMarkPercent Int                @map("pass_mark_percent")
+  locationId      String             @map("location_id") @db.Uuid
+  assetId         String?            @map("asset_id") @db.Uuid
+  assigneeId      String?            @map("assignee_id") @db.Uuid
+  scheduledOn     DateTime?          @map("scheduled_on") @db.Date
+  /// scheduled, in_progress, completed or cancelled.
+  status          String             @default("scheduled")
+  startedAt       DateTime?          @map("started_at") @db.Timestamptz(3)
+  completedAt     DateTime?          @map("completed_at") @db.Timestamptz(3)
+  completedById   String?            @map("completed_by_id") @db.Uuid
+  /// Set when completed: pass, fail or not_scored, and the percentage where it is scored.
+  outcome         String?
+  scorePercent    Decimal?           @map("score_percent") @db.Decimal(5, 1)
+  version         Int                @default(1)
+  createdById     String             @map("created_by_id") @db.Uuid
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant          Tenant             @relation(fields: [tenantId], references: [id])
+  template        InspectionTemplate @relation(fields: [tenantId, templateId], references: [tenantId, id])
+  location        Location           @relation(fields: [tenantId, locationId], references: [tenantId, id])
+  asset           Asset?             @relation(fields: [tenantId, assetId], references: [tenantId, id])
+  assignee        Membership?        @relation("InspectionAssignee", fields: [tenantId, assigneeId], references: [tenantId, id])
+  answers         InspectionAnswer[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, status, scheduledOn])
+  @@index([tenantId, locationId])
+  @@map("inspection")
+}
+
+/// What was recorded against one question of an inspection.
+model InspectionAnswer {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  inspectionId String     @map("inspection_id") @db.Uuid
+  itemKey      String     @map("item_key")
+  /// pass, fail, na, yes or no. Empty for a number or text question.
+  value        String?
+  numberValue  Decimal?   @map("number_value") @db.Decimal(18, 6)
+  note         String?
+  answeredAt   DateTime   @default(now()) @map("answered_at") @db.Timestamptz(3)
+  answeredById String     @map("answered_by_id") @db.Uuid
+  tenant       Tenant     @relation(fields: [tenantId], references: [id])
+  inspection   Inspection @relation(fields: [tenantId, inspectionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, inspectionId, itemKey])
+  @@map("inspection_answer")
+}

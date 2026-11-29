@@ -19,6 +19,7 @@ import { ViewsModule } from './modules/views/views.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { PeopleModule } from './modules/people/people.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { InspectionsModule } from './modules/inspections/inspections.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { RolesModule } from './modules/roles/roles.module';
     AuthModule,
     PeopleModule,
     RolesModule,
+    InspectionsModule,
     AuditModule,
     AdminModule,
     TeamsModule,

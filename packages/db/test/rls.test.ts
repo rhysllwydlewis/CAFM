@@ -1070,3 +1070,58 @@ it('has at least one policy on every table that has row-level security switched 
   // Row security on with no policy denies everything: a table that nothing can read or write.
   expect(rows.map((r) => r.table)).toEqual([]);
 });
+
+it('isolates inspection forms, inspections and answers and refuses rows the API never produces', async () => {
+  for (const count of [db.inspectionTemplate.count(), db.inspection.count(), db.inspectionAnswer.count()]) {
+    expect(await count).toBe(0);
+  }
+  const site = seedId('location:demo-estates:CDF');
+  const form = await withTenant(db, demo, (tx) =>
+    tx.inspectionTemplate.create({
+      data: { tenantId: demo, name: `RLS form ${randomUUID()}`, sections: [{ title: 'A', items: [] }] },
+    }),
+  );
+  const inspect = (tenantId: string, data: Record<string, unknown> = {}) =>
+    withTenant(db, tenantId, (tx) =>
+      tx.inspection.create({
+        data: {
+          tenantId,
+          number: `RLS-${randomUUID()}`,
+          templateId: form.id,
+          templateName: form.name,
+          sections: [],
+          scoring: 'pass_fail',
+          passMarkPercent: 80,
+          locationId: site,
+          createdById: randomUUID(),
+          ...data,
+        } as never,
+      }),
+    );
+  try {
+    // Another organisation cannot see, change, or build on the form.
+    expect(await withTenant(db, starter, (tx) => tx.inspectionTemplate.count())).toBe(0);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.inspectionTemplate.updateMany({ where: { id: form.id }, data: { name: 'x' } }),
+      ),
+    ).toEqual({ count: 0 });
+    await expect(inspect(starter)).rejects.toThrow();
+    await expect(inspect(demo, { status: 'finished' })).rejects.toThrow(/inspection_status_valid/);
+    await expect(inspect(demo, { status: 'completed' })).rejects.toThrow(/inspection_completed_valid/);
+    const row = await inspect(demo);
+    expect(await withTenant(db, starter, (tx) => tx.inspection.count())).toBe(0);
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.inspectionAnswer.create({
+          data: { tenantId: demo, inspectionId: row.id, itemKey: 'a', value: 'maybe', answeredById: randomUUID() },
+        }),
+      ),
+    ).rejects.toThrow(/inspection_answer_value_valid/);
+  } finally {
+    await withTenant(db, demo, async (tx) => {
+      await tx.inspection.deleteMany({ where: { templateId: form.id } });
+      await tx.inspectionTemplate.delete({ where: { id: form.id } });
+    });
+  }
+});

@@ -46,6 +46,8 @@ export async function resetDemo(
     db.workOrder.deleteMany({ where }),
     db.checklistTemplate.deleteMany({ where }),
     db.savedView.deleteMany({ where }),
+    db.inspection.deleteMany({ where }),
+    db.inspectionTemplate.deleteMany({ where }),
     db.ppmSchedule.deleteMany({ where }),
     db.ppmTaskTemplate.deleteMany({ where }),
     db.serviceRequest.deleteMany({ where }),

@@ -64,6 +64,7 @@ model Asset {
   warranties           AssetWarranty[]
   attachments          RecordAttachment[]
   ppmScheduleAssets    PpmScheduleAsset[]
+  inspections          Inspection[]
   notifications        Notification[]
 
   @@unique([tenantId, id])
