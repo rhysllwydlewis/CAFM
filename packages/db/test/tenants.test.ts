@@ -1,6 +1,6 @@
 /** Platform tenant operations (CLI). Run as the owner role, like the CLI. */
 import { afterAll, describe, expect, it } from 'vitest';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../src/client';
 import { createTenant, listTenants, setTenantPlan, setTenantStatus } from '../src';
 
 const url = process.env.DATABASE_URL;

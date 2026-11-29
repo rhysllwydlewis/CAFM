@@ -7,7 +7,7 @@
  *   pnpm fmstead tenant:suspend --slug riverside
  *   pnpm fmstead tenant:activate --slug riverside
  */
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from './client';
 import { createTenant, listTenants, setTenantPlan, setTenantStatus } from './tenants';
 
 function args(argv: string[]): Record<string, string | true> {

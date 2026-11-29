@@ -1,6 +1,6 @@
 /** Nightly demo reset, on a throwaway demo tenant so the shared demo personas are untouched. */
 import { afterAll, describe, expect, it } from 'vitest';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../src/client';
 import { resetDemo, seedRoles } from '../src/index';
 
 const url = process.env.DATABASE_URL;

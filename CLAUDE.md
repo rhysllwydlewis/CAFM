@@ -80,7 +80,7 @@ Permissions and plans: add permission keys to `packages/shared/src/permissions.t
 
 Helpdesk mail intake and browser push use optional configuration documented in [docs/helpdesk.md](docs/helpdesk.md).
 
-Two database roles: `cafm` owns the schema and runs migrations and the seed (`DATABASE_URL`); `cafm_app` is what the API connects as (`APP_DATABASE_URL`). It owns nothing and cannot bypass RLS. Never point the API at the owner role. These names, the `cafm_dev` database, the `cafm-mobile` IndexedDB store and the `cafm-demo` seed id prefix keep the old product name on purpose: applied migrations, the live database and saved offline data depend on them. Don't rename them without a migration plan.
+Two database roles: `cafm` owns the schema and runs migrations and the seed (`DATABASE_URL`); `cafm_app` is what the API connects as (`APP_DATABASE_URL`). It owns nothing and cannot bypass RLS. Never point the API at the owner role. Build a client with `new PrismaClient({ datasourceUrl })` from `@fmstead/db` (it adds the Prisma 7 driver adapter, ADR 0011), never straight from `@prisma/client`. These names, the `cafm_dev` database, the `cafm-mobile` IndexedDB store and the `cafm-demo` seed id prefix keep the old product name on purpose: applied migrations, the live database and saved offline data depend on them. Don't rename them without a migration plan.
 
 Local attachment tests use PostgreSQL for file contents. An API running in production needs a private S3-compatible bucket and a private ClamAV listener for uploads to non-demo organisations. See [Assets](docs/assets.md#attachment-storage) and `.env.example` for configuration.
 
