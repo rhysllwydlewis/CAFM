@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Inspection actions and schedules (API only for now, Professional plan and above): a failed question now raises an action to put right when the inspection is completed, due in 14 days, which the person given it can start and close, and a manager can add more, change priority and due day, or reopen. A schedule raises each inspection ahead of its due day, daily, weekly, monthly or yearly, for a form at a place or asset, once per due day. The demo has a weekly fire door schedule at Cardiff and a finished inspection with two actions. Screens follow.
 - Inspections and audits (API only for now, Professional plan and above): design inspection forms with sections of pass or fail, yes or no, number and note questions, then run an inspection against a place, answer it, and have it marked as pass or fail or scored against a pass mark. Screens follow.
 - Compliance register (first part): the data and API for compliance types, requirements per location or asset, certificates and remedial actions, with each requirement's status (compliant, compliant with actions, due soon, overdue, not applicable) worked out from its newest certificate. There are no screens yet. See [Compliance register](docs/compliance.md).
 - A null character (U+0000) in a search, a name or any other text now gets a clear "Text can’t contain a null character" error instead of a server error. Nothing changes for ordinary text.
