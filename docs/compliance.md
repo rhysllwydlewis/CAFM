@@ -1,6 +1,6 @@
 # Compliance register
 
-The statutory compliance register records what has to be checked, where, how often and by whom, and the certificates and remedial actions that evidence it. It is Phase 2A item P2A-01; this page covers what is built so far (the data and API, P2A-01a).
+The statutory compliance register records what has to be checked, where, how often and by whom, and the certificates and remedial actions that evidence it. It is Phase 2A item P2A-01; this page covers what is built so far (the data and API, P2A-01a, and the UK type library with demo data, P2A-01b).
 
 Everything is per organisation. Compliance types are copied into each organisation and edited there, never shared.
 
@@ -10,6 +10,12 @@ Everything is per organisation. Compliance types are copied into each organisati
 - **Requirement**: a type applied to one location, or to one asset at it, with a person responsible, a contractor's name and a first due date. A requirement can be marked **not applicable**, with a reason that is kept as evidence.
 - **Certificate**: the evidence a check was done: when it was issued, when it runs out, the result, the reference and who issued it. A certificate that finds defects creates a **remedial action** for each.
 - **Remedial action**: a defect to put right, with a severity (C1 danger present, C2 potentially dangerous, C3 improvement recommended, FI further investigation), a due date and a status (open, in progress, done or cancelled). If no due date is given it is set from the severity: C1 the day of the certificate, C2 and FI in 28 days, C3 in 180 days.
+
+## UK type library
+
+Fifteen ready-made types cover the usual statutory checks: gas safety, EICR, PAT, fire risk assessment, fire alarm, emergency lighting, extinguishers, legionella risk assessment, asbestos re-inspection, LOLER (lifts, lifting equipment and lifting accessories), PSSR, lightning protection and the energy performance certificate. Each carries its legislation for England, Wales, Scotland and Northern Ireland, a usual interval and the results it records. The intervals are common practice, not a legal minimum in every case, so check them against your own risk assessments and edit the copy. The definitions are in `packages/shared/src/compliance-library.ts`.
+
+The demo organisation has the library installed, with requirements at Cardiff, Bristol and Manchester that show every status.
 
 ## Status
 
@@ -31,6 +37,7 @@ All under `/api/compliance`. Reading needs `compliance.read`, changing needs `co
 
 | Call | Does |
 |---|---|
+| `GET /types/library`, `POST /types/library/install` | List the UK library and copy entries into the organisation (all, or the `keys` given). Types it already has are skipped, even if renamed. |
 | `GET/POST /types`, `PUT/DELETE /types/:id` | List, add, edit (with the version) and retire types. A type with active requirements can't be retired. |
 | `GET/POST /requirements`, `GET/PUT/DELETE /requirements/:id` | The register. Filter the list by `locationId`, `typeId` and `status`. Removing takes it off the register and keeps its history. |
 | `POST /requirements/:id/certificates` | Record a certificate, with its defects as `remedials`. |
@@ -42,4 +49,4 @@ Every change is recorded in the audit log.
 
 ## Not built yet
 
-The pre-built UK type library and demo data (P2A-01b), expiry alerts and work orders raised ahead of due dates (P2A-01c), the compliance matrix, certificate and remedial screens (P2A-01d), uploading the certificate file (with the Documents module, P2A-05) and reading certificates with AI (P2A-11).
+Expiry alerts and work orders raised ahead of due dates (P2A-01c), the compliance matrix, certificate and remedial screens (P2A-01d), uploading the certificate file (with the Documents module, P2A-05) and reading certificates with AI (P2A-11).

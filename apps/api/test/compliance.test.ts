@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { PrismaClient } from '@fmstead/db';
-import { addDays, localDate } from '@fmstead/shared';
+import { PrismaClient, seedCompliance } from '@fmstead/db';
+import { COMPLIANCE_UK_LIBRARY, addDays, localDate } from '@fmstead/shared';
 import { createTestAccount, createTestTenant, signIn, startApp } from './helpers';
 
 let app: NestExpressApplication;
@@ -459,5 +459,129 @@ describe('compliance across organisations', () => {
     } finally {
       await f.cleanup();
     }
+  });
+});
+
+describe('the UK type library', () => {
+  const library = '/api/compliance/types/library';
+
+  it('lists the library, installs it once and skips what the organisation already has', async () => {
+    const f = await fixture();
+    try {
+      const listed = (await f.officerA.get(library).expect(200)).body;
+      expect(listed).toHaveLength(COMPLIANCE_UK_LIBRARY.length);
+      expect(listed.every((e: { installed: boolean }) => !e.installed)).toBe(true);
+
+      const some = (
+        await f.officerA
+          .post(`${library}/install`)
+          .send({ keys: ['gas_safety', 'eicr'] })
+          .expect(201)
+      ).body;
+      expect(some.added).toBe(2);
+      const all = (await f.officerA.post(`${library}/install`).send({}).expect(201)).body;
+      expect(all.skipped).toBe(2);
+      expect(all.added).toBe(COMPLIANCE_UK_LIBRARY.length - 2);
+      expect((await f.officerA.get(types).expect(200)).body).toHaveLength(COMPLIANCE_UK_LIBRARY.length);
+      expect((await f.officerA.get(library).expect(200)).body.every((e: { installed: boolean }) => e.installed)).toBe(
+        true,
+      );
+      expect((await f.officerA.post(`${library}/install`).send({}).expect(201)).body.added).toBe(0);
+      await f.officerA
+        .post(`${library}/install`)
+        .send({ keys: ['nope'] })
+        .expect(422);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('does not install a renamed entry again, and survives two installs at once', async () => {
+    const f = await fixture();
+    try {
+      await f.officerA
+        .post(`${library}/install`)
+        .send({ keys: ['pat'] })
+        .expect(201);
+      const pat = (await f.officerA.get(types).expect(200)).body[0];
+      await f.officerA
+        .put(`${types}/${pat.id}`)
+        .send({ ...typeBody({ name: 'Our own PAT name' }), version: pat.version })
+        .expect(200);
+      expect(
+        (
+          await f.officerA
+            .post(`${library}/install`)
+            .send({ keys: ['pat'] })
+            .expect(201)
+        ).body.added,
+      ).toBe(0);
+      const both = await Promise.all([
+        f.officerA.post(`${library}/install`).send({}),
+        f.officerA.post(`${library}/install`).send({}),
+      ]);
+      expect(both.map((r) => r.status)).toEqual([201, 201]);
+      expect(both[0]!.body.added + both[1]!.body.added).toBe(COMPLIANCE_UK_LIBRARY.length - 1);
+      expect((await f.officerA.get(types).expect(200)).body).toHaveLength(COMPLIANCE_UK_LIBRARY.length);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('needs the manage permission to install, and stays inside the organisation', async () => {
+    const f = await fixture();
+    try {
+      await f.auditorA.get(library).expect(200);
+      await f.auditorA.post(`${library}/install`).send({}).expect(403);
+      await f.reporterA.get(library).expect(403);
+      await f.reporterA.post(`${library}/install`).send({}).expect(403);
+      await f.officerA
+        .post(`${library}/install`)
+        .send({ keys: ['pat'] })
+        .expect(201);
+      // The other organisation's copy is untouched, and its library shows nothing installed.
+      expect((await f.outsiderA.get(types).expect(200)).body).toEqual([]);
+      expect((await f.outsiderA.get(library).expect(200)).body.some((e: { installed: boolean }) => e.installed)).toBe(
+        false,
+      );
+    } finally {
+      await f.cleanup();
+    }
+  });
+});
+
+describe('the demo compliance register', () => {
+  it('shows every status for the compliance officer, with the library installed', async () => {
+    const { agent } = await signIn(app, 'compliance@demo.example');
+    const list = (await agent.get(requirements).expect(200)).body as { status: string }[];
+    const seen = new Set(list.map((row) => row.status));
+    for (const status of ['compliant', 'compliant_with_actions', 'due_soon', 'overdue', 'not_applicable']) {
+      expect(seen, status).toContain(status);
+    }
+    expect((await agent.get(types).expect(200)).body).toHaveLength(COMPLIANCE_UK_LIBRARY.length);
+  });
+
+  it('reseeds after a seeded type was retired and installed again', async () => {
+    const { agent } = await signIn(app, 'compliance@demo.example');
+    const list = (await agent.get(types).expect(200)).body as {
+      id: string;
+      name: string;
+      templateKey: string | null;
+    }[];
+    const lightning = list.find((type) => type.templateKey === 'lightning_protection');
+    expect(lightning).toBeDefined();
+    await agent.delete(`${types}/${lightning!.id}`).expect(200);
+    await agent
+      .post(`${types}/library/install`)
+      .send({ keys: ['lightning_protection'] })
+      .expect(201);
+    const owner = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL });
+    try {
+      await expect(seedCompliance(owner)).resolves.toBeUndefined();
+    } finally {
+      await owner.$disconnect();
+    }
+    const after = (await agent.get(types).expect(200)).body as unknown[];
+    expect(after).toHaveLength(COMPLIANCE_UK_LIBRARY.length);
   });
 });
