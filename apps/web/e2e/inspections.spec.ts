@@ -155,6 +155,10 @@ test('edits a building round and keeps the label code of a stop that stays', asy
   await page.getByRole('link', { name: 'Edit round' }).click();
   await assertAccessible(page);
   await page.getByLabel('Name', { exact: true }).fill(name + ' (updated)');
+  await page.getByLabel('Stop 1 label').fill('');
+  await page.getByRole('button', { name: 'Save round' }).click();
+  await expect(page.getByText('Give every stop a label')).toBeVisible();
+  await page.getByLabel('Stop 1 label').fill('Plant room');
   await page.getByRole('button', { name: 'Remove stop 2' }).click();
   await page.getByRole('button', { name: 'Add a stop' }).click();
   await page.getByLabel('Stop 2 label').fill('Car park gate');

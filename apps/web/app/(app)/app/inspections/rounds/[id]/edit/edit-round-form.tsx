@@ -30,6 +30,10 @@ export function EditRoundForm({ round, places }: { round: RoundSummary; places: 
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const text = (name: string) => String(data.get(name) ?? '').trim();
+    if (stops.some((s) => !s.id.startsWith('new-') && !s.label.trim())) {
+      setError('Give every stop a label, or remove it. Clearing a label would retire the stop and its printed label.');
+      return;
+    }
     const kept = stops.filter((s) => s.label.trim());
     if (!kept.length) {
       setError('Keep at least one stop.');
