@@ -28,7 +28,8 @@ function describe(url) {
 export async function release() {
   const ownerUrl = required('DATABASE_URL');
   const appPassword = required('APP_DB_PASSWORD');
-  const { PrismaClient } = require('@prisma/client');
+  // The project's own client (it adds the Prisma 7 driver adapter), built with the rest of packages/db.
+  const { PrismaClient } = require(resolve(dbDir, 'dist/client.js'));
 
   console.log(`[release] owner connection: ${describe(ownerUrl)}`);
   const db = new PrismaClient({ datasourceUrl: ownerUrl });
@@ -45,7 +46,7 @@ $$;`);
     // owner. The connection check below refuses a role that bypasses RLS.
     // format(%L) quotes the password safely; it is never interpolated into SQL here.
     const [{ sql }] =
-      await db.$queryRaw`SELECT format('ALTER ROLE cafm_app WITH LOGIN PASSWORD %L', ${appPassword}) AS sql`;
+      await db.$queryRaw`SELECT format('ALTER ROLE cafm_app WITH LOGIN PASSWORD %L', ${appPassword}::text) AS sql`;
     await db.$executeRawUnsafe(sql);
     console.log('[release] app role cafm_app is ready');
   } finally {

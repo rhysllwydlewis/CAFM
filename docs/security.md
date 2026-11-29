@@ -28,12 +28,12 @@ Every API request writes one JSON line to standard output when it finishes:
 
 ## Dependency advisories
 
-`pnpm audit --prod` is the check. Three advisories are cleared with overrides in `pnpm-workspace.yaml`, where another package pins a version that has one (issue #128):
+`pnpm audit --prod` is the check. Two advisories are cleared with overrides in `pnpm-workspace.yaml`, where another package pins a version that has one (issue #128):
 
 | Override | Why | Remove when |
 | --- | --- | --- |
 | `next>postcss` | file read through source map comments; Next pins an old `postcss` | Next ships `postcss` 8.5.18 or later |
-| `@prisma/config>effect`, `@prisma/config>deepmerge-ts` | regular expression and stack exhaustion issues in two build-time helpers of the Prisma CLI | Prisma ships with fixed versions (they are build and command-line only, never in the running API) |
+| `@prisma/config>effect` | regular expression denial of service in a build-time helper of the Prisma CLI | Prisma ships with `effect` 3.22.1 or later (it is build and command-line only, never in the running API) |
 
 `pnpm audit --prod` now reports nothing. `zod` was moved to 4 (the memory use issue on very large arrays) and `maplibre-gl` to 6.
 

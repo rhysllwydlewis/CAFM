@@ -1,4 +1,5 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { PrismaClient } from './client';
 
 export { Prisma, PrismaClient };
 export type { Tenant, Account, Membership, Session, AuthEvent, Role, Invite } from '@prisma/client';
