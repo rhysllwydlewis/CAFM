@@ -189,6 +189,16 @@ describe('building rounds', () => {
         .body;
       expect(again.scans).toHaveLength(1);
       expect(again.scans[0].method).toBe('qr');
+      // ...except that a problem reported on a repeat is kept, so it cannot be lost after a clean scan.
+      const raised = (
+        await f.techA
+          .post(`${runs}/${run.id}/scans`)
+          .send({ method: 'qr', code: a.code, outcome: 'issue', note: 'Door will not latch' })
+          .expect(201)
+      ).body;
+      expect(raised.scans).toHaveLength(1);
+      expect(raised.scans[0]).toMatchObject({ outcome: 'issue', note: 'Door will not latch', method: 'qr' });
+      expect(raised.issueCount).toBe(1);
 
       // Finishing early lists what is missing.
       const early = await f.techA.post(`${runs}/${run.id}/complete`).send({ version: 1 }).expect(422);
@@ -204,7 +214,7 @@ describe('building rounds', () => {
           .send({ method: 'manual', checkpointId: b.id, outcome: 'issue', note: 'Label torn off; gate chain loose' })
           .expect(201)
       ).body;
-      expect(flagged).toMatchObject({ requiredScanned: 2, issueCount: 1 });
+      expect(flagged).toMatchObject({ requiredScanned: 2, issueCount: 2 });
 
       // Someone else cannot finish this walk, and a stale version is refused.
       await f.otherTechA.post(`${runs}/${run.id}/complete`).send({ version: 1 }).expect(404);
@@ -232,6 +242,7 @@ describe('building rounds', () => {
       );
       expect(audited.map((e) => e.action).sort()).toEqual([
         'round_run.complete',
+        'round_run.scan_flagged',
         'round_run.scan_flagged',
         'round_run.start',
       ]);

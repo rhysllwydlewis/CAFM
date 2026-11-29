@@ -43,7 +43,7 @@ A building round (`/api/inspections/rounds`) is a route of checkpoints at a plac
 
 `POST /api/inspections/rounds/:id/runs` starts a walk (`inspections.perform`). The checkpoints are copied onto the walk, so editing the round never changes a walk in progress. Starting again while a walk is open returns that walk, so a retry is safe.
 
-`POST /api/inspections/rounds/runs/:runId/scans` records a stop with a `method` of `qr`, `nfc` or `manual`, and an `outcome` of `ok` or `issue`. A scan names the checkpoint by its `code`. A label that will not read can be entered by hand (`manual`) by naming the `checkpointId` and writing a note. An `issue` needs a note. A checkpoint is scanned once in a walk, so a repeat changes nothing. A code from another round or another organisation is refused.
+`POST /api/inspections/rounds/runs/:runId/scans` records a stop with a `method` of `qr`, `nfc` or `manual`, and an `outcome` of `ok` or `issue`. A scan names the checkpoint by its `code`. A label that will not read can be entered by hand (`manual`) by naming the `checkpointId` and writing a note. An `issue` needs a note. A checkpoint is scanned once in a walk, so a repeat changes nothing, except that an `issue` sent after a clean scan is kept so a problem is never lost. A code from another round or another organisation is refused.
 
 `POST .../complete` finishes the walk once every required checkpoint is scanned, and answers 422 with the missing ones otherwise. `POST .../abandon` stops a walk that will not be finished. The scans made stay on record either way. Both take the walk's `version`.
 

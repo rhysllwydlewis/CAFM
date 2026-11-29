@@ -155,7 +155,17 @@ export class InspectionRoundsController {
           },
         ],
       });
-      if (count) {
+      // A repeat changes nothing, except that a problem found after a clean scan is never lost: it raises the issue.
+      const raised =
+        !count &&
+        input.outcome === 'issue' &&
+        (
+          await tx.roundScan.updateMany({
+            where: { tenantId, runId, checkpointId: checkpoint.id, outcome: 'ok' },
+            data: { outcome: 'issue', note: input.note ?? null },
+          })
+        ).count > 0;
+      if (count || raised) {
         // Scans are many; only the ones that need a second look are put in the audit log.
         if (input.outcome === 'issue' || input.method === 'manual') {
           await audit(
