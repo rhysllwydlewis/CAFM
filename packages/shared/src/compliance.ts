@@ -3,7 +3,16 @@ import { addMonths, daysBetween } from './ppm';
 
 const uuid = z.string().uuid();
 const shortText = (max: number) => z.string().trim().min(1).max(max);
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date in the form 2026-12-01.');
+/** A real calendar day written 2026-12-01: 2026-02-30 and 2026-13-01 are refused, not moved to another day. */
+function isRealDay(value: string): boolean {
+  const [year, month, date] = value.split('-').map(Number) as [number, number, number];
+  const moved = new Date(Date.UTC(year, month - 1, date));
+  return moved.getUTCFullYear() === year && moved.getUTCMonth() === month - 1 && moved.getUTCDate() === date;
+}
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date in the form 2026-12-01.')
+  .refine(isRealDay, 'That is not a real date.');
 const version = z.number().int().positive();
 
 /** The nations a statutory duty can differ between (doc 02 § 6). An empty list means the whole of the UK. */
@@ -19,31 +28,20 @@ export const COMPLIANCE_JURISDICTION_LABELS: Record<ComplianceJurisdiction, stri
 export const COMPLIANCE_APPLIES_TO = ['location', 'asset'] as const;
 export type ComplianceAppliesTo = (typeof COMPLIANCE_APPLIES_TO)[number];
 
-/** Which results a certificate of this type can record. */
+/**
+ * Which results a certificate of this type can record: pass or fail, satisfactory or unsatisfactory (for a report such
+ * as an EICR, whose defects are coded C1, C2, C3 or FI as remedial actions), or none.
+ */
 export const COMPLIANCE_RESULT_SCHEMES = ['pass_fail', 'severity', 'none'] as const;
 export type ComplianceResultScheme = (typeof COMPLIANCE_RESULT_SCHEMES)[number];
 
-export const COMPLIANCE_RESULTS = [
-  'pass',
-  'fail',
-  'satisfactory',
-  'unsatisfactory',
-  'c1',
-  'c2',
-  'c3',
-  'fi',
-  'none',
-] as const;
+export const COMPLIANCE_RESULTS = ['pass', 'fail', 'satisfactory', 'unsatisfactory', 'none'] as const;
 export type ComplianceResult = (typeof COMPLIANCE_RESULTS)[number];
 export const COMPLIANCE_RESULT_LABELS: Record<ComplianceResult, string> = {
   pass: 'Pass',
   fail: 'Fail',
   satisfactory: 'Satisfactory',
   unsatisfactory: 'Unsatisfactory',
-  c1: 'C1: danger present',
-  c2: 'C2: potentially dangerous',
-  c3: 'C3: improvement recommended',
-  fi: 'FI: further investigation',
   none: 'No result recorded',
 };
 /** The results each scheme accepts. */
@@ -228,6 +226,12 @@ export interface ComplianceRemedialRecord {
   /** For the list across all requirements. */
   requirement?: { id: string; typeName: string; locationName: string; assetName: string | null };
 }
+
+/** The filters on the register list. A malformed id is a validation error, not a database error. */
+export const complianceRequirementQuerySchema = z.object({
+  locationId: uuid.optional(),
+  typeId: uuid.optional(),
+});
 
 export interface ComplianceRequirementRecord {
   id: string;

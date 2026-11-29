@@ -20,6 +20,7 @@ import {
   COMPLIANCE_SCHEME_RESULTS,
   COMPLIANCE_STATUSES,
   complianceCertificateSchema,
+  complianceRequirementQuerySchema,
   complianceRequirementSchema,
   REMEDIAL_DEFAULT_DAYS,
   updateComplianceRequirementSchema,
@@ -71,6 +72,7 @@ export class ComplianceRequirementsController {
   ) {
     const auth = req.auth!;
     const { tenantId } = auth.membership!;
+    const filters = parse(complianceRequirementQuerySchema, { locationId, typeId });
     const wanted = COMPLIANCE_STATUSES.find((s) => s === status);
     if (status && !wanted) throw new UnprocessableEntityException('Unknown status.');
     return withTenant(this.db, tenantId, async (tx) => {
@@ -79,8 +81,8 @@ export class ComplianceRequirementsController {
           AND: [
             requirementScope(auth),
             { active: retired === '1' ? undefined : true },
-            locationId ? { locationId } : {},
-            typeId ? { typeId } : {},
+            filters.locationId ? { locationId: filters.locationId } : {},
+            filters.typeId ? { typeId: filters.typeId } : {},
           ],
         },
         include: requirementInclude,

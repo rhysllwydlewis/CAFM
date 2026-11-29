@@ -125,7 +125,7 @@ export const NAV: NavSection[] = [
         'compliance',
         '2A',
         'Statutory compliance registers and certificates.',
-        'locations.read',
+        'compliance.read',
         'compliance_basic',
       ),
       m(

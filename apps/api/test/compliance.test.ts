@@ -171,7 +171,7 @@ describe('compliance register', () => {
       await f.officerA.post(requirements).send({ typeId: type.id, locationId: f.site.id }).expect(409);
       await f.officerA
         .post(`${requirements}/${req.id}/certificates`)
-        .send({ issuedOn: today, result: 'c1' })
+        .send({ issuedOn: today, result: 'satisfactory' })
         .expect(422);
       await f.officerA
         .post(`${requirements}/${req.id}/certificates`)
@@ -239,6 +239,84 @@ describe('compliance register', () => {
         .post(requirements)
         .send({ typeId: place.id, locationId: f.site.id, assetId: asset.id })
         .expect(422);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('refuses dates that are not real days instead of moving them', async () => {
+    const f = await fixture();
+    try {
+      const type = (await f.officerA.post(types).send(typeBody()).expect(201)).body;
+      const base = { typeId: type.id, locationId: f.site.id };
+      for (const bad of ['2026-02-30', '2026-13-01', '2026-00-10', '2026-04-31']) {
+        await f.officerA
+          .post(requirements)
+          .send({ ...base, firstDueOn: bad })
+          .expect(400);
+      }
+      await f.officerA
+        .post(requirements)
+        .send({ ...base, firstDueOn: '2028-02-29' })
+        .expect(201);
+      await f.officerA.post(requirements).send({ typeId: type.id }).expect(400);
+      const other = (
+        await f.adminA.post('/api/locations').send({ code: 'ANNEX', name: 'Annex', kind: 'site' }).expect(201)
+      ).body;
+      const second = (await f.officerA.post(requirements).send({ typeId: type.id, locationId: other.id }).expect(201))
+        .body;
+      const cert = `${requirements}/${second.id}/certificates`;
+      await f.officerA.post(cert).send({ issuedOn: '2026-02-30', result: 'pass' }).expect(400);
+      await f.officerA.post(cert).send({ issuedOn: '2026-02-01', expiresOn: '2026-13-01', result: 'pass' }).expect(400);
+      await f.officerA
+        .post(cert)
+        .send({ issuedOn: today, result: 'pass', remedials: [{ title: 'x', severity: 'c3', dueOn: '2026-06-31' }] })
+        .expect(400);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('refuses a malformed filter in the register list', async () => {
+    const f = await fixture();
+    try {
+      await f.officerA.get(`${requirements}?locationId=not-an-id`).expect(400);
+      await f.officerA.get(`${requirements}?typeId=1`).expect(400);
+      await f.officerA.get(`${requirements}?status=sorted`).expect(422);
+      await f.officerA.get(`${requirements}?locationId=${f.site.id}`).expect(200);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('moves an asset’s requirements with it when the asset moves to another place', async () => {
+    const f = await fixture();
+    try {
+      const type = (
+        await f.officerA
+          .post(types)
+          .send(typeBody({ name: 'LOLER lift', appliesTo: 'asset', frequencyMonths: 6 }))
+          .expect(201)
+      ).body;
+      const asset = (await f.adminA.post('/api/assets').send({ name: 'Lift', locationId: f.site.id }).expect(201)).body;
+      const annex = (
+        await f.adminA.post('/api/locations').send({ code: 'ANNEX', name: 'Annex', kind: 'site' }).expect(201)
+      ).body;
+      const req = (
+        await f.officerA
+          .post(requirements)
+          .send({ typeId: type.id, locationId: f.site.id, assetId: asset.id })
+          .expect(201)
+      ).body;
+      await f.adminA
+        .patch(`/api/assets/${asset.id}`)
+        .send({ locationId: annex.id, version: asset.version })
+        .expect(200);
+      const after = (await f.officerA.get(`${requirements}/${req.id}`).expect(200)).body;
+      expect(after.location.id).toBe(annex.id);
+      expect(after.version).toBe(req.version + 1);
+      expect((await f.officerA.get(`${requirements}?locationId=${annex.id}`).expect(200)).body).toHaveLength(1);
+      expect((await f.officerA.get(`${requirements}?locationId=${f.site.id}`).expect(200)).body).toHaveLength(0);
     } finally {
       await f.cleanup();
     }

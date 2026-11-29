@@ -83,7 +83,7 @@ model ComplianceCertificate {
   reference     String?
   issuedOn      DateTime              @map("issued_on") @db.Date
   expiresOn     DateTime?             @map("expires_on") @db.Date
-  /// pass, fail, c1, c2, c3 or fi (further investigation), or satisfactory and unsatisfactory.
+  /// pass or fail, satisfactory or unsatisfactory, or none, as the type's result scheme allows. Defects are remedial actions.
   result        String
   issuedBy      String?               @map("issued_by")
   notes         String?

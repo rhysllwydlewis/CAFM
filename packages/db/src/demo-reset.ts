@@ -52,6 +52,9 @@ export async function resetDemo(
     db.requestMailbox.deleteMany({ where }),
     db.requestPriority.deleteMany({ where }),
     db.requestType.deleteMany({ where }),
+    // Certificates and remedial actions go with their requirement. Requirements hold places and assets in place.
+    db.complianceRequirement.deleteMany({ where }),
+    db.complianceType.deleteMany({ where }),
     db.asset.deleteMany({ where }),
     db.assetClass.deleteMany({ where }),
     db.team.deleteMany({ where }),
