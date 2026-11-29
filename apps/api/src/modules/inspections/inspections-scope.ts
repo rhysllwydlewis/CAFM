@@ -20,6 +20,20 @@ export function inspectionScope(auth: AuthContext): Prisma.InspectionWhereInput 
 }
 
 /**
+ * An action is visible when its inspection's location is. Someone limited to their own records (or their team's)
+ * sees the actions on inspections given to them and the actions given to them, even on another person's inspection.
+ */
+export function actionScope(auth: AuthContext): Prisma.InspectionActionWhereInput {
+  const { tenantId } = auth.membership!;
+  const { assignee, ...rest } = inspectionScope(auth);
+  return {
+    tenantId,
+    inspection: rest,
+    ...(assignee ? { OR: [{ assignee }, { inspection: { assignee } }] } : {}),
+  };
+}
+
+/**
  * Serialises inspection writes for the organisation and rechecks the member's access and permission inside the
  * transaction. Which places a person can inspect is checked per record with `visibleLocation`.
  */
@@ -59,3 +73,14 @@ export const staleRecord = (what: string) =>
     code: 'stale_inspection',
     message: `This ${what} has changed. Refresh it and try again.`,
   });
+
+/** Whether this member's role lets them carry out inspections. */
+export async function canPerform(tx: Tx, tenantId: string, memberId: string): Promise<boolean> {
+  const member = await tx.membership.findFirst({
+    where: { tenantId, id: memberId, status: 'active' },
+    select: { role: true },
+  });
+  if (!member) return false;
+  const role = await tx.role.findUnique({ where: { tenantId_key: { tenantId, key: member.role } } });
+  return !!role?.permissions.includes('inspections.perform');
+}

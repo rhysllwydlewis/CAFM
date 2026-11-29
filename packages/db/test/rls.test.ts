@@ -1250,3 +1250,118 @@ it('isolates inspection forms, inspections and answers and refuses rows the API 
     });
   }
 });
+
+it('isolates inspection schedules and actions and refuses rows the API never produces', async () => {
+  for (const count of [db.inspectionSchedule.count(), db.inspectionAction.count()]) {
+    expect(await count).toBe(0);
+  }
+  const site = seedId('location:demo-estates:CDF');
+  const form = await withTenant(db, demo, (tx) =>
+    tx.inspectionTemplate.create({
+      data: { tenantId: demo, name: `RLS form ${randomUUID()}`, sections: [{ title: 'A', items: [] }] },
+    }),
+  );
+  const schedule = (tenantId: string, data: Record<string, unknown> = {}) =>
+    withTenant(db, tenantId, (tx) =>
+      tx.inspectionSchedule.create({
+        data: {
+          tenantId,
+          name: `RLS schedule ${randomUUID()}`,
+          templateId: form.id,
+          locationId: site,
+          unit: 'week',
+          intervalCount: 1,
+          startOn: new Date('2027-01-04T00:00:00Z'),
+          createdById: randomUUID(),
+          ...data,
+        } as never,
+      }),
+    );
+  let inspectionId: string | undefined;
+  let scheduleId: string | undefined;
+  try {
+    await expect(schedule(starter)).rejects.toThrow();
+    await expect(schedule(demo, { unit: 'fortnight' })).rejects.toThrow(/inspection_schedule_unit_valid/);
+    await expect(schedule(demo, { intervalCount: 0 })).rejects.toThrow(/inspection_schedule_interval_valid/);
+    await expect(schedule(demo, { leadDays: 200 })).rejects.toThrow(/inspection_schedule_lead_valid/);
+    await expect(schedule(demo, { endsOn: new Date('2026-12-01T00:00:00Z') })).rejects.toThrow(
+      /inspection_schedule_ends_valid/,
+    );
+    const row = await schedule(demo);
+    scheduleId = row.id;
+    expect(await withTenant(db, starter, (tx) => tx.inspectionSchedule.count())).toBe(0);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.inspectionSchedule.updateMany({ where: { id: row.id }, data: { name: 'x' } }),
+      ),
+    ).toEqual({ count: 0 });
+    const inspection = await withTenant(db, demo, (tx) =>
+      tx.inspection.create({
+        data: {
+          tenantId: demo,
+          number: `RLS-${randomUUID()}`,
+          templateId: form.id,
+          templateName: form.name,
+          sections: [],
+          scoring: 'pass_fail',
+          passMarkPercent: 80,
+          locationId: site,
+          scheduleId: row.id,
+          scheduledOn: new Date('2027-01-04T00:00:00Z'),
+          createdById: randomUUID(),
+        },
+      }),
+    );
+    inspectionId = inspection.id;
+    // One inspection for each schedule and day.
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.inspection.create({
+          data: {
+            tenantId: demo,
+            number: `RLS-${randomUUID()}`,
+            templateId: form.id,
+            templateName: form.name,
+            sections: [],
+            scoring: 'pass_fail',
+            passMarkPercent: 80,
+            locationId: site,
+            scheduleId: row.id,
+            scheduledOn: new Date('2027-01-04T00:00:00Z'),
+            createdById: randomUUID(),
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+    const action = (tenantId: string, data: Record<string, unknown> = {}) =>
+      withTenant(db, tenantId, (tx) =>
+        tx.inspectionAction.create({
+          data: {
+            tenantId,
+            inspectionId: inspection.id,
+            title: 'Put right',
+            dueOn: new Date('2027-01-18T00:00:00Z'),
+            createdById: randomUUID(),
+            ...data,
+          } as never,
+        }),
+      );
+    await expect(action(starter)).rejects.toThrow();
+    await expect(action(demo, { priority: 'critical' })).rejects.toThrow(/inspection_action_priority_valid/);
+    await expect(action(demo, { status: 'stuck' })).rejects.toThrow(/inspection_action_status_valid/);
+    await expect(action(demo, { status: 'done' })).rejects.toThrow(/inspection_action_closed_valid/);
+    await expect(action(demo, { title: ' ' })).rejects.toThrow(/inspection_action_title_valid/);
+    await action(demo, { itemKey: 'a' });
+    await expect(action(demo, { itemKey: 'a' })).rejects.toThrow();
+    expect(await withTenant(db, starter, (tx) => tx.inspectionAction.count())).toBe(0);
+    expect(await withTenant(db, starter, (tx) => tx.inspectionAction.updateMany({ data: { title: 'x' } }))).toEqual({
+      count: 0,
+    });
+  } finally {
+    await withTenant(db, demo, async (tx) => {
+      if (inspectionId) await tx.inspection.delete({ where: { id: inspectionId } });
+      if (scheduleId) await tx.inspectionSchedule.delete({ where: { id: scheduleId } });
+      await tx.inspectionTemplate.delete({ where: { id: form.id } });
+    });
+  }
+});

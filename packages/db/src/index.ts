@@ -22,6 +22,13 @@ export {
   type PpmGenerateResult,
 } from './ppm-generator';
 
+export {
+  dueDays,
+  generateInspections,
+  INSPECTION_TIME_ZONE,
+  type InspectionGenerateResult,
+} from './inspection-generator';
+
 export type Tx = Prisma.TransactionClient;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
