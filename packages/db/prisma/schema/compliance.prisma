@@ -68,6 +68,7 @@ model ComplianceRequirement {
   responsible      Membership?             @relation(fields: [tenantId, responsibleId], references: [tenantId, id], onDelete: Restrict)
   certificates     ComplianceCertificate[]
   remedials        ComplianceRemedial[]
+  workOrders       WorkOrder[]
 
   @@unique([tenantId, id])
   @@index([tenantId, locationId])

@@ -12,6 +12,7 @@ export { seed, seedRoles } from './seed';
 export { seedCompliance } from './seed-compliance';
 export { nextNumber } from './numbering';
 export { eligibleTechnician, JOB_LICENCES } from './eligibility';
+export { generateComplianceJobs, type ComplianceGenerateResult } from './compliance-generator';
 export {
   generatePpm,
   PPM_TIME_ZONE,
