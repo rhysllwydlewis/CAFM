@@ -21,10 +21,16 @@ export function ActionRow({ item, canWork }: { item: InspectionActionRow; canWor
     setBusy(true);
     setError('');
     try {
-      const closedNote =
-        status === 'done' || status === 'cancelled'
-          ? (window.prompt('Add a closing note (optional)', item.closedNote ?? '') ?? '').trim() || null
-          : null;
+      let closedNote: string | null = null;
+      if (status === 'done' || status === 'cancelled') {
+        const answer = window.prompt('Add a closing note (optional)', item.closedNote ?? '');
+        if (answer === null) {
+          // Cancelling the prompt means "don't close it".
+          setBusy(false);
+          return;
+        }
+        closedNote = answer.trim() || null;
+      }
       await helpdeskWrite(
         `/inspections/actions/${item.id}`,
         { version: item.version, status, ...(closedNote !== null ? { closedNote } : {}) },
