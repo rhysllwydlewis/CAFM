@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scoreInspection, type InspectionSection } from '@fmstead/shared';
+import { saveInspectionAnswersSchema, scoreInspection, type InspectionSection } from '@fmstead/shared';
 
 const item = (key: string, extra: Record<string, unknown> = {}) => ({
   key,
@@ -92,5 +92,15 @@ describe('scoreInspection', () => {
         80,
       ).outcome,
     ).toBe('not_scored');
+  });
+});
+
+describe('saveInspectionAnswersSchema', () => {
+  it('refuses a number the database column cannot hold', () => {
+    const save = (number: number) =>
+      saveInspectionAnswersSchema.safeParse({ version: 1, answers: [{ key: 'count', number }] });
+    expect(save(4.5).success).toBe(true);
+    expect(save(1e15).success).toBe(false);
+    expect(save(-1e15).success).toBe(false);
   });
 });

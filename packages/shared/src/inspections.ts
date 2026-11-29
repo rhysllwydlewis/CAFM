@@ -97,7 +97,8 @@ export const saveInspectionAnswersSchema = z.object({
       z.object({
         key: z.string().trim().min(1).max(40),
         value: z.enum(INSPECTION_ANSWERS).optional(),
-        number: z.number().finite().optional(),
+        /** Within what the database column (12 whole digits, 6 decimals) can hold. */
+        number: z.number().min(-999_999_999_999).max(999_999_999_999).optional(),
         note: z.string().trim().max(1000).optional(),
       }),
     )
