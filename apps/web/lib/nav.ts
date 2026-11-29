@@ -134,7 +134,7 @@ export const NAV: NavSection[] = [
         'inspection',
         '2A',
         'Inspections, audits and their findings.',
-        'locations.read',
+        'inspections.read',
         'compliance',
       ),
       m(
