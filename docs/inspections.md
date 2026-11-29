@@ -85,3 +85,4 @@ Under **Inspections & audits** in the side menu (Professional plan and above, ne
 - `/app/inspections/rounds/walks/[runId]` is the walk. Record a stop by typing or scanning its label code, or, when a label will not read, choose the stop and say why. Mark a problem with a note. Finish the walk once every required stop is scanned, or stop it.
 
 Not yet on screen: camera scanning of QR labels (codes are typed or read by a scanner that types), offline scanning, editing a round's stops, an asset picker and assignee on the start and schedule forms, and a check of the phone layout against the mobile mockup.
+- Rounds: a manager opens **Edit round** from a round to rename it, change its place, switch it off, and add, remove, reorder or mark stops optional. A stop that stays keeps its label code.

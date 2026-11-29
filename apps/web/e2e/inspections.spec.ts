@@ -135,3 +135,32 @@ test('adds a building round, walks it and finishes it', async ({ page }) => {
   await expect(page.getByText('Finished.')).toBeVisible();
   await assertAccessible(page);
 });
+
+test('edits a building round and keeps the label code of a stop that stays', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/rounds/new');
+  const name = 'Edit walk ' + randomUUID().slice(0, 8);
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Stops, one per line').fill('Plant room\nRoof hatch');
+  await page.getByRole('button', { name: 'Add round' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  const codeOf = async () =>
+    (await page
+      .getByText(/fmstead:chk:/)
+      .first()
+      .textContent())!
+      .replace(/.*fmstead:chk:/, '')
+      .trim();
+  const before = await codeOf();
+  await page.getByRole('link', { name: 'Edit round' }).click();
+  await assertAccessible(page);
+  await page.getByLabel('Name', { exact: true }).fill(name + ' (updated)');
+  await page.getByRole('button', { name: 'Remove stop 2' }).click();
+  await page.getByRole('button', { name: 'Add a stop' }).click();
+  await page.getByLabel('Stop 2 label').fill('Car park gate');
+  await page.getByRole('button', { name: 'Save round' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: name + ' (updated)' })).toBeVisible();
+  await expect(page.getByText('Car park gate')).toBeVisible();
+  await expect(page.getByText('Roof hatch')).toHaveCount(0);
+  expect(await codeOf()).toBe(before);
+});

@@ -25,7 +25,14 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
             {round.description ?? ''}
           </p>
         </div>
-        {can(user, 'inspections.perform') && round.active && <StartWalk roundId={round.id} />}
+        <div className="row g2">
+          {manage && (
+            <Link className="btn" href={`/app/inspections/rounds/${round.id}/edit`}>
+              Edit round
+            </Link>
+          )}
+          {can(user, 'inspections.perform') && round.active && <StartWalk roundId={round.id} />}
+        </div>
       </div>
       <section className="card" aria-labelledby="round-stops">
         <div className="card-h">
