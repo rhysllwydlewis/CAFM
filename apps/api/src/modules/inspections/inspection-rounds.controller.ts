@@ -140,10 +140,11 @@ export class InspectionRoundsController {
           message: 'That checkpoint is not on this round.',
         });
       }
-      const already = await tx.roundScan.findFirst({ where: { tenantId, runId, checkpointId: checkpoint.id } });
-      if (!already) {
-        await tx.roundScan.create({
-          data: {
+      // `skipDuplicates` makes two scans of one stop at the same moment safe: the second adds nothing.
+      const { count } = await tx.roundScan.createMany({
+        skipDuplicates: true,
+        data: [
+          {
             tenantId,
             runId,
             checkpointId: checkpoint.id,
@@ -152,7 +153,9 @@ export class InspectionRoundsController {
             note: input.note ?? null,
             scannedById: auth.membership!.id,
           },
-        });
+        ],
+      });
+      if (count) {
         // Scans are many; only the ones that need a second look are put in the audit log.
         if (input.outcome === 'issue' || input.method === 'manual') {
           await audit(
@@ -390,7 +393,11 @@ export class InspectionRoundsController {
             active: input.active,
             version: { increment: 1 },
           },
-          include: { ...roundInclude, checkpoints: { orderBy: [{ active: 'desc' }, { position: 'asc' }] } },
+          include: {
+            ...roundInclude,
+            checkpoints: { orderBy: [{ active: 'desc' }, { position: 'asc' }] },
+            runs: { where: { status: 'completed' }, orderBy: { endedAt: 'desc' }, take: 1, select: { endedAt: true } },
+          },
         })
         .catch(nameTaken);
       await audit(
@@ -411,7 +418,10 @@ export class InspectionRoundsController {
       );
       return toRound(
         row,
-        { checkpointCount: row.checkpoints.filter((c) => c.active).length, lastWalkedAt: null },
+        {
+          checkpointCount: row.checkpoints.filter((c) => c.active).length,
+          lastWalkedAt: row.runs[0]?.endedAt ?? null,
+        },
         row.checkpoints,
         true,
       );
