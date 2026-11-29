@@ -59,6 +59,10 @@ model Tenant {
   inspectionAnswers          InspectionAnswer[]
   inspectionActions          InspectionAction[]
   inspectionSchedules        InspectionSchedule[]
+  inspectionRounds           InspectionRound[]
+  roundCheckpoints           RoundCheckpoint[]
+  inspectionRoundRuns        InspectionRoundRun[]
+  roundScans                 RoundScan[]
   ppmScheduleAssets          PpmScheduleAsset[]
   complianceTypes            ComplianceType[]
   complianceRequirements     ComplianceRequirement[]
@@ -147,6 +151,8 @@ model Membership {
   inspectionsAssigned    Inspection[]             @relation("InspectionAssignee")
   inspectionActionsOwned InspectionAction[]       @relation("InspectionActionAssignee")
   inspectionSchedulesRun InspectionSchedule[]     @relation("InspectionScheduleAssignee")
+  inspectionRoundsOwned  InspectionRound[]        @relation("InspectionRoundAssignee")
+  inspectionRoundRuns    InspectionRoundRun[]     @relation("InspectionRoundRunStarter")
 
   @@unique([tenantId, id])
   @@unique([tenantId, accountId])
