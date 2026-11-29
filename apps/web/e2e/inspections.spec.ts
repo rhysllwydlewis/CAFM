@@ -1,0 +1,75 @@
+import { randomUUID } from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+async function signInAs(page: Page, persona: string) {
+  await page.context().clearCookies();
+  await page.goto('/login');
+  await page.getByLabel('Email or username').fill(persona + '@demo.example');
+  await page.getByLabel('Password', { exact: true }).fill('FmsDemo!2026');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+}
+
+async function assertAccessible(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(results.violations.map((violation) => [violation.id, violation.nodes.map((node) => node.target)])).toEqual([]);
+}
+
+test('lists the demo inspections and the forms, accessibly', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections');
+  await expect(page.getByRole('heading', { level: 1, name: 'Inspections and audits' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Inspections' }).getByText('Fire door check').first()).toBeVisible();
+  await assertAccessible(page);
+  await page.goto('/app/inspections/forms');
+  await expect(page.getByRole('heading', { level: 1, name: 'Inspection forms' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Fire door check' })).toBeVisible();
+  await assertAccessible(page);
+});
+
+test('designs a form, starts an inspection from it, answers it and completes it', async ({ page }) => {
+  const name = 'Roof check ' + randomUUID().slice(0, 8);
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/forms/new');
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Question 1 in section 1', { exact: true }).fill('Gutters clear');
+  await page.getByRole('button', { name: 'Save form' }).click();
+  await expect(page.getByRole('link', { name })).toBeVisible();
+
+  await page.goto('/app/inspections/new');
+  await page.getByLabel('Form').selectOption({ label: name });
+  await page.getByRole('button', { name: 'Start inspection' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
+  await assertAccessible(page);
+
+  // A required question left blank stops completion, and says so.
+  await page.getByRole('button', { name: 'Complete inspection' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+
+  // An answer that is cleared and saved stays cleared after a reload.
+  const note = page.getByLabel('Note for Gutters clear');
+  await note.fill('Leaves in the gutter');
+  await page.getByRole('button', { name: 'Save answers' }).click();
+  await expect(page.getByText('Answers saved.')).toBeVisible();
+  await note.fill('');
+  await page.getByRole('button', { name: 'Save answers' }).click();
+  await expect(page.getByText('Answers saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Note for Gutters clear')).toHaveValue('');
+
+  await page.getByLabel('Pass', { exact: true }).check();
+  await page.getByRole('button', { name: 'Complete inspection' }).click();
+  await expect(page.getByText('Completed', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Pass', { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Complete inspection' })).toHaveCount(0);
+});
+
+test('keeps a requester out', async ({ page }) => {
+  await signInAs(page, 'requester');
+  await page.goto('/app/inspections');
+  await expect(page.getByText('Your role doesn’t include Inspections & audits')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Start an inspection' })).toHaveCount(0);
+  await page.goto('/app/inspections/forms/new');
+  await expect(page).toHaveURL(/\/app\/inspections$/);
+});
