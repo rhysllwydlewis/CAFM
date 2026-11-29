@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { scopedLocations, withTenant } from '@fmstead/db';
 import {
@@ -11,6 +11,7 @@ import {
   type AdminOverview,
   type AdminUser,
   type AdminUsersPage,
+  type MemberSiteAccess,
   type SiteAccessOverview,
 } from '@fmstead/shared';
 import { administrableMembers, isDelegated } from '../../core/delegation';
@@ -157,41 +158,54 @@ export class AdminController {
     });
   }
 
-  /** Site limits for the people this admin manages, and the areas they can hand out. */
+  /** The areas this admin may hand out, and whether they are limited to certain sites themselves. */
   @Get('site-access')
   @RequirePermission('people.manage')
   async siteAccess(@Req() req: Request): Promise<SiteAccessOverview> {
     const auth = req.auth!;
     const tenantId = auth.membership!.tenantId;
     return withTenant(this.db, tenantId, async (tx) => {
-      const allowed = await administrableMembers(tx, auth);
-      const [areas, members, grants] = await Promise.all([
-        tx.location.findMany({
-          where: {
-            ...scopedLocations(auth.membership!, auth.access?.scope),
-            kind: { in: ['region', 'site'] },
-            status: { not: 'closed' },
-          },
-          select: { id: true, name: true, code: true, kind: true },
-          orderBy: [{ name: 'asc' }, { id: 'asc' }],
-          take: 500,
-        }),
-        tx.membership.findMany({
-          where: { tenantId, ...(allowed ? { id: { in: [...allowed] } } : {}) },
-          select: { id: true, role: true, locationScoped: true },
-        }),
-        tx.membershipSite.findMany({ where: { tenantId }, select: { membershipId: true, locationId: true } }),
-      ]);
-      const byMember = new Map<string, string[]>();
-      for (const g of grants) byMember.set(g.membershipId, [...(byMember.get(g.membershipId) ?? []), g.locationId]);
+      const areas = await tx.location.findMany({
+        where: {
+          ...scopedLocations(auth.membership!, auth.access?.scope),
+          kind: { in: ['region', 'site'] },
+          status: { not: 'closed' },
+        },
+        select: { id: true, name: true, code: true, kind: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        take: 500,
+      });
       return {
         delegated: isDelegated(auth),
         areas: areas.map((a) => ({ ...a, kind: a.kind as 'region' | 'site' })),
-        members: members.map((m) => ({
-          membershipId: m.id,
-          restricted: m.locationScoped && m.role !== 'super_user',
-          locationIds: m.locationScoped ? (byMember.get(m.id) ?? []) : [],
-        })),
+      };
+    });
+  }
+
+  /** One person's site limit. A delegated admin can read only the people inside their own sites. */
+  @Get('site-access/:membershipId')
+  @RequirePermission('people.manage')
+  async memberSiteAccess(
+    @Req() req: Request,
+    @Param('membershipId', ParseUUIDPipe) membershipId: string,
+  ): Promise<MemberSiteAccess> {
+    const auth = req.auth!;
+    const tenantId = auth.membership!.tenantId;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const allowed = await administrableMembers(tx, auth);
+      if (allowed && !allowed.has(membershipId)) throw new NotFoundException();
+      const member = await tx.membership.findFirst({
+        where: { id: membershipId, tenantId },
+        select: { id: true, role: true, locationScoped: true },
+      });
+      if (!member) throw new NotFoundException();
+      const grants = member.locationScoped
+        ? await tx.membershipSite.findMany({ where: { tenantId, membershipId }, select: { locationId: true } })
+        : [];
+      return {
+        membershipId: member.id,
+        restricted: member.locationScoped && member.role !== 'super_user',
+        locationIds: grants.map((g) => g.locationId),
       };
     });
   }

@@ -45,8 +45,10 @@ export type SiteAccessOverview = {
   delegated: boolean;
   /** The regions and sites the admin may hand out. */
   areas: { id: string; name: string; code: string; kind: 'region' | 'site' }[];
-  members: { membershipId: string; restricted: boolean; locationIds: string[] }[];
 };
+
+/** One person's site limit. Read one at a time, so the overview never carries everyone's grants. */
+export type MemberSiteAccess = { membershipId: string; restricted: boolean; locationIds: string[] };
 
 /** One site's business calendar for the admin overview (P1-09d). `calendar` is null when none is set. */
 export type AdminCalendarSite = {

@@ -160,7 +160,7 @@ describe('GET /api/admin/users', () => {
 
   it('pages through everyone in a stable order, with a search and an active-only switch', async () => {
     const t = await createTestTenant(db);
-    const people = [];
+    const people: Awaited<ReturnType<typeof createTestAccount>>[] = [];
     try {
       const password = testPassword();
       // Seven people who all have the same name, so the order between them has to hold on something else.

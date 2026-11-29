@@ -69,13 +69,24 @@ it('shows a delegated admin only the people inside their own sites', async () =>
     const overview = (await delegate.get('/api/admin/site-access').expect(200)).body;
     expect(overview.delegated).toBe(true);
     expect(overview.areas.map((a: { id: string }) => a.id)).toEqual([siteA.id]);
-    expect(overview.members.map((m: { membershipId: string }) => m.membershipId)).toEqual([inside]);
+    expect(overview).not.toHaveProperty('members');
+    // One person at a time: the delegate reads someone inside their sites, and finds nobody outside them.
+    expect((await delegate.get(`/api/admin/site-access/${inside}`).expect(200)).body).toMatchObject({
+      membershipId: inside,
+      restricted: true,
+    });
+    await delegate.get(`/api/admin/site-access/${outside}`).expect(404);
+    await delegate.get(`/api/admin/site-access/${straddling}`).expect(404);
     const full = (await admin.get('/api/admin/site-access').expect(200)).body;
     expect(full.delegated).toBe(false);
     expect(full.areas).toHaveLength(2);
-    expect(full.members.find((m: { membershipId: string }) => m.membershipId === outside)).toMatchObject({
+    expect((await admin.get(`/api/admin/site-access/${outside}`).expect(200)).body).toMatchObject({
       restricted: true,
       locationIds: [siteB.id],
+    });
+    expect((await admin.get(`/api/admin/site-access/${unrestricted}`).expect(200)).body).toMatchObject({
+      restricted: false,
+      locationIds: [],
     });
   } finally {
     await cleanup();
@@ -238,6 +249,7 @@ it('keeps another organisation out of the site access list and out of reach', as
     const own = (await first.admin.get('/api/admin/site-access').expect(200)).body;
     expect(JSON.stringify(own)).not.toContain(foreign);
     expect(JSON.stringify(own)).not.toContain(second.siteA.id);
+    await first.admin.get(`/api/admin/site-access/${foreign}`).expect(404);
     await first.admin
       .put(`/api/locations/access/${foreign}`)
       .send({ locationIds: [first.siteA.id] })
