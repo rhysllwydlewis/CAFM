@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, expect, it } from 'vitest';
-import { dueDays, PrismaClient, withTenant } from '@fmstead/db';
+import { dueDays, PrismaClient, seedRoles, withTenant } from '@fmstead/db';
 import { addDays, localDate } from '@fmstead/shared';
 import { generateInspectionsForTenant } from '../src/jobs/inspection-generate';
 
@@ -110,6 +110,7 @@ it('leaves out plans without the module, switched-off schedules, retired forms, 
 
 it('does not give the work to someone who has left, and skips a decommissioned asset', async () => {
   const org = await organisation('professional');
+  await seedRoles(owner, org.tenant.id);
   const account = await owner.account.create({
     data: { email: `${randomUUID()}@example.test`, name: 'Left Person', passwordHash: 'x' },
   });
@@ -126,6 +127,17 @@ it('does not give the work to someone who has left, and skips a decommissioned a
     await owner.inspectionSchedule.update({ where: { id: org.schedule.id }, data: { assigneeId: member.id } });
     expect(await generateInspectionsForTenant(db, org.tenant.id)).toMatchObject({ created: 1 });
     expect((await raised(org.tenant.id))[0]!.assigneeId).toBeNull();
+
+    // An active person whose role cannot carry out inspections is not given the work either.
+    await owner.membership.update({ where: { id: member.id }, data: { status: 'active', role: 'requester' } });
+    await owner.inspection.deleteMany({ where: { tenantId: org.tenant.id } });
+    expect(await generateInspectionsForTenant(db, org.tenant.id)).toMatchObject({ created: 1 });
+    expect((await raised(org.tenant.id))[0]!.assigneeId).toBeNull();
+    // And one who can carry them out is.
+    await owner.membership.update({ where: { id: member.id }, data: { role: 'technician' } });
+    await owner.inspection.deleteMany({ where: { tenantId: org.tenant.id } });
+    expect(await generateInspectionsForTenant(db, org.tenant.id)).toMatchObject({ created: 1 });
+    expect((await raised(org.tenant.id))[0]!.assigneeId).toBe(member.id);
 
     const asset = await owner.asset.create({
       data: {
@@ -154,8 +166,10 @@ it('does not give the work to someone who has left, and skips a decommissioned a
     expect(other.assetId).toBe(asset.id);
   } finally {
     await owner.inspectionSchedule.updateMany({ where: { tenantId: org.tenant.id }, data: { assigneeId: null } });
+    await owner.inspection.deleteMany({ where: { tenantId: org.tenant.id } });
     await owner.membership.deleteMany({ where: { tenantId: org.tenant.id } });
     await owner.account.delete({ where: { id: account.id } });
+    await owner.role.deleteMany({ where: { tenantId: org.tenant.id } });
     await org.cleanup();
   }
 });

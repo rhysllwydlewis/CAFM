@@ -138,7 +138,8 @@ export class InspectionSchedulesController {
       });
       if (!before) throw scheduleNotFound();
       if (before.version !== input.version) throw staleRecord('schedule');
-      await this.check(tx, auth, input);
+      // Switching a schedule off must still work after its form is retired.
+      await this.check(tx, auth, input, input.active || input.templateId !== before.templateId);
       const row = await tx.inspectionSchedule
         .update({
           where: { id },
@@ -179,9 +180,14 @@ export class InspectionSchedulesController {
     tx: Tx,
     auth: AuthContext,
     input: { templateId: string; locationId: string; assetId?: string; assigneeId?: string },
+    needsActiveForm = true,
   ) {
     const tenantId = auth.membership!.tenantId;
-    if (!(await tx.inspectionTemplate.findFirst({ where: { tenantId, id: input.templateId, active: true } }))) {
+    const form = await tx.inspectionTemplate.findFirst({
+      where: { tenantId, id: input.templateId, ...(needsActiveForm ? { active: true } : {}) },
+      select: { id: true },
+    });
+    if (!form) {
       throw missingTemplate();
     }
     await visibleLocation(tx, auth, input.locationId);

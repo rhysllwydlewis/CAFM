@@ -52,16 +52,20 @@ export async function generateInspections(
       where: {
         tenantId,
         active: true,
-        ...(options.scheduleId ? { id: options.scheduleId } : {}),
-        ...(after ? { id: { gt: after } } : {}),
+        AND: [...(options.scheduleId ? [{ id: options.scheduleId }] : []), ...(after ? [{ id: { gt: after } }] : [])],
         template: { active: true },
         OR: [{ endsOn: null }, { endsOn: { gte: asDate(today) } }],
       },
-      include: { template: true, assignee: { select: { status: true } }, asset: { select: { status: true } } },
+      include: { template: true, asset: { select: { status: true } } },
       orderBy: { id: 'asc' },
       take: BATCH,
     });
-    for (const schedule of rows) await raiseFor(tx, tenantId, today, schedule, result);
+    const performers = await performerIds(
+      tx,
+      tenantId,
+      rows.flatMap((row) => (row.assigneeId ? [row.assigneeId] : [])),
+    );
+    for (const schedule of rows) await raiseFor(tx, tenantId, today, schedule, performers, result);
     if (rows.length < BATCH) break;
     after = rows.at(-1)!.id;
   }
@@ -69,14 +73,30 @@ export async function generateInspections(
 }
 
 type ScheduleRow = Prisma.InspectionScheduleGetPayload<{
-  include: { template: true; assignee: { select: { status: true } }; asset: { select: { status: true } } };
+  include: { template: true; asset: { select: { status: true } } };
 }>;
+
+/** Of these people, the ones still active whose role lets them carry out inspections. */
+async function performerIds(tx: Tx, tenantId: string, memberIds: string[]): Promise<Set<string>> {
+  if (!memberIds.length) return new Set();
+  const members = await tx.membership.findMany({
+    where: { tenantId, id: { in: [...new Set(memberIds)] }, status: 'active' },
+    select: { id: true, role: true },
+  });
+  const roles = await tx.role.findMany({
+    where: { tenantId, key: { in: [...new Set(members.map((m) => m.role))] } },
+    select: { key: true, permissions: true },
+  });
+  const allowed = new Set(roles.filter((r) => r.permissions.includes('inspections.perform')).map((r) => r.key));
+  return new Set(members.filter((m) => allowed.has(m.role)).map((m) => m.id));
+}
 
 async function raiseFor(
   tx: Tx,
   tenantId: string,
   today: string,
   schedule: ScheduleRow,
+  performers: Set<string>,
   result: InspectionGenerateResult,
 ) {
   const days = dueDays(
@@ -98,8 +118,8 @@ async function raiseFor(
       })
     ).map((row) => dayOf(row.scheduledOn!)),
   );
-  // Someone who has left, or been switched off, is not given the work.
-  const assigneeId = schedule.assignee?.status === 'active' ? schedule.assigneeId : null;
+  // Someone who has left, been switched off or can no longer carry out inspections is not given the work.
+  const assigneeId = schedule.assigneeId && performers.has(schedule.assigneeId) ? schedule.assigneeId : null;
   for (const due of days) {
     if (existing.has(due)) continue;
     const row = await tx.inspection.create({

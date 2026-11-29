@@ -202,6 +202,20 @@ describe('inspection actions', () => {
     }
   });
 
+  it('refuses a new action on a cancelled inspection', async () => {
+    const f = await fixture();
+    try {
+      const form = (await f.officerA.post(templates).send(formBody()).expect(201)).body;
+      const made = (await f.officerA.post(inspections).send({ templateId: form.id, locationId: f.site.id }).expect(201))
+        .body;
+      await f.officerA.post(actions).send({ inspectionId: made.id, title: 'Before' }).expect(201);
+      await f.officerA.post(`${inspections}/${made.id}/cancel`).send({ version: made.version }).expect(201);
+      await f.officerA.post(actions).send({ inspectionId: made.id, title: 'After' }).expect(422);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('checks permissions and the plan, and keeps one organisation out of another', async () => {
     const f = await fixture();
     const starter = await fixture('starter');
@@ -286,6 +300,35 @@ describe('inspection schedules', () => {
       const switchedOff = (await f.officerA.put(`${schedules}/${made.id}`).send(edit).expect(200)).body;
       expect(switchedOff).toMatchObject({ active: false, nextDueOn: null, raised: 0 });
       await f.officerA.put(`${schedules}/${made.id}`).send(edit).expect(409);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('can still switch a schedule off after its form is retired, but not point it at a retired form', async () => {
+    const f = await fixture();
+    try {
+      const form = (await f.officerA.post(templates).send(formBody()).expect(201)).body;
+      const other = (
+        await f.officerA
+          .post(templates)
+          .send(formBody({ name: 'Other form' }))
+          .expect(201)
+      ).body;
+      const made = (await f.officerA.post(schedules).send(scheduleBody(f, form.id)).expect(201)).body;
+      await f.officerA.delete(`${templates}/${form.id}`).expect(200);
+      const body = { ...scheduleBody(f, form.id), version: made.version, active: false };
+      const off = (await f.officerA.put(`${schedules}/${made.id}`).send(body).expect(200)).body;
+      expect(off).toMatchObject({ active: false, raised: 0 });
+      // Switching it back on, or choosing the retired form again, is refused.
+      await f.officerA
+        .put(`${schedules}/${made.id}`)
+        .send({ ...body, version: off.version, active: true })
+        .expect(404);
+      await f.officerA
+        .put(`${schedules}/${made.id}`)
+        .send({ ...body, version: off.version, templateId: other.id, active: true })
+        .expect(200);
     } finally {
       await f.cleanup();
     }

@@ -88,9 +88,10 @@ export class InspectionActionsController {
       const tenantId = auth.membership!.tenantId;
       const inspection = await tx.inspection.findFirst({
         where: { ...inspectionScope(auth), id: input.inspectionId },
-        select: { id: true, number: true, sections: true },
+        select: { id: true, number: true, sections: true, status: true },
       });
       if (!inspection) throw missingInspection();
+      if (inspection.status === 'cancelled') throw new UnprocessableEntityException('This inspection is cancelled.');
       if (input.itemKey) {
         const keys = (inspection.sections as unknown as InspectionSection[]).flatMap((s) => s.items.map((i) => i.key));
         if (!keys.includes(input.itemKey)) {
