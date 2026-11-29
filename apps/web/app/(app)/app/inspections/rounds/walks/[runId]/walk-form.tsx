@@ -1,0 +1,138 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button, Field, TextInput } from '@fmstead/ui';
+import { helpdeskWrite } from '@/lib/helpdesk-client';
+import type { RoundRun } from '@/lib/inspections';
+import styles from '../../../inspections.module.css';
+
+/** The stops of a walk, and the ways to prove one: a label's code, or a stop picked by hand with a note. */
+export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const remaining = run.checkpoints.filter((stop) => !stop.scanned);
+
+  async function send(path: string, body: unknown, done: string, reset?: HTMLFormElement) {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await helpdeskWrite(`/inspections/rounds/runs/${run.id}${path}`, body);
+      reset?.reset();
+      setMessage(done);
+      router.refresh();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Could not save. Try again.');
+    }
+    setBusy(false);
+  }
+
+  function scan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const text = (name: string) => String(data.get(name) ?? '').trim();
+    const manual = text('method') === 'manual';
+    void send(
+      '/scans',
+      {
+        method: manual ? 'manual' : 'qr',
+        ...(manual ? { checkpointId: text('checkpointId') } : { code: text('code') }),
+        outcome: text('outcome') || 'ok',
+        ...(text('note') ? { note: text('note') } : {}),
+      },
+      'Stop recorded.',
+      form,
+    );
+  }
+
+  return (
+    <div className="stack g4">
+      <section className="card" aria-labelledby="walk-stops">
+        <div className="card-h">
+          <h2 id="walk-stops">Stops</h2>
+        </div>
+        <ol className="card-b stack g2">
+          {run.checkpoints.map((stop) => {
+            const found = run.scans.find((s) => s.checkpointId === stop.id);
+            return (
+              <li key={stop.id}>
+                {stop.label}
+                {stop.required ? '' : ' (optional)'}:{' '}
+                <span className={'badge ' + (found ? (found.outcome === 'issue' ? 'danger' : 'success') : 'outline')}>
+                  {found ? (found.outcome === 'issue' ? 'Problem' : 'Scanned') : 'Not yet'}
+                </span>
+                {found?.note ? ` ${found.note}` : ''}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+      {editable && (
+        <>
+          <form className="card card-b stack g3" onSubmit={scan} aria-label="Record a stop">
+            <h2>Record a stop</h2>
+            <Field label="How" htmlFor="scan-method">
+              <select id="scan-method" name="method" className={styles.control} defaultValue="qr">
+                <option value="qr">Label code (scanned or typed)</option>
+                <option value="manual">Label would not read: choose the stop</option>
+              </select>
+            </Field>
+            <Field label="Label code" htmlFor="scan-code">
+              <TextInput id="scan-code" name="code" autoComplete="off" />
+            </Field>
+            <Field label="Stop (only if the label would not read)" htmlFor="scan-stop">
+              <select id="scan-stop" name="checkpointId" className={styles.control}>
+                {remaining.map((stop) => (
+                  <option key={stop.id} value={stop.id}>
+                    {stop.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Result" htmlFor="scan-outcome">
+              <select id="scan-outcome" name="outcome" className={styles.control} defaultValue="ok">
+                <option value="ok">All fine</option>
+                <option value="issue">There is a problem</option>
+              </select>
+            </Field>
+            <Field label="Note (needed for a problem, or when the label would not read)" htmlFor="scan-note">
+              <TextInput id="scan-note" name="note" maxLength={500} />
+            </Field>
+            <div>
+              <Button type="submit" variant="primary" disabled={busy}>
+                Record stop
+              </Button>
+            </div>
+          </form>
+          <div className="row g2">
+            <Button
+              type="button"
+              variant="primary"
+              disabled={busy}
+              onClick={() => void send('/complete', { version: run.version }, 'Walk finished.')}
+            >
+              Finish walk
+            </Button>
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => void send('/abandon', { version: run.version }, 'Walk stopped.')}
+            >
+              Stop walk
+            </Button>
+          </div>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="field-error">
+          {error}
+        </p>
+      )}
+      {message && <p role="status">{message}</p>}
+    </div>
+  );
+}

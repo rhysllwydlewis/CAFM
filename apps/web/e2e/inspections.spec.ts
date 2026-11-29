@@ -94,3 +94,37 @@ test('hides schedule editing from someone who cannot manage inspections', async 
   await expect(page.getByRole('heading', { level: 1, name: 'Inspection schedules' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add schedule' })).toHaveCount(0);
 });
+
+test('adds a building round, walks it and finishes it', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/rounds');
+  await expect(page.getByRole('heading', { level: 1, name: 'Building rounds' })).toBeVisible();
+  await assertAccessible(page);
+  await page.getByRole('link', { name: 'Add a round' }).click();
+  const name = 'Evening walk ' + randomUUID().slice(0, 8);
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Stops, one per line').fill('Boiler room\nMain entrance');
+  await page.getByRole('button', { name: 'Add round' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  const code = (await page
+    .getByText(/fmstead:chk:/)
+    .first()
+    .textContent())!
+    .replace(/.*fmstead:chk:/, '')
+    .trim();
+  await assertAccessible(page);
+  await page.getByRole('button', { name: 'Start walk' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Walk of ${name}` })).toBeVisible();
+  await page.getByRole('button', { name: 'Finish walk' }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText(/scan every required/i);
+  await page.getByLabel('Label code').fill(code);
+  await page.getByRole('button', { name: 'Record stop' }).click();
+  await expect(page.getByText('Stop recorded.')).toBeVisible();
+  await page.getByLabel('How').selectOption('manual');
+  await page.getByLabel('Note (needed for a problem, or when the label would not read)').fill('Label torn off');
+  await page.getByRole('button', { name: 'Record stop' }).click();
+  await expect(page.getByText('Stop recorded.')).toBeVisible();
+  await page.getByRole('button', { name: 'Finish walk' }).click();
+  await expect(page.getByText('Finished.')).toBeVisible();
+  await assertAccessible(page);
+});

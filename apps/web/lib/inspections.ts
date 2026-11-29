@@ -125,3 +125,47 @@ export const inspectionActions = (status?: string, mine?: boolean) => {
   return read<InspectionActionRow[]>('/inspections/actions' + (search.size ? '?' + search : ''));
 };
 export const inspectionSchedules = () => read<InspectionScheduleRow[]>('/inspections/schedules');
+
+export interface RoundSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  locationId: string;
+  locationName: string;
+  assigneeName: string | null;
+  active: boolean;
+  version: number;
+  checkpointCount: number;
+  lastWalkedAt: string | null;
+  checkpoints?: {
+    id: string;
+    label: string;
+    instructions: string | null;
+    required: boolean;
+    active: boolean;
+    code?: string;
+  }[];
+}
+
+export interface RoundRun {
+  id: string;
+  roundId: string;
+  roundName: string;
+  locationName: string;
+  status: 'in_progress' | 'completed' | 'abandoned';
+  startedById: string;
+  startedByName: string;
+  startedAt: string;
+  endedAt: string | null;
+  version: number;
+  checkpoints: { id: string; label: string; required: boolean; position: number; scanned: boolean }[];
+  scans: { id: string; checkpointId: string; method: string; outcome: 'ok' | 'issue'; note: string | null }[];
+  requiredCount: number;
+  requiredScanned: number;
+  issueCount: number;
+}
+
+export const inspectionRounds = () => read<RoundSummary[]>('/inspections/rounds');
+export const inspectionRound = (id: string) => readOne<RoundSummary>('/inspections/rounds/' + encodeURIComponent(id));
+export const roundRuns = (mine?: boolean) => read<RoundRun[]>('/inspections/rounds/runs' + (mine ? '?mine=1' : ''));
+export const roundRun = (id: string) => readOne<RoundRun>('/inspections/rounds/runs/' + encodeURIComponent(id));

@@ -38,6 +38,9 @@ export default async function InspectionsPage({
           <Link href="/app/inspections/actions" className="btn">
             Actions
           </Link>
+          <Link href="/app/inspections/rounds" className="btn">
+            Building rounds
+          </Link>
           <Link href="/app/inspections/schedules" className="btn">
             Schedules
           </Link>

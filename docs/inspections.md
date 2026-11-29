@@ -81,4 +81,7 @@ Under **Inspections & audits** in the side menu (Professional plan and above, ne
 - `/app/inspections/actions` lists the things to put right, filtered by status or "Given to me". Someone who can carry out inspections moves an action along from the Status list and can add a closing note when closing it.
 - `/app/inspections/schedules` lists recurring inspections with the next due day. Managers add one and switch one on or off.
 
-Not yet on screen: the rounds screens, an asset picker and assignee on the start form, and the phone layout for carrying out inspections and walking rounds.
+- `/app/inspections/rounds` lists building rounds, with your walks in progress. Managers add a round at `/app/inspections/rounds/new` by naming its stops, one per line, in walking order. `/app/inspections/rounds/[id]` shows the stops (managers also see each stop's label code) and starts a walk.
+- `/app/inspections/rounds/walks/[runId]` is the walk. Record a stop by typing or scanning its label code, or, when a label will not read, choose the stop and say why. Mark a problem with a note. Finish the walk once every required stop is scanned, or stop it.
+
+Not yet on screen: camera scanning of QR labels (codes are typed or read by a scanner that types), offline scanning, editing a round's stops, an asset picker and assignee on the start and schedule forms, and a check of the phone layout against the mobile mockup.
