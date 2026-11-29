@@ -35,6 +35,21 @@ describe('GET /api/people', () => {
     expect(emails).not.toContain('starter@demo.example');
   });
 
+  it('gives a page at a time with the total and the cursor in headers, and searches', async () => {
+    const { agent } = await signIn(app, 'superuser@demo.example');
+    const first = await agent.get('/api/people').query({ limit: 5 }).expect(200);
+    expect(first.body).toHaveLength(5);
+    expect(Number(first.headers['x-total-count'])).toBeGreaterThan(5);
+    const cursor = first.headers['x-next-cursor'];
+    expect(cursor).toBeTruthy();
+    const second = await agent.get('/api/people').query({ limit: 5, after: cursor }).expect(200);
+    const ids = [...first.body, ...second.body].map((p: { membershipId: string }) => p.membershipId);
+    expect(new Set(ids).size).toBe(10);
+    const found = await agent.get('/api/people').query({ q: 'technician@demo' }).expect(200);
+    expect(found.body.map((p: { email: string }) => p.email)).toEqual(['technician@demo.example']);
+    expect(found.headers['x-next-cursor']).toBeUndefined();
+  });
+
   it('cross-tenant: a Super User of another organisation sees none of these people', async () => {
     const { agent } = await signIn(app, 'starter@demo.example');
     const res = await agent.get('/api/people').expect(200);

@@ -39,6 +39,20 @@ const users = admin('Users & licences', 'Users & licences', '1,284 active · sea
   card('', [toolbar([search('Name, email, username', 220), chip('Licence'), chip('Role'), chip('Status', 'Active', true), chip('Site')], `<span class="sm faint">SCIM sync: Entra ID · 4 min ago</span>`), table(['User', 'Roles', 'Licence', 'Last sign-in', 'MFA', ''], [[who('Morgan Ellis', 'morgan.ellis@demo.example'), `<span class="row g1">${tag('FM Manager')}</span>`, badge('Full', 'primary'), 'Today 08:12', badge('Passkey', 'success'), I('more')], [who('Hana Patel', 'hana.patel@demo.example'), tag('Helpdesk'), badge('Full', 'primary'), 'Today 07:58', badge('TOTP', 'success'), I('more')], [who('Tom Price', 'tom.price@demo.example'), tag('Technician'), badge('Mobile', ''), 'Today 07:31', badge('TOTP', 'success'), I('more')], [who('Rhian Davies', 'username: rdavies'), tag('Technician'), badge('Mobile', ''), 'Yesterday', badge('PIN + device', 'outline'), I('more')], [who('Alex Rowe', 'alex.admin@demo.example'), `<span class="row g1">${tag('Administrator')}${tag('Regional admin (Wales)')}</span>`, badge('Full', 'primary'), '2 days ago', badge('Passkey', 'success'), I('more')], [who('Cara Lloyd', 'Sparks Electrical Ltd'), tag('Contractor'), badge('Contractor · free', 'outline'), 'Today 06:40', badge('TOTP', 'success'), I('more')], [who('Riley Morgan', 'riley.morgan@demo.example'), tag('Requester'), badge('Requester · free', 'outline'), 'Today 09:02', badge('SSO', 'success'), I('more')], [who('Peter Hall', 'ISO auditor · expires 30 Nov'), tag('Auditor'), badge('Read-only', 'outline'), '20 Nov', badge('Email code', 'outline'), I('more')]])], { flush: true }),
 ]);
 
+// ── Users screen in a big organisation: a page at a time, and pickers that search (issue #133) ──
+const pagedUsers = admin('Users & licences', 'Users & licences', '1,284 people · the table loads 50 at a time', [btn('Invite users', { icon: 'add' })], [
+  card('People (50 of 1,284)', [
+    `<div class="row wrap g3" style="padding:16px">${search('Name, email or username', 260)}<label class="row g2">${cb(false)}Include deactivated</label>${btn('Search', { v: 'secondary' })}</div>`,
+    table(['Person', 'Role', 'Licence', 'Last sign-in', 'Status'], [[who('Aaron Admin', 'aaron.admin@demo.example'), tag('Administrator'), 'Full', 'Today 08:12', badge('Active', 'success')], [who('Alex Rowe', 'alex.rowe@demo.example'), tag('Administrator'), 'Full', 'Yesterday 16:40', badge('Active', 'success')], [who('Andy Fox', 'andy.fox@demo.example'), tag('Auditor'), 'Read-only', 'Mon 09:03', badge('Active', 'success')]], { dense: true }),
+    `<div class="row g3" style="padding:16px">${btn('Show more people', { v: 'secondary' })}<span class="sm faint">Showing 50 of 1,284</span></div>`,
+  ], { flush: true }),
+  card('View as user', `<div class="stack g3">
+    <p class="muted sm">See the app as someone else sees it. You can look but not change anything, it ends after an hour, and it is recorded in the audit log with your reason.</p>
+    ${field('Person', `<div class="stack g2">${search('Narrow the choices by name or email', 320)}${select('Tom Price (Technician)')}<span class="xs faint">The first 25 people are listed. Type to find anyone else; the list updates as you type.</span></div>`)}
+    ${field('Reason', input('For example, checking why the app won’t sync'))}
+  </div>`),
+]);
+
 // ── Site access (users screen), as a delegated admin sees it ──
 const siteAccessRow = (label, kind, on) => `<div class="row" style="gap:8px">${cb(on)}<span>${label} <span class="faint sm">· ${kind}</span></span></div>`;
 const siteAccess = admin('Users & licences', 'Users & licences', 'Regional admin · you manage people at Cardiff HQ and Bristol Office', [btn('Invite users', { icon: 'add' })], [
@@ -174,6 +188,7 @@ export default [
   { id: 'admin-10-integrations', group: 'Super User administration', title: 'Integrations & API', html: integ },
   { id: 'admin-11-modules', group: 'Super User administration', title: 'Modules & terminology', html: modules },
   { id: 'admin-13-site-access', group: 'Super User administration', title: 'Site access (delegated admin)', html: siteAccess },
+  { id: 'admin-14-users-paged', group: 'Super User administration', title: 'Users in a big organisation', desc: 'The people table shows 50 at a time. A search form (name, email or username, with an Include deactivated box) asks the server, and Show more people loads the next 50 under the table. Pickers elsewhere on the screen (View as user, Site access, resetting a username-only password) start with the first 25 people and a search box above the list that narrows it as you type.', html: pagedUsers },
   { id: 'admin-15-calendars', group: 'Super User administration', title: 'Business calendars', html: calendars },
   { id: 'admin-14-import', group: 'Super User administration', title: 'Import & export', html: importExport },
   { id: 'admin-12-subscription', group: 'Super User administration', title: 'Subscription & billing', html: sub },

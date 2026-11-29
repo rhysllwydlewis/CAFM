@@ -12,3 +12,17 @@ export async function adminWrite<T = unknown>(path: string, body?: unknown, meth
   }
   return data as T | null;
 }
+
+/** JSON read from the browser for the admin console. API error messages come back as the Error's message. */
+export async function adminRead<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params ?? {}))
+    if (value !== undefined && value !== '') query.set(key, String(value));
+  const res = await fetch('/api' + path + (query.size ? '?' + query : ''));
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = Array.isArray(data?.message) ? data.message.join(' ') : data?.message;
+    throw new Error(message || 'Could not load this. Try again.');
+  }
+  return data as T;
+}

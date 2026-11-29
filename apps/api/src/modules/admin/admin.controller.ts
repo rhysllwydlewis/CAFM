@@ -1,14 +1,17 @@
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { scopedLocations, withTenant } from '@fmstead/db';
 import {
   ADMIN_CALENDARS_PAGE_SIZE,
   adminCalendarsQuerySchema,
+  adminUsersQuerySchema,
   shortUsername,
   siteCalendarSchema,
   type AdminCalendars,
   type AdminOverview,
   type AdminUser,
+  type AdminUsersPage,
+  type MemberSiteAccess,
   type SiteAccessOverview,
 } from '@fmstead/shared';
 import { administrableMembers, isDelegated } from '../../core/delegation';
@@ -82,82 +85,132 @@ export class AdminController {
     });
   }
 
-  /** Everyone in the organisation with licence, status and last sign-in. */
+  /**
+   * People in the organisation with licence, status and last sign-in, one page at a time in name order. Search and the
+   * active-only switch are applied here, so a big organisation never sends everyone at once.
+   */
   @Get('users')
   @RequirePermission('people.manage')
-  async users(@Req() req: Request): Promise<AdminUser[]> {
+  async users(@Req() req: Request, @Query() query: unknown): Promise<AdminUsersPage> {
     const auth = req.auth!;
     const tenantId = auth.membership!.tenantId;
+    const { q, status, after, limit } = parse(adminUsersQuerySchema, query);
     // A role with data scope "own" sees only itself, as in the people list.
     const own = visibleMembers(auth);
     return withTenant(this.db, tenantId, async (tx) => {
       // A delegated admin sees themself and the people inside their own sites.
       const allowed = await administrableMembers(tx, auth);
-      const [rows, roles, sessions] = await Promise.all([
+      const where = {
+        tenantId,
+        // Both limits apply: a delegated admin's sites and a role's own-records scope.
+        AND: [
+          own,
+          allowed ? { id: { in: [...allowed, auth.membership!.id] } } : {},
+          ...(status === 'active' ? [{ status: 'active' }] : []),
+          ...(q
+            ? [
+                {
+                  OR: [
+                    { account: { name: { contains: q, mode: 'insensitive' as const } } },
+                    { account: { email: { contains: q, mode: 'insensitive' as const } } },
+                    { account: { username: { contains: q, mode: 'insensitive' as const } } },
+                  ],
+                },
+              ]
+            : []),
+        ],
+      };
+      const [rows, total, roles, held] = await Promise.all([
         tx.membership.findMany({
-          where: {
-            tenantId,
-            // Both limits apply: a delegated admin's sites and a role's own-records scope.
-            AND: [own, allowed ? { id: { in: [...allowed, auth.membership!.id] } } : {}],
-          },
+          where,
           include: { account: true },
-          orderBy: { account: { name: 'asc' } },
+          orderBy: [{ account: { name: 'asc' } }, { id: 'asc' }],
+          take: limit + 1,
+          ...(after ? { cursor: { id: after }, skip: 1 } : {}),
         }),
+        tx.membership.count({ where }),
         tx.role.findMany({ where: { tenantId }, select: { key: true, name: true } }),
-        tx.session.groupBy({ by: ['membershipId'], where: { tenantId }, _max: { createdAt: true } }),
+        // The roles of everyone this person can see, not just this page, so the role choices don't depend on paging.
+        tx.membership.groupBy({ by: ['role'], where: { tenantId, AND: where.AND.slice(0, 2) } }),
       ]);
+      const page = rows.slice(0, limit);
+      const sessions = await tx.session.groupBy({
+        by: ['membershipId'],
+        where: { tenantId, membershipId: { in: page.map((m) => m.id) } },
+        _max: { createdAt: true },
+      });
       const names = new Map(roles.map((r) => [r.key, r.name]));
       const lastSeen = new Map(sessions.map((s) => [s.membershipId, s._max.createdAt]));
-      return rows.map((m) => ({
-        membershipId: m.id,
-        name: m.account.name,
-        email: m.account.email,
-        username: shortUsername(m.account.username),
-        title: m.title,
-        role: m.role,
-        roleLabel: names.get(m.role) ?? m.role,
-        licence: m.licence,
-        status: m.status as AdminUser['status'],
-        lastSignIn: lastSeen.get(m.id)?.toISOString() ?? null,
-      }));
+      return {
+        users: page.map((m): AdminUser => ({
+          membershipId: m.id,
+          name: m.account.name,
+          email: m.account.email,
+          username: shortUsername(m.account.username),
+          title: m.title,
+          role: m.role,
+          roleLabel: names.get(m.role) ?? m.role,
+          licence: m.licence,
+          status: m.status as AdminUser['status'],
+          lastSignIn: lastSeen.get(m.id)?.toISOString() ?? null,
+        })),
+        total,
+        nextCursor: rows.length > limit ? page[page.length - 1]!.id : null,
+        roles: held
+          .map((h) => ({ key: h.role, name: names.get(h.role) ?? h.role }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'en-GB')),
+      };
     });
   }
 
-  /** Site limits for the people this admin manages, and the areas they can hand out. */
+  /** The areas this admin may hand out, and whether they are limited to certain sites themselves. */
   @Get('site-access')
   @RequirePermission('people.manage')
   async siteAccess(@Req() req: Request): Promise<SiteAccessOverview> {
     const auth = req.auth!;
     const tenantId = auth.membership!.tenantId;
     return withTenant(this.db, tenantId, async (tx) => {
-      const allowed = await administrableMembers(tx, auth);
-      const [areas, members, grants] = await Promise.all([
-        tx.location.findMany({
-          where: {
-            ...scopedLocations(auth.membership!, auth.access?.scope),
-            kind: { in: ['region', 'site'] },
-            status: { not: 'closed' },
-          },
-          select: { id: true, name: true, code: true, kind: true },
-          orderBy: [{ name: 'asc' }, { id: 'asc' }],
-          take: 500,
-        }),
-        tx.membership.findMany({
-          where: { tenantId, ...(allowed ? { id: { in: [...allowed] } } : {}) },
-          select: { id: true, role: true, locationScoped: true },
-        }),
-        tx.membershipSite.findMany({ where: { tenantId }, select: { membershipId: true, locationId: true } }),
-      ]);
-      const byMember = new Map<string, string[]>();
-      for (const g of grants) byMember.set(g.membershipId, [...(byMember.get(g.membershipId) ?? []), g.locationId]);
+      const areas = await tx.location.findMany({
+        where: {
+          ...scopedLocations(auth.membership!, auth.access?.scope),
+          kind: { in: ['region', 'site'] },
+          status: { not: 'closed' },
+        },
+        select: { id: true, name: true, code: true, kind: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        take: 500,
+      });
       return {
         delegated: isDelegated(auth),
         areas: areas.map((a) => ({ ...a, kind: a.kind as 'region' | 'site' })),
-        members: members.map((m) => ({
-          membershipId: m.id,
-          restricted: m.locationScoped && m.role !== 'super_user',
-          locationIds: m.locationScoped ? (byMember.get(m.id) ?? []) : [],
-        })),
+      };
+    });
+  }
+
+  /** One person's site limit. A delegated admin can read only the people inside their own sites. */
+  @Get('site-access/:membershipId')
+  @RequirePermission('people.manage')
+  async memberSiteAccess(
+    @Req() req: Request,
+    @Param('membershipId', ParseUUIDPipe) membershipId: string,
+  ): Promise<MemberSiteAccess> {
+    const auth = req.auth!;
+    const tenantId = auth.membership!.tenantId;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const allowed = await administrableMembers(tx, auth);
+      if (allowed && !allowed.has(membershipId)) throw new NotFoundException();
+      const member = await tx.membership.findFirst({
+        where: { id: membershipId, tenantId },
+        select: { id: true, role: true, locationScoped: true },
+      });
+      if (!member) throw new NotFoundException();
+      const grants = member.locationScoped
+        ? await tx.membershipSite.findMany({ where: { tenantId, membershipId }, select: { locationId: true } })
+        : [];
+      return {
+        membershipId: member.id,
+        restricted: member.locationScoped && member.role !== 'super_user',
+        locationIds: grants.map((g) => g.locationId),
       };
     });
   }

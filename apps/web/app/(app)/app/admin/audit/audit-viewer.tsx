@@ -1,8 +1,9 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Field, TextInput } from '@fmstead/ui';
 import type { AuditActor, AuditEventView, AuditPage } from '@fmstead/shared';
+import { adminRead } from '@/lib/admin-client';
 import styles from '../admin.module.css';
 
 const when = (iso: string) =>
@@ -35,7 +36,29 @@ function queryFor(f: Filters): URLSearchParams {
 }
 
 /** The audit log (admin-09-audit): newest first, filtered by event, person, record and date, 50 at a time. */
-export function AuditViewer({ first, actors }: { first: AuditPage; actors: AuditActor[] }) {
+export function AuditViewer({ first, actors: initialActors }: { first: AuditPage; actors: AuditActor[] }) {
+  // The first people in name order; typing in the Who box asks the server for the matching ones.
+  const [actors, setActors] = useState<AuditActor[]>(initialActors);
+  const [actorSearch, setActorSearch] = useState('');
+  const searched = useRef(false);
+  useEffect(() => {
+    if (!searched.current) {
+      searched.current = true;
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(() => {
+      adminRead<AuditActor[]>('/admin/audit/actors', { q: actorSearch.trim() })
+        .then((found) => {
+          if (live) setActors(found);
+        })
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [actorSearch]);
   const [items, setItems] = useState<AuditEventView[]>(first.items);
   const [next, setNext] = useState<string | null>(first.nextCursor);
   const [draft, setDraft] = useState<Filters>(NO_FILTERS);
@@ -96,6 +119,14 @@ export function AuditViewer({ first, actors }: { first: AuditPage; actors: Audit
           />
         </Field>
         <Field label="Who" htmlFor={ids + 'actor'}>
+          <TextInput
+            type="search"
+            aria-label="Narrow the people listed"
+            placeholder="Search by name"
+            autoComplete="off"
+            value={actorSearch}
+            onChange={(e) => setActorSearch(e.target.value)}
+          />
           <select
             className={styles.control}
             id={ids + 'actor'}
@@ -103,6 +134,11 @@ export function AuditViewer({ first, actors }: { first: AuditPage; actors: Audit
             onChange={(e) => set('actor')(e.target.value)}
           >
             <option value="">Anyone</option>
+            {draft.actor && !actors.some((a) => a.membershipId === draft.actor) && (
+              <option value={draft.actor}>
+                {initialActors.find((a) => a.membershipId === draft.actor)?.name ?? 'Chosen person'}
+              </option>
+            )}
             {actors.map((a) => (
               <option key={a.membershipId} value={a.membershipId}>
                 {a.name}

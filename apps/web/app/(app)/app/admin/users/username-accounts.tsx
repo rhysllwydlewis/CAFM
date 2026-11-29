@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
 import type { AdminUser, UsernameAccountCredentials } from '@fmstead/shared';
+import { PersonSelect } from '@/components/person-select';
 import { adminWrite } from '@/lib/admin-client';
 import styles from '../admin.module.css';
 import type { RoleOption } from './users-manager';
@@ -31,7 +32,6 @@ export function UsernameAccountsCard({
   const [error, setError] = useState<string>();
   const [issued, setIssued] = useState<UsernameAccountCredentials>();
   const [reset, setReset] = useState(false);
-  const accounts = users.filter((u) => u.username && !u.email && u.status === 'active');
 
   async function submit(call: () => Promise<UsernameAccountCredentials | null>, afterwards?: () => void) {
     setBusy(true);
@@ -123,27 +123,24 @@ export function UsernameAccountsCard({
             </div>
           </form>
         )}
-        {accounts.length > 0 && (
-          <form className={styles.inviteForm} onSubmit={resetPassword}>
-            <Field label="Reset a password" htmlFor={personId}>
-              <select className={styles.control} id={personId} name="person" required defaultValue="">
-                <option value="" disabled>
-                  Choose a person
-                </option>
-                {accounts.map((u) => (
-                  <option key={u.membershipId} value={u.membershipId}>
-                    {u.name} ({u.username})
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <div>
-              <Button type="submit" variant="secondary" disabled={busy}>
-                Reset password
-              </Button>
-            </div>
-          </form>
-        )}
+        <form className={styles.inviteForm} onSubmit={resetPassword}>
+          <Field label="Reset a password" htmlFor={personId}>
+            <PersonSelect
+              id={personId}
+              name="person"
+              required
+              selectClassName={styles.control}
+              initial={users}
+              accept={(u) => !!u.username && !u.email}
+              describe={(u) => `${u.name} (${u.username})`}
+            />
+          </Field>
+          <div>
+            <Button type="submit" variant="secondary" disabled={busy}>
+              Reset password
+            </Button>
+          </div>
+        </form>
         {error && (
           <p role="alert" className="field-error">
             {error}
