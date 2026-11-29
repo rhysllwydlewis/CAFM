@@ -104,6 +104,7 @@ export function FormBuilder({ template }: { template?: Template }) {
 
   async function retire() {
     if (!template) return;
+    if (!window.confirm('Retire this form? It will no longer be offered for new inspections.')) return;
     setBusy(true);
     setError('');
     try {

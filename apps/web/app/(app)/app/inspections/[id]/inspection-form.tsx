@@ -43,6 +43,8 @@ export function InspectionForm({
   const [answers, setAnswers] = useState<Record<string, Answer>>(() =>
     Object.fromEntries(saved.map((answer) => [answer.key, answer])),
   );
+  // What is typed in each number box, so "1." and "-" survive until the number is finished.
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -74,6 +76,10 @@ export function InspectionForm({
     setMessage('');
     try {
       if (action === 'cancel') {
+        if (!window.confirm('Cancel this inspection? It cannot be reopened.')) {
+          setBusy(false);
+          return;
+        }
         await helpdeskWrite(`/inspections/${id}/cancel`, { version });
       } else {
         const next = await save();
@@ -125,9 +131,10 @@ export function InspectionForm({
                     className={styles.control}
                     inputMode="decimal"
                     disabled={!editable}
-                    value={answer.number ?? ''}
+                    value={typed[item.key] ?? answer.number ?? ''}
                     onChange={(event) => {
                       const text = event.target.value.trim();
+                      setTyped((all) => ({ ...all, [item.key]: event.target.value }));
                       set(item.key, { number: text === '' || Number.isNaN(Number(text)) ? null : Number(text) });
                     }}
                   />
