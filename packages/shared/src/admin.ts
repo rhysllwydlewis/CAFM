@@ -71,7 +71,13 @@ export const adminUsersQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(MAX_ADMIN_USERS_PAGE_SIZE).default(ADMIN_USERS_PAGE_SIZE),
 });
 /** `total` counts everyone who matches, not just this page. `nextCursor` is null on the last page. */
-export type AdminUsersPage = { users: AdminUser[]; total: number; nextCursor: string | null };
+export type AdminUsersPage = {
+  users: AdminUser[];
+  total: number;
+  nextCursor: string | null;
+  /** The roles held by the people this person can see, whatever the search or page, for the role choices. */
+  roles: { key: string; name: string }[];
+};
 
 /** How many sites the calendars screen shows at a time. */
 export const ADMIN_CALENDARS_PAGE_SIZE = 100;

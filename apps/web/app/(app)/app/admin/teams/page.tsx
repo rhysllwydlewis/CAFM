@@ -15,7 +15,7 @@ export default async function AdminTeamsPage() {
     readAdmin<Team[]>('/teams'),
     canManage
       ? readAdmin<AdminUsersPage>('/admin/users?status=active&limit=25')
-      : Promise.resolve({ users: [], total: 0, nextCursor: null } as AdminUsersPage),
+      : Promise.resolve({ users: [], total: 0, nextCursor: null, roles: [] } as AdminUsersPage),
   ]);
   return (
     <TeamsManager

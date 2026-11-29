@@ -187,6 +187,12 @@ describe('GET /api/admin/users', () => {
       // A last page that is exactly full has no next page.
       const exact = (await agent.get('/api/admin/users').query({ limit: 7 }).expect(200)).body;
       expect([exact.users.length, exact.nextCursor]).toEqual([7, null]);
+      // The role choices cover everyone visible, not just the page or the search.
+      const roleKeys = (rows: { roles: { key: string }[] }) => rows.roles.map((r) => r.key).sort();
+      const firstPage = (await agent.get('/api/admin/users').query({ limit: 1 }).expect(200)).body;
+      expect(roleKeys(firstPage)).toEqual(['helpdesk', 'super_user']);
+      const onlyAdmin = (await agent.get('/api/admin/users').query({ q: people[0]!.email }).expect(200)).body;
+      expect(roleKeys(onlyAdmin)).toEqual(['helpdesk', 'super_user']);
       // Search matches email and keeps the total true.
       const found = (await agent.get('/api/admin/users').query({ q: people[3]!.email.toUpperCase() }).expect(200)).body;
       expect(found.users.map((u: { email: string }) => u.email)).toEqual([people[3]!.email]);

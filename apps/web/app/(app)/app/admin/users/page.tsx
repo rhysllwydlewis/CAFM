@@ -30,13 +30,7 @@ export default async function AdminUsersPage({
   // Invitations carry no site, so a delegated admin leaves them to organisation-wide admins.
   const canInvite = can(user, 'people.invite') && !siteAccess.delegated;
   const [roles, invites] = await Promise.all([
-    can(user, 'roles.read')
-      ? readAdmin<RoleOption[]>('/roles')
-      : Promise.resolve([
-          ...new Map(
-            [...page.users, ...pickers.users].map((u) => [u.role, { key: u.role, name: u.roleLabel }]),
-          ).values(),
-        ] as RoleOption[]),
+    can(user, 'roles.read') ? readAdmin<RoleOption[]>('/roles') : Promise.resolve(pickers.roles as RoleOption[]),
     canInvite ? readAdmin<PendingInvite[]>('/people/invites') : Promise.resolve([] as PendingInvite[]),
   ]);
   return (

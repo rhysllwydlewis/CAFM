@@ -46,6 +46,8 @@ export function PersonSelect({
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
   const first = useRef(true);
+  // Who was chosen, kept for as long as they stay chosen.
+  const [picked, setPicked] = useState<PersonOption>();
 
   useEffect(() => {
     if (first.current) {
@@ -72,10 +74,13 @@ export function PersonSelect({
   }, [text]);
 
   const choices = (accept ? found.filter(accept) : found).filter((person, i, all) => all.indexOf(person) === i);
-  // A chosen person stays in the list even if a later search no longer finds them.
-  const chosen = value
-    ? (found.find((p) => p.membershipId === value) ?? initial.find((p) => p.membershipId === value))
-    : undefined;
+  // The chosen person is kept, whatever a later search shows. A chosen person who isn't in the current results is
+  // remembered from when they were chosen, so searching or clearing the box can't change who is chosen.
+  const chosenId = value ?? picked?.membershipId ?? '';
+  const chosen =
+    choices.find((p) => p.membershipId === chosenId) ??
+    (picked?.membershipId === chosenId ? picked : undefined) ??
+    initial.find((p) => p.membershipId === chosenId);
   const options =
     chosen && !choices.some((p) => p.membershipId === chosen.membershipId) ? [chosen, ...choices] : choices;
 
@@ -96,8 +101,12 @@ export function PersonSelect({
         name={name}
         className={selectClassName}
         required={required}
-        {...(value === undefined ? { defaultValue: '' } : { value })}
-        onChange={(event) => onChange?.(event.target.value)}
+        value={chosenId}
+        onChange={(event) => {
+          const next = options.find((p) => p.membershipId === event.target.value);
+          setPicked(next);
+          onChange?.(event.target.value);
+        }}
       >
         <option value="" disabled={required}>
           {placeholder}

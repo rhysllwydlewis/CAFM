@@ -120,7 +120,7 @@ export class AdminController {
             : []),
         ],
       };
-      const [rows, total, roles] = await Promise.all([
+      const [rows, total, roles, held] = await Promise.all([
         tx.membership.findMany({
           where,
           include: { account: true },
@@ -130,6 +130,8 @@ export class AdminController {
         }),
         tx.membership.count({ where }),
         tx.role.findMany({ where: { tenantId }, select: { key: true, name: true } }),
+        // The roles of everyone this person can see, not just this page, so the role choices don't depend on paging.
+        tx.membership.groupBy({ by: ['role'], where: { tenantId, AND: where.AND.slice(0, 2) } }),
       ]);
       const page = rows.slice(0, limit);
       const sessions = await tx.session.groupBy({
@@ -154,6 +156,9 @@ export class AdminController {
         })),
         total,
         nextCursor: rows.length > limit ? page[page.length - 1]!.id : null,
+        roles: held
+          .map((h) => ({ key: h.role, name: names.get(h.role) ?? h.role }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'en-GB')),
       };
     });
   }

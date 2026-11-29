@@ -73,6 +73,12 @@ test('the users screen pages, searches and finds people past the first page', as
     await expect(viewAs.getByRole('option', { name: /Zed Crew 59/ })).toHaveCount(1);
     await viewAs.getByLabel('Person').selectOption({ label: 'Zed Crew 59 (Technician)' });
     await expect(viewAs.getByRole('option', { name: /Zed Crew 59/ })).toHaveJSProperty('selected', true);
+    // Searching for someone else afterwards does not change who is chosen.
+    await viewAs.getByLabel('Narrow the choices by name or email').fill('Crew 01');
+    await expect(viewAs.getByRole('option', { name: /Zed Crew 01/ })).toHaveCount(1);
+    await expect(viewAs.getByRole('option', { name: /Zed Crew 59/ })).toHaveJSProperty('selected', true);
+    await viewAs.getByLabel('Narrow the choices by name or email').fill('');
+    await expect(viewAs.getByRole('option', { name: /Zed Crew 59/ })).toHaveJSProperty('selected', true);
   } finally {
     const account = await db.account.findUnique({ where: { email } });
     await db.$transaction(async (tx) => {
