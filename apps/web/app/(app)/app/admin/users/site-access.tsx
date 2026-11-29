@@ -1,10 +1,11 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@fmstead/ui';
-import type { AdminUser, SiteAccessOverview } from '@fmstead/shared';
-import { adminWrite } from '@/lib/admin-client';
+import type { AdminUser, MemberSiteAccess, SiteAccessOverview } from '@fmstead/shared';
+import { PersonSelect } from '@/components/person-select';
+import { adminRead, adminWrite } from '@/lib/admin-client';
 import styles from '../admin.module.css';
 
 /**
@@ -22,26 +23,45 @@ export function SiteAccessCard({
 }) {
   const router = useRouter();
   const selectId = useId();
-  const people = users.filter(
-    (u) =>
-      u.status === 'active' &&
-      u.membershipId !== selfMembershipId &&
-      u.role !== 'super_user' &&
-      overview.members.some((m) => m.membershipId === u.membershipId),
-  );
+  const eligible = (u: { membershipId: string; role?: string }) =>
+    u.membershipId !== selfMembershipId && u.role !== 'super_user';
+  const people = users.filter(eligible);
   const [personId, setPersonId] = useState(people[0]?.membershipId ?? '');
-  const current = overview.members.find((m) => m.membershipId === personId);
+  // The chosen person's site limit is read when they are chosen, so this card never holds everyone's.
+  const [current, setCurrent] = useState<MemberSiteAccess>();
   const areaIds = new Set(overview.areas.map((a) => a.id));
-  const [limited, setLimited] = useState(current?.restricted ?? false);
-  const [chosen, setChosen] = useState(() => new Set(current?.locationIds ?? []));
+  const [limited, setLimited] = useState(false);
+  const [chosen, setChosen] = useState(() => new Set<string>());
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
 
+  useEffect(() => {
+    if (!personId) return;
+    let live = true;
+    setCurrent(undefined);
+    setBusy(true);
+    adminRead<MemberSiteAccess>('/admin/site-access/' + personId)
+      .then((access) => {
+        if (!live) return;
+        setCurrent(access);
+        setLimited(access.restricted);
+        setChosen(new Set(access.locationIds));
+      })
+      .catch((error: unknown) => {
+        if (live)
+          setFeedback({ text: error instanceof Error ? error.message : 'Could not load site access.', error: true });
+      })
+      .finally(() => {
+        if (live) setBusy(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [personId]);
+
   function pick(id: string) {
-    const next = overview.members.find((m) => m.membershipId === id);
+    setCurrent(undefined);
     setPersonId(id);
-    setLimited(next?.restricted ?? false);
-    setChosen(new Set(next?.locationIds ?? []));
     setFeedback(undefined);
   }
 
@@ -79,27 +99,23 @@ export function SiteAccessCard({
             sites stay out of this list.
           </p>
         )}
-        {!people.length ? (
-          <p className="muted">No one to set up yet.</p>
+        <div className="field">
+          <label htmlFor={selectId}>Person</label>
+          <PersonSelect
+            id={selectId}
+            selectClassName={styles.control}
+            initial={people}
+            accept={eligible}
+            describe={(u) => u.name}
+            value={personId}
+            onChange={pick}
+          />
+        </div>
+        {!personId ? (
+          <p className="muted">Choose a person to set up their site access.</p>
         ) : (
           <>
-            <div className="field">
-              <label htmlFor={selectId}>Person</label>
-              <select
-                className={styles.control}
-                id={selectId}
-                value={personId}
-                disabled={busy}
-                onChange={(e) => pick(e.target.value)}
-              >
-                {people.map((u) => (
-                  <option key={u.membershipId} value={u.membershipId}>
-                    {u.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <fieldset className={styles.members} disabled={busy}>
+            <fieldset className={styles.members} disabled={busy || !current}>
               <legend className="sm medium">What they can see</legend>
               {!overview.delegated && (
                 <label className="row g2">
@@ -125,7 +141,7 @@ export function SiteAccessCard({
               </label>
             </fieldset>
             {(limited || overview.delegated) && (
-              <fieldset className={styles.plain + ' stack g2'} disabled={busy}>
+              <fieldset className={styles.plain + ' stack g2'} disabled={busy || !current}>
                 <legend className="sm medium">Sites and regions</legend>
                 <div className={styles.members}>
                   {overview.areas.map((a) => (
@@ -149,7 +165,7 @@ export function SiteAccessCard({
               </fieldset>
             )}
             <div>
-              <Button variant="primary" disabled={busy} onClick={save}>
+              <Button variant="primary" disabled={busy || !current} onClick={save}>
                 Save site access
               </Button>
             </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { can, type AdminUser, type Team } from '@fmstead/shared';
+import { can, type AdminUsersPage, type Team } from '@fmstead/shared';
 import { currentUser } from '@/lib/session';
 import { readAdmin } from '@/lib/admin';
 import { TeamsManager } from './teams-manager';
@@ -13,12 +13,14 @@ export default async function AdminTeamsPage() {
   const canManage = can(user, 'people.manage');
   const [teams, people] = await Promise.all([
     readAdmin<Team[]>('/teams'),
-    canManage ? readAdmin<AdminUser[]>('/admin/users') : Promise.resolve([] as AdminUser[]),
+    canManage
+      ? readAdmin<AdminUsersPage>('/admin/users?status=active&limit=25')
+      : Promise.resolve({ users: [], total: 0, nextCursor: null } as AdminUsersPage),
   ]);
   return (
     <TeamsManager
       teams={teams}
-      people={people.filter((p) => p.status === 'active').map((p) => ({ id: p.membershipId, name: p.name }))}
+      people={people.users.map((p) => ({ id: p.membershipId, name: p.name, roleLabel: p.roleLabel }))}
       canManage={canManage}
     />
   );

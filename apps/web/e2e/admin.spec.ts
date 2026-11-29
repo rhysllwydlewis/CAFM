@@ -33,6 +33,7 @@ test('a Super User sees the admin overview and the users list', async ({ page })
   const table = page.getByRole('table', { name: /^People/ });
   await expect(table.getByText('Sam Sutton', { exact: true })).toBeVisible();
   await page.getByLabel('Search people').fill('Tom');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(table.getByText('Tom Price', { exact: true })).toBeVisible();
   await expect(table.getByText('Sam Sutton', { exact: true })).toHaveCount(0);
   await assertAccessible(page);
@@ -77,7 +78,12 @@ test('a Super User creates and deletes a team', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Field engineers' })).toBeVisible();
   const name = 'E2E team ' + Date.now();
   await page.getByLabel('Team name').fill(name);
-  await page.getByRole('group', { name: 'Members', exact: true }).getByLabel('Tom Price').check();
+  // A big organisation can't have every person as a box, so people are added by choosing from a search.
+  await page
+    .getByRole('group', { name: 'Members', exact: true })
+    .getByLabel('Add a person to members')
+    .selectOption({ label: 'Tom Price (Technician)' });
+  await expect(page.getByRole('group', { name: 'Members', exact: true }).getByLabel('Tom Price')).toBeChecked();
   await page.getByRole('button', { name: 'Create team' }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await assertAccessible(page);
@@ -111,6 +117,8 @@ test('a Super User sees the site access card and the demo people stay locked', a
   const card = page.getByRole('region', { name: 'Site access' });
   await expect(card).toBeVisible();
   await card.getByLabel('Person').selectOption({ label: 'Tom Price' });
+  // Their site access is read when they are chosen, and the choices stay disabled until it arrives.
+  await expect(card.getByLabel('Only the sites I choose')).toBeEnabled();
   // By keyboard, which also proves the choice is reachable without a pointer.
   await card.getByLabel('Only the sites I choose').focus();
   await page.keyboard.press('Space');

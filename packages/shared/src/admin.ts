@@ -90,3 +90,10 @@ export type AdminCalendars = {
   /** Sites with no calendar, or whose stored calendar no longer validates, across all pages. */
   missing: number;
 };
+
+/** The audit log's "Who" choices: people who appear in the log, matching `q`, up to `limit` in name order. */
+export const MAX_AUDIT_ACTORS = 100;
+export const auditActorsQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_AUDIT_ACTORS).default(MAX_AUDIT_ACTORS),
+});

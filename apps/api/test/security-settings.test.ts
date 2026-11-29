@@ -157,6 +157,17 @@ describe('audit log filters and export', () => {
       name: string;
     }[];
     expect(actors.length).toBeGreaterThan(0);
+    // A search narrows the choices by name, a limit caps them, and a limit over the maximum is refused.
+    const named = (
+      await agent
+        .get('/api/admin/audit/actors')
+        .query({ q: actors[0]!.name.slice(0, 3) })
+        .expect(200)
+    ).body;
+    expect(named.some((a: { membershipId: string }) => a.membershipId === actors[0]!.membershipId)).toBe(true);
+    expect((await agent.get('/api/admin/audit/actors').query({ q: 'zzzz-nobody' }).expect(200)).body).toEqual([]);
+    expect((await agent.get('/api/admin/audit/actors').query({ limit: 1 }).expect(200)).body).toHaveLength(1);
+    await agent.get('/api/admin/audit/actors').query({ limit: 101 }).expect(400);
     const mine = (await agent.get('/api/admin/audit?action=security_updated').expect(200)).body.items[0];
     const byPerson = (await agent.get(`/api/admin/audit?actor=${actors[0]!.membershipId}`).expect(200)).body;
     expect(byPerson.items.length).toBeGreaterThan(0);
