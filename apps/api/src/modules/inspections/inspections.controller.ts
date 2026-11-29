@@ -306,7 +306,6 @@ export class InspectionsController {
 
   /** The inspection if this person can work on it: in their sites, not finished, at the version they saw. */
   private async open(tx: Tx, auth: AuthContext, id: string, version: number) {
-    const tenantId = auth.membership!.tenantId;
     const row = await tx.inspection.findFirst({ where: { ...inspectionScope(auth), id } });
     if (!row) throw missingInspection();
     if (row.version !== version) throw staleRecord('inspection');
