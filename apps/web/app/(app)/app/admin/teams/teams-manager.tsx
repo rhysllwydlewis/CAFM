@@ -4,11 +4,16 @@ import { useId, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
 import type { Team } from '@fmstead/shared';
+import { PersonSelect } from '@/components/person-select';
 import { adminWrite } from '@/lib/admin-client';
 import styles from '../admin.module.css';
 
-type Person = { id: string; name: string };
+type Person = { id: string; name: string; roleLabel?: string };
 
+/**
+ * The people in a team, as ticked boxes, with a search to add someone else. A big organisation can't have every person
+ * as a box, so the boxes are the current members and whoever has been added here; finding anyone else is a search.
+ */
 function MemberPicker({
   legend,
   people,
@@ -17,15 +22,22 @@ function MemberPicker({
   disabled,
 }: {
   legend: string;
+  /** Everyone who may be listed: the team's current members and the first people found. */
   people: Person[];
   value: Set<string>;
   onChange: (next: Set<string>) => void;
   disabled?: boolean;
 }) {
+  const addId = useId();
+  // Listed: whoever was in the team when this opened, and whoever has been added since. Unticking keeps them listed.
+  const [listedIds, setListedIds] = useState<string[]>(() => [...value]);
+  const [found, setFound] = useState<Person[]>([]);
+  const nameOf = (id: string) => [...people, ...found].find((p) => p.id === id)?.name ?? id;
+  const listed = listedIds.map((id) => ({ id, name: nameOf(id) }));
   return (
     <fieldset className={styles.members} disabled={disabled}>
       <legend className="sm medium">{legend}</legend>
-      {people.map((p) => (
+      {listed.map((p) => (
         <label key={p.id} className="row g2">
           <input
             type="checkbox"
@@ -41,6 +53,28 @@ function MemberPicker({
           {p.name}
         </label>
       ))}
+      {!listed.length && <span className="muted sm">No one yet.</span>}
+      <div className="stack g2">
+        <label htmlFor={addId} className="sm medium">
+          Add a person to {legend.toLowerCase()}
+        </label>
+        <PersonSelect
+          id={addId}
+          selectClassName={styles.control}
+          initial={people.map((p) => ({ membershipId: p.id, name: p.name, roleLabel: p.roleLabel ?? '' }))}
+          value=""
+          onChange={(id) => {
+            if (!id) return;
+            // A search result isn't in `people`; its name comes from the option text.
+            const text = (document.getElementById(addId) as HTMLSelectElement | null)?.selectedOptions[0]?.text ?? '';
+            if (!people.some((p) => p.id === id)) {
+              setFound((current) => [...current, { id, name: text.replace(/ \([^)]*\)$/, '') }]);
+            }
+            setListedIds((current) => (current.includes(id) ? current : [...current, id]));
+            onChange(new Set([...value, id]));
+          }}
+        />
+      </div>
     </fieldset>
   );
 }

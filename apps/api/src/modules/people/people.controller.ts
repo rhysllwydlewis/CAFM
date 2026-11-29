@@ -9,13 +9,14 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { withTenant } from '@fmstead/db';
-import { licenceForRole, updateMemberSchema } from '@fmstead/shared';
+import { adminUsersQuerySchema, licenceForRole, updateMemberSchema } from '@fmstead/shared';
 import {
   assertCanGrant,
   assertFullUserSeat,
@@ -43,23 +44,51 @@ export class PeopleController {
    */
   @Get()
   @RequirePermission('people.read')
-  async list(@Req() req: Request) {
+  async list(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Query() query: unknown) {
     const auth = req.auth!;
     const tenantId = auth.membership!.tenantId;
+    // Up to 200 at a time in name order. `q`, `status`, `after` and `limit` work as on the Users screen; the total and
+    // the cursor for the next page are in the `X-Total-Count` and `X-Next-Cursor` headers.
+    const { q, status, after, limit } = parse(adminUsersQuerySchema, query);
     const own = visibleMembers(auth);
     return withTenant(this.db, tenantId, async (tx) => {
       const allowed = await administrableMembers(tx, auth);
-      const [rows, roles] = await Promise.all([
+      const where = {
+        tenantId,
+        // Both limits apply: a role's own-records scope and a delegated person's sites.
+        AND: [
+          own,
+          allowed ? { id: { in: [...allowed, auth.membership!.id] } } : {},
+          ...(status === 'active' ? [{ status: 'active' }] : []),
+          ...(q
+            ? [
+                {
+                  OR: [
+                    { account: { name: { contains: q, mode: 'insensitive' as const } } },
+                    { account: { email: { contains: q, mode: 'insensitive' as const } } },
+                    { account: { username: { contains: q, mode: 'insensitive' as const } } },
+                  ],
+                },
+              ]
+            : []),
+        ],
+      };
+      const [rows, total, roles] = await Promise.all([
         tx.membership.findMany({
-          // Both limits apply: a role's own-records scope and a delegated person's sites.
-          where: { tenantId, AND: [own, allowed ? { id: { in: [...allowed, auth.membership!.id] } } : {}] },
+          where,
           include: { account: true },
-          orderBy: { account: { name: 'asc' } },
+          orderBy: [{ account: { name: 'asc' } }, { id: 'asc' }],
+          take: limit + 1,
+          ...(after ? { cursor: { id: after }, skip: 1 } : {}),
         }),
+        tx.membership.count({ where }),
         tx.role.findMany({ where: { tenantId }, select: { key: true, name: true } }),
       ]);
+      const page = rows.slice(0, limit);
+      res.setHeader('X-Total-Count', String(total));
+      if (rows.length > limit) res.setHeader('X-Next-Cursor', page[page.length - 1]!.id);
       const names = new Map(roles.map((r) => [r.key, r.name]));
-      return rows.map((m) => ({
+      return page.map((m) => ({
         membershipId: m.id,
         name: m.account.name,
         email: m.account.email,

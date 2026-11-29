@@ -1,7 +1,13 @@
 import { Body, Controller, Get, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { withTenant, type Prisma } from '@fmstead/db';
-import { updateSecuritySchema, type AuditActor, type AuditPage, type SecuritySettingsView } from '@fmstead/shared';
+import {
+  auditActorsQuerySchema,
+  updateSecuritySchema,
+  type AuditActor,
+  type AuditPage,
+  type SecuritySettingsView,
+} from '@fmstead/shared';
 import { z } from 'zod';
 import { audit } from '../../core/audit';
 import { auditCsv } from '../../core/audit-csv';
@@ -114,11 +120,12 @@ export class SecurityController {
       };
     });
   }
-  /** The people who appear in the log, for the "Who" filter. */
+  /** The people who appear in the log, for the "Who" filter: up to 100 in name order, narrowed by `q`. */
   @Get('audit/actors')
   @RequirePermission('audit.read')
-  async auditActors(@Req() req: Request): Promise<AuditActor[]> {
+  async auditActors(@Req() req: Request, @Query() query: unknown): Promise<AuditActor[]> {
     const tenantId = req.auth!.membership!.tenantId;
+    const { q, limit } = parse(auditActorsQuerySchema, query);
     return withTenant(this.db, tenantId, async (tx) => {
       const groups = await tx.auditEvent.groupBy({
         by: ['actorMembershipId'],
@@ -126,12 +133,16 @@ export class SecurityController {
       });
       const ids = groups.map((g) => g.actorMembershipId).filter((id): id is string => !!id);
       const people = await tx.membership.findMany({
-        where: { tenantId, id: { in: ids } },
+        where: {
+          tenantId,
+          id: { in: ids },
+          ...(q ? { account: { name: { contains: q, mode: 'insensitive' as const } } } : {}),
+        },
         select: { id: true, account: { select: { name: true } } },
+        orderBy: [{ account: { name: 'asc' } }, { id: 'asc' }],
+        take: limit,
       });
-      return people
-        .map((p) => ({ membershipId: p.id, name: p.account.name }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
+      return people.map((p) => ({ membershipId: p.id, name: p.account.name }));
     });
   }
 

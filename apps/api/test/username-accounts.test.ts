@@ -97,7 +97,10 @@ describe('username-only accounts', () => {
       .send({ identifier: username, password: reset.temporaryPassword, organisation: 'demo-estates' })
       .expect(200);
 
-    const users = (await agent.get('/api/admin/users').expect(200)).body as { username: string | null; name: string }[];
+    const users = (await agent.get('/api/admin/users').expect(200)).body.users as {
+      username: string | null;
+      name: string;
+    }[];
     expect(users.some((u) => u.username === username)).toBe(true);
   });
 
@@ -115,7 +118,7 @@ describe('username-only accounts', () => {
 
   it('will not reset the password of someone who has an email address', async () => {
     const { agent } = await signIn(app, 'superuser@demo.example');
-    const users = (await agent.get('/api/admin/users').expect(200)).body as {
+    const users = (await agent.get('/api/admin/users').expect(200)).body.users as {
       membershipId: string;
       email: string | null;
     }[];
@@ -145,7 +148,7 @@ describe('username-only accounts', () => {
     await agent.post(`/api/admin/username-accounts/${made.membershipId}/reset-password`).send({}).expect(200);
     await person.get('/api/auth/me').expect(401);
 
-    const users = (await agent.get('/api/admin/users').expect(200)).body as {
+    const users = (await agent.get('/api/admin/users').expect(200)).body.users as {
       membershipId: string;
       email: string | null;
     }[];

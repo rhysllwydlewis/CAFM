@@ -784,6 +784,15 @@
     "file": "09-insights-admin.js"
   },
   {
+    "id": "admin-14-users-paged",
+    "group": "Super User administration",
+    "title": "Users in a big organisation",
+    "desc": "The people table shows 50 at a time. A search form (name, email or username, with an Include deactivated box) asks the server, and Show more people loads the next 50 under the table. Pickers elsewhere on the screen (View as user, Site access, resetting a username-only password) start with the first 25 people and a search box above the list that narrows it as you type.",
+    "viewport": "desktop",
+    "theme": "light",
+    "file": "09-insights-admin.js"
+  },
+  {
     "id": "admin-15-calendars",
     "group": "Super User administration",
     "title": "Business calendars",
