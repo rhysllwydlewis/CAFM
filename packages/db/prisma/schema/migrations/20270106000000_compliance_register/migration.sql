@@ -212,16 +212,3 @@ ALTER TABLE compliance_remedial
   ADD CONSTRAINT compliance_remedial_severity_valid CHECK (severity IN ('c1', 'c2', 'c3', 'fi')),
   ADD CONSTRAINT compliance_remedial_status_valid CHECK (status IN ('open', 'in_progress', 'done', 'cancelled')),
   ADD CONSTRAINT compliance_remedial_text_valid CHECK (length(btrim(title)) > 0 AND length(title) <= 200);
-
--- Grant the new permissions to the built-in roles that already exist (new organisations get them when their roles are
--- seeded). Only the built-in roles named here, and only where the permission is missing, so changes an administrator
--- has made to other roles are left alone.
-UPDATE "role"
-SET permissions = array_append(permissions, 'compliance.manage'), updated_at = CURRENT_TIMESTAMP
-WHERE builtin AND key IN ('super_user', 'administrator', 'fm_manager', 'compliance')
-  AND NOT 'compliance.manage' = ANY(permissions);
-
-UPDATE "role"
-SET permissions = array_append(permissions, 'compliance.read'), updated_at = CURRENT_TIMESTAMP
-WHERE builtin AND key IN ('super_user', 'administrator', 'fm_manager', 'compliance', 'auditor')
-  AND NOT 'compliance.read' = ANY(permissions);
