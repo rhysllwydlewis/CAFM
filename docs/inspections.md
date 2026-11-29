@@ -28,3 +28,5 @@ FM managers and Compliance officers manage; planners and technicians perform; au
 
 - Pass or fail scoring fails the whole inspection on any failed question. Scored forms use weights against the pass mark (default 80%).
 - Inspections can only be created in places the person can access.
+- An inspection can only be assigned to someone whose role allows inspections and who has access to its location.
+- Each question can appear once in a single save of answers.

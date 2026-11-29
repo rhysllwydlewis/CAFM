@@ -209,6 +209,39 @@ describe('inspections', () => {
     }
   });
 
+  it('refuses an assignee who cannot see the place, and the same question twice in one save', async () => {
+    const f = await fixture();
+    try {
+      const form = (await f.officerA.post(templates).send(formBody()).expect(201)).body;
+      const annex = (
+        await f.adminA.post('/api/locations').send({ code: 'ANNEX', name: 'Annex', kind: 'site' }).expect(201)
+      ).body;
+      // The technician has no access to the annex, so they could never open the inspection.
+      await f.officerA
+        .post(inspections)
+        .send({ templateId: form.id, locationId: annex.id, assigneeId: f.techMembershipId })
+        .expect(422);
+      await f.officerA
+        .post(inspections)
+        .send({ templateId: form.id, locationId: f.site.id, assigneeId: f.techMembershipId })
+        .expect(201);
+      const ins = (await f.officerA.post(inspections).send({ templateId: form.id, locationId: annex.id }).expect(201))
+        .body;
+      await f.officerA
+        .put(`${inspections}/${ins.id}/answers`)
+        .send({
+          version: ins.version,
+          answers: [
+            { key: 'closes', value: 'fail', note: 'x' },
+            { key: 'closes', value: 'pass' },
+          ],
+        })
+        .expect(400);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('checks permissions and the plan on every endpoint', async () => {
     const f = await fixture();
     const starter = await fixture('starter');

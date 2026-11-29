@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { nextNumber, Prisma, withTenant, type Tx } from '@fmstead/db';
+import { nextNumber, Prisma, scopedLocations, withTenant, type Tx } from '@fmstead/db';
 import {
   completeInspectionSchema,
   createInspectionSchema,
@@ -24,6 +24,7 @@ import {
   type InspectionScoring,
   type InspectionSection,
 } from '@fmstead/shared';
+import { loadAccess } from '../../core/access';
 import { audit } from '../../core/audit';
 import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import type { AuthContext } from '../../core/session';
@@ -41,15 +42,22 @@ import {
 
 const include = { location: { select: { name: true } }, assignee: memberLabel } as const;
 
-/** Whether this member's role lets them carry out inspections. */
-async function canPerform(tx: Tx, tenantId: string, memberId: string): Promise<boolean> {
+/**
+ * Whether this member can carry out inspections at this place: active, with a role that allows it, and with access to
+ * the location. Otherwise they would be assigned an inspection they could never open.
+ */
+async function canInspectAt(tx: Tx, tenantId: string, memberId: string, locationId: string): Promise<boolean> {
   const member = await tx.membership.findFirst({
     where: { tenantId, id: memberId, status: 'active' },
-    select: { role: true },
+    include: { tenant: true },
   });
   if (!member) return false;
-  const role = await tx.role.findUnique({ where: { tenantId_key: { tenantId, key: member.role } } });
-  return !!role?.permissions.includes('inspections.perform');
+  const access = await loadAccess(tx, tenantId, member.role, member.tenant.plan);
+  if (!access.permissions.has('inspections.perform')) return false;
+  return !!(await tx.location.findFirst({
+    where: { ...scopedLocations(member, access.scope), id: locationId },
+    select: { id: true },
+  }));
 }
 
 /** Inspections: scheduled or ad hoc checks of a place against a form, answered, scored and completed. */
@@ -115,8 +123,8 @@ export class InspectionsController {
         });
         if (!asset) throw new UnprocessableEntityException('That asset is not at this location.');
       }
-      if (input.assigneeId && !(await canPerform(tx, tenantId, input.assigneeId))) {
-        throw new UnprocessableEntityException('That person cannot carry out inspections.');
+      if (input.assigneeId && !(await canInspectAt(tx, tenantId, input.assigneeId, input.locationId))) {
+        throw new UnprocessableEntityException('That person cannot carry out inspections at this location.');
       }
       const row = await tx.inspection.create({
         data: {
