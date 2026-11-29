@@ -13,7 +13,7 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const remaining = run.checkpoints.filter((stop) => !stop.scanned);
+  const firstOpen = run.checkpoints.find((stop) => !stop.scanned)?.id;
 
   async function send(path: string, body: unknown, done: string, reset?: HTMLFormElement) {
     setBusy(true);
@@ -85,10 +85,17 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
               <TextInput id="scan-code" name="code" autoComplete="off" />
             </Field>
             <Field label="Stop (only if the label would not read)" htmlFor="scan-stop">
-              <select id="scan-stop" name="checkpointId" className={styles.control}>
-                {remaining.map((stop) => (
+              <select
+                id="scan-stop"
+                key={firstOpen ?? 'all-scanned'}
+                name="checkpointId"
+                className={styles.control}
+                defaultValue={firstOpen}
+              >
+                {run.checkpoints.map((stop) => (
                   <option key={stop.id} value={stop.id}>
                     {stop.label}
+                    {stop.scanned ? ' (recorded)' : ''}
                   </option>
                 ))}
               </select>

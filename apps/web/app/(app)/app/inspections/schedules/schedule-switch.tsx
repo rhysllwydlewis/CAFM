@@ -22,6 +22,9 @@ export function ScheduleSwitch({ item }: { item: InspectionScheduleRow }) {
           name: item.name,
           templateId: item.templateId,
           locationId: item.locationId,
+          // The update replaces every field, so what is not sent is cleared.
+          ...(item.assetId ? { assetId: item.assetId } : {}),
+          ...(item.assigneeId ? { assigneeId: item.assigneeId } : {}),
           unit: item.unit,
           interval: item.interval,
           startOn: item.startOn,

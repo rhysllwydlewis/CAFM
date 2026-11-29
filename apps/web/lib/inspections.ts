@@ -108,6 +108,8 @@ export interface InspectionScheduleRow {
   templateName: string;
   locationId: string;
   locationName: string;
+  assetId: string | null;
+  assigneeId: string | null;
   unit: 'day' | 'week' | 'month' | 'year';
   interval: number;
   startOn: string;

@@ -124,6 +124,13 @@ test('adds a building round, walks it and finishes it', async ({ page }) => {
   await page.getByLabel('Note (needed for a problem, or when the label would not read)').fill('Label torn off');
   await page.getByRole('button', { name: 'Record stop' }).click();
   await expect(page.getByText('Stop recorded.')).toBeVisible();
+  // A problem found after a stop was recorded as fine can still be reported, by hand when the label will not read.
+  await page.getByLabel('How').selectOption('manual');
+  await page.getByLabel('Stop (only if the label would not read)').selectOption({ label: 'Boiler room (recorded)' });
+  await page.getByLabel('Result').selectOption('issue');
+  await page.getByLabel('Note (needed for a problem, or when the label would not read)').fill('Pipe leaking');
+  await page.getByRole('button', { name: 'Record stop' }).click();
+  await expect(page.getByText('Pipe leaking')).toBeVisible();
   await page.getByRole('button', { name: 'Finish walk' }).click();
   await expect(page.getByText('Finished.')).toBeVisible();
   await assertAccessible(page);
