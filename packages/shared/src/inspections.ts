@@ -1,0 +1,177 @@
+import { z } from 'zod';
+
+const shortText = (max: number) => z.string().trim().min(1).max(max);
+const version = z.number().int().positive();
+
+/** What a person records against one question on an inspection form. */
+export const INSPECTION_ITEM_KINDS = ['pass_fail', 'yes_no', 'number', 'text'] as const;
+export type InspectionItemKind = (typeof INSPECTION_ITEM_KINDS)[number];
+
+/** How a finished inspection is marked: not at all, by the share of passed questions, or by weighted points. */
+export const INSPECTION_SCORING = ['none', 'pass_fail', 'score'] as const;
+export type InspectionScoring = (typeof INSPECTION_SCORING)[number];
+
+export const INSPECTION_ANSWERS = ['pass', 'fail', 'na', 'yes', 'no'] as const;
+export type InspectionAnswerValue = (typeof INSPECTION_ANSWERS)[number];
+
+export const INSPECTION_STATUSES = ['scheduled', 'in_progress', 'completed', 'cancelled'] as const;
+export type InspectionStatus = (typeof INSPECTION_STATUSES)[number];
+
+export const inspectionItemSchema = z.object({
+  /** Stable within the template, so answers keep pointing at the right question after the wording changes. */
+  key: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9_]{1,40}$/, 'Use lower-case letters, numbers and underscores.'),
+  label: shortText(300),
+  kind: z.enum(INSPECTION_ITEM_KINDS),
+  required: z.boolean().default(true),
+  /** Points for a pass when the template is scored. */
+  weight: z.number().int().min(1).max(100).default(1),
+  allowNa: z.boolean().default(true),
+  /** A photo or note must be added when the answer is a fail. */
+  evidenceOnFail: z.boolean().default(false),
+  guidance: z.string().trim().max(500).optional(),
+});
+export type InspectionItem = z.infer<typeof inspectionItemSchema>;
+
+export const inspectionSectionSchema = z.object({
+  title: shortText(120),
+  items: z.array(inspectionItemSchema).min(1).max(100),
+});
+export type InspectionSection = z.infer<typeof inspectionSectionSchema>;
+
+const sectionsSchema = z
+  .array(inspectionSectionSchema)
+  .min(1)
+  .max(30)
+  .superRefine((sections, ctx) => {
+    const seen = new Set<string>();
+    sections.forEach((section, s) =>
+      section.items.forEach((item, i) => {
+        if (seen.has(item.key)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [s, 'items', i, 'key'],
+            message: `The question key ${item.key} is used twice.`,
+          });
+        }
+        seen.add(item.key);
+      }),
+    );
+  });
+
+const templateFields = {
+  name: shortText(120),
+  description: z.string().trim().max(500).optional(),
+  discipline: z.string().trim().max(60).optional(),
+  scoring: z.enum(INSPECTION_SCORING).default('pass_fail'),
+  /** The percentage a scored inspection needs to pass. */
+  passMarkPercent: z.number().int().min(1).max(100).default(80),
+  sections: sectionsSchema,
+};
+export const inspectionTemplateSchema = z.object(templateFields);
+export const updateInspectionTemplateSchema = z.object({ ...templateFields, version });
+export type InspectionTemplateInput = z.infer<typeof inspectionTemplateSchema>;
+
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date in the form 2026-12-01.')
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, 'Use a real date.');
+
+export const createInspectionSchema = z.object({
+  templateId: z.string().uuid(),
+  locationId: z.string().uuid(),
+  assetId: z.string().uuid().optional(),
+  assigneeId: z.string().uuid().optional(),
+  scheduledOn: day.optional(),
+});
+
+export const saveInspectionAnswersSchema = z.object({
+  version,
+  answers: z
+    .array(
+      z.object({
+        key: z.string().trim().min(1).max(40),
+        value: z.enum(INSPECTION_ANSWERS).optional(),
+        /** Within what the database column (12 whole digits, 6 decimals) can hold. */
+        number: z.number().min(-999_999_999_999).max(999_999_999_999).optional(),
+        note: z.string().trim().max(1000).optional(),
+      }),
+    )
+    .max(3000),
+});
+
+export const completeInspectionSchema = z.object({ version });
+
+export type AnswerInput = {
+  key: string;
+  value?: InspectionAnswerValue | null;
+  number?: number | null;
+  note?: string | null;
+};
+
+export type InspectionScore = {
+  /** Questions that count (not N/A, and a pass or fail kind). */
+  counted: number;
+  points: number;
+  possible: number;
+  percent: number | null;
+  outcome: 'pass' | 'fail' | 'not_scored';
+  /** Required questions with no answer, and failed questions missing the evidence note they need. */
+  missing: string[];
+  failed: string[];
+};
+
+/**
+ * Marks an inspection against the form it was started from. Only pass or fail and yes or no questions earn points.
+ * A required question left blank blocks completion, so `missing` lists it. A failed question that needs evidence
+ * must carry a note.
+ */
+export function scoreInspection(
+  sections: InspectionSection[],
+  answers: AnswerInput[],
+  scoring: InspectionScoring,
+  passMarkPercent: number,
+): InspectionScore {
+  const byKey = new Map(answers.map((answer) => [answer.key, answer]));
+  let counted = 0;
+  let points = 0;
+  let possible = 0;
+  const missing: string[] = [];
+  const failed: string[] = [];
+  for (const item of sections.flatMap((section) => section.items)) {
+    const answer = byKey.get(item.key);
+    const blank =
+      !answer ||
+      (item.kind === 'number'
+        ? answer.number == null
+        : item.kind === 'text'
+          ? !answer.note?.trim()
+          : answer.value == null);
+    if (blank) {
+      if (item.required) missing.push(item.key);
+      continue;
+    }
+    if (item.kind === 'number' || item.kind === 'text' || answer.value === 'na') continue;
+    counted += 1;
+    possible += item.weight;
+    if (answer.value === 'pass' || answer.value === 'yes') {
+      points += item.weight;
+    } else {
+      failed.push(item.key);
+      if (item.evidenceOnFail && !answer.note?.trim()) missing.push(item.key);
+    }
+  }
+  if (scoring === 'none' || possible === 0) {
+    return { counted, points, possible, percent: null, outcome: 'not_scored', missing, failed };
+  }
+  const exact = (points / possible) * 100;
+  const percent = Math.round(exact * 10) / 10;
+  const outcome =
+    scoring === 'pass_fail' ? (failed.length === 0 ? 'pass' : 'fail') : exact >= passMarkPercent ? 'pass' : 'fail';
+  return { counted, points, possible, percent, outcome, missing: [...new Set(missing)], failed };
+}

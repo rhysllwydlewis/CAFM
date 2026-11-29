@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Inspections and audits (API only for now, Professional plan and above): design inspection forms with sections of pass or fail, yes or no, number and note questions, then run an inspection against a place, answer it, and have it marked as pass or fail or scored against a pass mark. Screens follow.
 - Compliance register (first part): the data and API for compliance types, requirements per location or asset, certificates and remedial actions, with each requirement's status (compliant, compliant with actions, due soon, overdue, not applicable) worked out from its newest certificate. There are no screens yet. See [Compliance register](docs/compliance.md).
 - Compliance register: fourteen ready-made UK compliance types (gas safety, EICR, PAT, fire, legionella, asbestos, LOLER, PSSR and more) that an organisation can copy in one step and then edit, and demo compliance data at three sites showing every status. See [Compliance register](docs/compliance.md).
 - A null character (U+0000) in a search, a name or any other text now gets a clear "Text can’t contain a null character" error instead of a server error. Nothing changes for ordinary text.
