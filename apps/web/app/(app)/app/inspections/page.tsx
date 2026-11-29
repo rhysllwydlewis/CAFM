@@ -34,16 +34,27 @@ export default async function InspectionsPage({
           <h1 className="page-title">Inspections and audits</h1>
           <p className="page-sub">Checks of a place or an asset against a form, with a result for each.</p>
         </div>
-        {manage && (
-          <div className={styles.actions}>
-            <Link href="/app/inspections/forms" className="btn">
-              Inspection forms
-            </Link>
-            <Link href="/app/inspections/new" className="btn primary">
-              Start an inspection
-            </Link>
-          </div>
-        )}
+        <div className={styles.actions}>
+          <Link href="/app/inspections/actions" className="btn">
+            Actions
+          </Link>
+          <Link href="/app/inspections/rounds" className="btn">
+            Building rounds
+          </Link>
+          <Link href="/app/inspections/schedules" className="btn">
+            Schedules
+          </Link>
+          {manage && (
+            <>
+              <Link href="/app/inspections/forms" className="btn">
+                Inspection forms
+              </Link>
+              <Link href="/app/inspections/new" className="btn primary">
+                Start an inspection
+              </Link>
+            </>
+          )}
+        </div>
       </div>
       <form className="card" method="get" aria-label="Filter inspections">
         <div className={styles.filters}>

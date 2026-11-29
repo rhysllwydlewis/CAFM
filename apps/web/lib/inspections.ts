@@ -84,3 +84,90 @@ async function readOne<T>(path: string): Promise<T | null> {
 export const inspectionRecord = (id: string) => readOne<InspectionRecord>('/inspections/' + encodeURIComponent(id));
 export const inspectionTemplate = async (id: string) =>
   (await inspectionTemplates()).find((template) => template.id === id) ?? null;
+
+export interface InspectionActionRow {
+  id: string;
+  inspectionId: string;
+  inspectionNumber: string | null;
+  locationName: string | null;
+  title: string;
+  description: string | null;
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  dueOn: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  status: 'open' | 'in_progress' | 'done' | 'cancelled';
+  closedNote: string | null;
+  version: number;
+}
+
+export interface InspectionScheduleRow {
+  id: string;
+  name: string;
+  templateId: string;
+  templateName: string;
+  locationId: string;
+  locationName: string;
+  assetId: string | null;
+  assigneeId: string | null;
+  unit: 'day' | 'week' | 'month' | 'year';
+  interval: number;
+  startOn: string;
+  endsOn: string | null;
+  leadDays: number;
+  active: boolean;
+  nextDueOn: string | null;
+  version: number;
+}
+
+export const inspectionActions = (status?: string, mine?: boolean) => {
+  const search = new URLSearchParams();
+  if (status) search.set('status', status);
+  if (mine) search.set('mine', '1');
+  return read<InspectionActionRow[]>('/inspections/actions' + (search.size ? '?' + search : ''));
+};
+export const inspectionSchedules = () => read<InspectionScheduleRow[]>('/inspections/schedules');
+
+export interface RoundSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  locationId: string;
+  locationName: string;
+  assigneeName: string | null;
+  active: boolean;
+  version: number;
+  checkpointCount: number;
+  lastWalkedAt: string | null;
+  checkpoints?: {
+    id: string;
+    label: string;
+    instructions: string | null;
+    required: boolean;
+    active: boolean;
+    code?: string;
+  }[];
+}
+
+export interface RoundRun {
+  id: string;
+  roundId: string;
+  roundName: string;
+  locationName: string;
+  status: 'in_progress' | 'completed' | 'abandoned';
+  startedById: string;
+  startedByName: string;
+  startedAt: string;
+  endedAt: string | null;
+  version: number;
+  checkpoints: { id: string; label: string; required: boolean; position: number; scanned: boolean }[];
+  scans: { id: string; checkpointId: string; method: string; outcome: 'ok' | 'issue'; note: string | null }[];
+  requiredCount: number;
+  requiredScanned: number;
+  issueCount: number;
+}
+
+export const inspectionRounds = () => read<RoundSummary[]>('/inspections/rounds');
+export const inspectionRound = (id: string) => readOne<RoundSummary>('/inspections/rounds/' + encodeURIComponent(id));
+export const roundRuns = (mine?: boolean) => read<RoundRun[]>('/inspections/rounds/runs' + (mine ? '?mine=1' : ''));
+export const roundRun = (id: string) => readOne<RoundRun>('/inspections/rounds/runs/' + encodeURIComponent(id));

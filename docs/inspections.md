@@ -78,4 +78,10 @@ Under **Inspections & audits** in the side menu (Professional plan and above, ne
 - `/app/inspections/[id]` shows the questions. Someone who can carry out inspections answers them (pass, fail, yes, no, not applicable, a number or a note), saves, and completes. Completing saves first, says which required questions are missing, and lists the actions raised for failed questions. A manager can cancel it. A completed or cancelled inspection is read-only.
 - `/app/inspections/forms` lists forms. `/app/inspections/forms/new` and `/app/inspections/forms/[id]` (managers) design one: sections of questions, each with an answer type, whether it is required, whether not applicable is allowed, and whether a fail needs a note, and how the form is marked. A question's key is made from its wording when it is first saved and never changes. A form can be retired from its page.
 
-Not yet on screen: the schedule, actions and rounds screens, an asset picker and assignee on the start form, and the phone layout for carrying out inspections and walking rounds.
+- `/app/inspections/actions` lists the things to put right, filtered by status or "Given to me". Someone who can carry out inspections moves an action along from the Status list and can add a closing note when closing it.
+- `/app/inspections/schedules` lists recurring inspections with the next due day. Managers add one and switch one on or off.
+
+- `/app/inspections/rounds` lists building rounds, with your walks in progress. Managers add a round at `/app/inspections/rounds/new` by naming its stops, one per line, in walking order. `/app/inspections/rounds/[id]` shows the stops (managers also see each stop's label code) and starts a walk.
+- `/app/inspections/rounds/walks/[runId]` is the walk. Record a stop by typing or scanning its label code, or, when a label will not read, choose the stop and say why. Mark a problem with a note. Finish the walk once every required stop is scanned, or stop it.
+
+Not yet on screen: camera scanning of QR labels (codes are typed or read by a scanner that types), offline scanning, editing a round's stops, an asset picker and assignee on the start and schedule forms, and a check of the phone layout against the mobile mockup.

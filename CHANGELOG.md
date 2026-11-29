@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Inspection actions and schedules screens: see the things inspections found to put right, move them along and close them with a note, and see recurring inspections with their next due day. Managers can add a schedule and switch one on or off. Building rounds screens let a manager add a round and a person walk it, recording each stop by its label code and finishing the walk. See [Inspections](docs/inspections.md#screens).
 - Inspections screens (Professional plan and above): Inspections & audits in the side menu now lists inspections, lets a manager start one from a form and design inspection forms, and lets an inspector answer the questions, save and complete it, with the result and the actions raised shown on the page. Schedules, actions and building rounds screens follow. See [Inspections](docs/inspections.md#screens).
 - Compliance screens: a matrix of sites against checks, a register with a status filter, remedial actions (open or closed) and a page for each requirement with its certificates and actions. Anyone who can read compliance sees them; adding certificates and closing actions from the screens follows.
 - Compliance: add a requirement from the screens, a calendar view of what falls due by month, and an evidence pack export (CSV of the register with each newest certificate).
