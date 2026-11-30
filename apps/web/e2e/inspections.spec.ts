@@ -469,6 +469,8 @@ test('carries out the new kinds of question, with a rule that needs a photo, and
             { key: 'tag', label: 'Pump tag', kind: 'asset_scan', required: false },
             { key: 'why', label: 'What is wrong', kind: 'text', showIf: { key: 'pump', equals: 'fail' } },
             { key: 'sign', label: 'Engineer signature', kind: 'signature' },
+            // A key that is also an object property is still just a question.
+            { key: 'constructor', label: 'Anything else', kind: 'text', required: false },
           ],
         },
       ],
@@ -488,6 +490,7 @@ test('carries out the new kinds of question, with a rule that needs a photo, and
   await expect(page.getByText(/Outside the expected range \(60 to 80 °C\)/)).toBeVisible();
   await page.getByLabel('Next service date').fill('2026-12-01');
   await page.getByLabel('Asset code for Pump tag').fill('AST-1');
+  await page.getByLabel('Anything else', { exact: true }).fill('Checked at dawn');
 
   await page.getByLabel('Fail', { exact: true }).check();
   await expect(page.getByLabel('What is wrong', { exact: true })).toBeVisible();

@@ -53,7 +53,12 @@ export function FormPreview({
               <section key={s} className="stack g2" aria-label={section.title || `Section ${s + 1}`}>
                 <h2 className="h3">{section.title || `Section ${s + 1}`}</h2>
                 {shown.map((item) => {
-                  const answer = answers[item.key] ?? { key: item.key, value: null, number: null, note: null };
+                  const answer = (Object.hasOwn(answers, item.key) ? answers[item.key] : undefined) ?? {
+                    key: item.key,
+                    value: null,
+                    number: null,
+                    note: null,
+                  };
                   return (
                     <QuestionField
                       key={item.key}

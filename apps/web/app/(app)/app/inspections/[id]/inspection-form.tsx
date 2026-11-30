@@ -37,7 +37,9 @@ export function InspectionForm({
 
   // A question with a show-if appears only while the earlier answer it depends on is given.
   const visible = visibleInspectionKeys(sections, Object.values(answers));
-  const get = (key: string): Answer => answers[key] ?? { key, value: null, number: null, note: null };
+  // Own keys only, so a question keyed `constructor` starts blank like any other.
+  const get = (key: string): Answer =>
+    (Object.hasOwn(answers, key) ? answers[key] : undefined) ?? { key, value: null, number: null, note: null };
   const set = (key: string, change: Partial<Answer>) =>
     setAnswers((all) => ({ ...all, [key]: { ...get(key), ...change } }));
 
@@ -94,7 +96,8 @@ export function InspectionForm({
                 key={item.key}
                 item={item}
                 answer={get(item.key)}
-                files={files[item.key]}
+                // Own keys only: a question keyed `constructor` has no files, not an inherited function.
+                files={Object.hasOwn(files, item.key) ? files[item.key] : undefined}
                 filesPath={`/inspections/${id}/items/${item.key}/attachments`}
                 editable={editable}
                 onChange={(change) => set(item.key, change)}
