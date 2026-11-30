@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useTransition, type FormEvent } from 'react';
+import { useCallback, useRef, useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
+import { useCamera } from '@/lib/use-camera';
 import type { RoundRun } from '@/lib/inspections';
 import styles from '../../../inspections.module.css';
 
@@ -16,6 +17,18 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
   const busy = sending || refreshing;
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [camera, setCamera] = useState(false);
+  const scanForm = useRef<HTMLFormElement>(null);
+  // A code read by the camera fills the label code and records the stop, the same as typing it.
+  const onCode = useCallback((code: string) => {
+    setCamera(false);
+    const form = scanForm.current;
+    if (!form) return;
+    (form.elements.namedItem('method') as HTMLSelectElement).value = 'qr';
+    (form.elements.namedItem('code') as HTMLInputElement).value = code;
+    form.requestSubmit();
+  }, []);
+  const { video, state } = useCamera(camera, onCode);
   const firstOpen = run.checkpoints.find((stop) => !stop.scanned)?.id;
 
   async function send(path: string, body: unknown, done: string, reset?: HTMLFormElement) {
@@ -76,8 +89,26 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
       </section>
       {editable && (
         <>
-          <form className="card card-b stack g3" onSubmit={scan} aria-label="Record a stop">
+          <form className="card card-b stack g3" onSubmit={scan} aria-label="Record a stop" ref={scanForm}>
             <h2>Record a stop</h2>
+            {camera && (
+              <video
+                ref={video}
+                muted
+                playsInline
+                aria-label="Camera view"
+                style={{ width: '100%', borderRadius: 12 }}
+              />
+            )}
+            {state === 'unsupported' && <p role="status">This browser cannot scan. Type the label code instead.</p>}
+            {state === 'denied' && (
+              <p role="alert">The camera is not available. Allow it in the browser, or type the label code instead.</p>
+            )}
+            <div>
+              <Button type="button" disabled={busy} onClick={() => setCamera((on) => !on)}>
+                {camera ? 'Stop camera' : 'Scan label with camera'}
+              </Button>
+            </div>
             <Field label="How" htmlFor="scan-method">
               <select id="scan-method" name="method" className={styles.control} defaultValue="qr">
                 <option value="qr">Label code (scanned or typed)</option>
