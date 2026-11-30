@@ -9,12 +9,13 @@ interface Props {
   types: { id: string; name: string; appliesTo: string }[];
   places: { id: string; name: string }[];
   assets: { id: string; name: string; locationId: string }[];
+  people: { id: string; name: string; role: string }[];
 }
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim() || null;
 
 /** Adds a check to the register: which type, where, and optionally which asset. */
-export function RequirementForm({ types, places, assets }: Props) {
+export function RequirementForm({ types, places, assets, people }: Props) {
   const router = useRouter();
   const [typeId, setTypeId] = useState(types[0]?.id ?? '');
   const [locationId, setLocationId] = useState('');
@@ -38,6 +39,7 @@ export function RequirementForm({ types, places, assets }: Props) {
           typeId,
           locationId,
           assetId: forAsset ? text(data, 'assetId') : null,
+          responsibleId: text(data, 'responsibleId'),
           contractorName: text(data, 'contractorName'),
           firstDueOn: text(data, 'firstDueOn'),
           notes: text(data, 'notes'),
@@ -100,6 +102,17 @@ export function RequirementForm({ types, places, assets }: Props) {
             </select>
           </label>
         )}
+        <label className="field">
+          <span className="label">Responsible person</span>
+          <select className={styles.control} name="responsibleId">
+            <option value="">Nobody yet</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({p.role})
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field">
           <span className="label">Contractor</span>
           <input className={styles.control} name="contractorName" maxLength={120} />

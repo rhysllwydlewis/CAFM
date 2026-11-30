@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- A compliance requirement can name a responsible person, chosen from a list when you add or edit it. Alerts go to them first.
 - A building round walk keeps stops recorded without signal on the phone and sends them when you are back online.
 - Building rounds can be given to a person, and each stop can name its own place and asset, chosen from lists when you add or edit a round.
 - On a building round walk, "Scan label with camera" reads a stop's label and records it, on browsers that can read codes. Typing the code still works everywhere.
