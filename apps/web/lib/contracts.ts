@@ -55,15 +55,27 @@ export async function contractOwnerOptions(): Promise<OwnerOption[]> {
   return response.ok ? ((await response.json()) as OwnerOption[]) : [];
 }
 
+/** The most places of one kind the picker loads, so a very large estate cannot make the page slow. */
+const MAX_PLACES_PER_KIND = 1000;
+
 /**
- * The sites and buildings the person can see (up to 100 of each), for choosing what a contract covers. Rooms and
- * floors are inside them, so they are covered anyway. Empty if their role cannot list places.
+ * The sites and buildings the person can see, for choosing what a contract covers. Rooms and floors are inside
+ * them, so they are covered anyway. Empty if their role cannot list places.
  */
 export async function contractPlaces() {
   const pages = await Promise.all(
     (['site', 'building'] as const).map(async (kind) => {
-      const response = await apiGet(`/locations?limit=100&kind=${kind}`);
-      return response.ok ? ((await response.json()) as LocationPage).items : [];
+      const items: LocationPage['items'] = [];
+      let after: string | undefined;
+      while (items.length < MAX_PLACES_PER_KIND) {
+        const response = await apiGet(`/locations?limit=100&kind=${kind}${after ? `&after=${after}` : ''}`);
+        if (!response.ok) break;
+        const page = (await response.json()) as LocationPage;
+        items.push(...page.items);
+        if (!page.nextCursor) break;
+        after = page.nextCursor;
+      }
+      return items;
     }),
   );
   return pages

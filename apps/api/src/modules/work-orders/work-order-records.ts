@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { FieldDefinition } from '@fmstead/config-engine';
-import { eligibleTechnician, type Prisma, type Tx } from '@fmstead/db';
+import { eligibleTechnician, hasAllLocationAccess, type Prisma, type Tx } from '@fmstead/db';
 import {
   SLA_PAUSING_REASONS,
   WORK_ORDER_PAUSE_LABELS,
@@ -103,7 +103,12 @@ export async function workOrderDetail(
           }
         : null,
     slaPausedMinutes: row.slaPausedMinutes,
-    contract: auth.access!.permissions.has('contracts.read') ? row.contract : null,
+    // Contracts are for people who can see every site, so the job page doesn't show one to anyone the contracts
+    // screens would refuse.
+    contract:
+      auth.access!.permissions.has('contracts.read') && hasAllLocationAccess(auth.membership!, auth.access!.scope)
+        ? row.contract
+        : null,
     description: row.description,
     impact: row.impact,
     urgency: row.urgency,

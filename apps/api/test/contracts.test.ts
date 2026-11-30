@@ -477,6 +477,26 @@ describe('contract service levels on jobs', () => {
     }
   });
 
+  it('does not name the contract to someone the contracts screens would refuse', async () => {
+    const f = await fixture();
+    try {
+      await covered(f.manager, [f.site.id]);
+      const job = await raise(f.manager, f.site.id);
+      // A manager limited to some sites can see the job, but contracts are for people who see every site.
+      await f.admin
+        .put('/api/locations/access/' + f.accounts.limited.memberships[0])
+        .send({ locationIds: [f.site.id] })
+        .expect(200);
+      const seen = (await f.limited.get(`${jobs}/${job.id}`).expect(200)).body;
+      expect(seen.id).toBe(job.id);
+      expect(seen.contract).toBeNull();
+      await f.limited.get(contracts).expect(403);
+      expect((await f.manager.get(`${jobs}/${job.id}`).expect(200)).body.contract).not.toBeNull();
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('leaves the matrix in charge of a priority the contract does not set', async () => {
     const f = await fixture();
     try {

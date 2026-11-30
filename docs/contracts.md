@@ -6,7 +6,7 @@ Contracts the organisation holds, with a client or with a supplier, and the serv
 
 - `contracts.read` (FM Manager, Finance, Executive, Auditor, and the Administrator and Super User roles) sees contracts. `contracts.manage` (FM Manager, Administrator, Super User) adds and changes them.
 - Contracts belong to the organisation, not to a place. So they are for people who can see every site: someone limited to some sites gets a refusal, because they would see, or change, a contract covering places they cannot see.
-- The job page names the contract of a job to people who can see contracts. Everyone else sees nothing about it.
+- The job page names the contract of a job only to people who may see contracts, which means holding `contracts.read` and seeing every site. Everyone else sees nothing about it.
 
 ## The register
 
@@ -52,5 +52,5 @@ Every morning (6:45, UK time) the worker tells the person who looks after each a
 
 - Business hours of a contract's own (such as school hours with term dates) in place of each site's calendar. Jobs use each site's calendar for now.
 - Removing a contract's documents from the screen. The API has it.
-- Choosing places for a contract lists up to 100 sites and 100 buildings. There is no search for more yet. The list of contracts shows up to 500.
+- Choosing places for a contract lists up to 1,000 sites and 1,000 buildings. There is no search for more yet. The list of contracts shows up to 500.
 - Renewing a contract (rolling the end date on by a term) as one step.
