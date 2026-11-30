@@ -22,6 +22,11 @@ export function usePriorityName(): (priority: number) => string {
   return (priority) => priorityName(display, priority);
 }
 
+/** Just the name, for a line of text. */
+export function PriorityName({ priority }: { priority: number }) {
+  return <>{usePriorityName()(priority)}</>;
+}
+
 /** A priority as a badge, under the organisation's own name for it. */
 export function PriorityBadge({ priority }: { priority: number }) {
   const name = usePriorityName();

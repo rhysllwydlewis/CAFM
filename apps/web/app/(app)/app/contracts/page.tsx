@@ -39,21 +39,40 @@ export default async function ContractsPage({
   const [everything, items, dates] = await Promise.all([
     contractList(),
     contractList({ kind, state, q }),
-    contractDates(120),
+    contractDates(120).catch(() => []),
   ]);
+  // Contracts are for people who can see every site: someone limited to some sites is refused.
+  if (everything === null || items === null) {
+    return (
+      <div className="page stack g4">
+        <h1 className="page-title">Contracts &amp; SLAs</h1>
+        <p className="muted">Contracts are for people who can see every site. Ask an administrator if you need them.</p>
+      </div>
+    );
+  }
   const running = everything.filter((item) => item.state === 'active' || item.state === 'ending');
   const ending = everything.filter((item) => item.state === 'ending').length;
-  // A total only means something in one currency.
-  const currencies = new Set(running.map((item) => item.currency));
-  const total = running.reduce((sum, item) => sum + (item.annualValueMinor ?? 0), 0);
+  // Money from clients and money paid to suppliers are never added together, and a total only means something in
+  // one currency.
+  const yearly = (of: ContractKind) => {
+    const own = running.filter((item) => item.kind === of);
+    const currencies = new Set(own.map((item) => item.currency));
+    if (own.length === 0) return { value: '—', note: 'none running' };
+    if (currencies.size > 1) return { value: '—', note: 'in more than one currency' };
+    return {
+      value: contractMoney(
+        own.reduce((sum, item) => sum + (item.annualValueMinor ?? 0), 0),
+        [...currencies][0]!,
+      ),
+      note: `${own.length} ${own.length === 1 ? 'contract' : 'contracts'}`,
+    };
+  };
+  const clientValue = yearly('client');
+  const supplierValue = yearly('supplier');
   const cards = [
     { label: 'Running contracts', value: String(running.length), icon: 'contract' },
-    {
-      label: 'Value a year',
-      value: currencies.size === 1 ? contractMoney(total, [...currencies][0]!) : '—',
-      icon: 'finance',
-      note: currencies.size > 1 ? 'in more than one currency' : undefined,
-    },
+    { label: 'Client contracts a year', value: clientValue.value, icon: 'finance', note: clientValue.note },
+    { label: 'Supplier contracts a year', value: supplierValue.value, icon: 'finance', note: supplierValue.note },
     { label: 'Inside notice period', value: String(ending), icon: 'warning', note: 'ending or renewing soon' },
     { label: 'Dates in 120 days', value: String(dates.filter((d) => d.daysLeft >= 0).length), icon: 'calendar' },
   ];

@@ -70,19 +70,23 @@ async function alertBatch(tx: Tx, tenantId: string, today: string, after?: strin
   const eligible = members.filter((m) => scopes.has(m.role) && hasAllLocationAccess(m, scopes.get(m.role)));
   for (const { row, date, stage } of due) {
     const past = date.daysLeft < 0;
-    const recipients = eligible.filter((m) => (row.ownerId ? m.id === row.ownerId : managers.has(m.role)));
+    // The person who looks after it, or the people who manage contracts when nobody is named or that person can no
+    // longer see contracts (left, changed role or limited to some sites), so a date is never announced to nobody.
+    const owner = row.ownerId ? eligible.find((m) => m.id === row.ownerId) : undefined;
+    const recipients = owner ? [owner] : eligible.filter((m) => managers.has(m.role));
+    const days = Math.abs(date.daysLeft);
     const when = past
-      ? `was ${-date.daysLeft} ${date.daysLeft === -1 ? 'day' : 'days'} ago (${date.on})`
+      ? `${days} ${days === 1 ? 'day' : 'days'} ago (${date.on})`
       : date.daysLeft === 0
-        ? `is today (${date.on})`
-        : `is in ${date.daysLeft} ${date.daysLeft === 1 ? 'day' : 'days'} (${date.on})`;
+        ? `today (${date.on})`
+        : `in ${days} ${days === 1 ? 'day' : 'days'} (${date.on})`;
     const rowsToAdd = recipients.map((m) => ({
       tenantId,
       recipientId: m.id,
       recipientEmail: m.account.email,
       eventKey: `contract.date:${row.id}:${date.key}:${stage}:${m.id}`,
       title: past ? 'Contract date passed' : 'Contract date coming up',
-      body: `${row.number} ${row.name}: ${date.label.charAt(0).toLowerCase()}${date.label.slice(1)} ${when}.`,
+      body: `${row.number} ${row.name}. ${date.label}: ${when}.`,
     }));
     if (!rowsToAdd.length) continue;
     const created = await tx.notification.createManyAndReturn({

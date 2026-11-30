@@ -1,29 +1,6 @@
 import { CONTRACT_STATE_LABELS, type ContractState } from '@fmstead/shared';
 
-/** An amount of whole minor units as money, without pence for a round number of pounds. */
-export function contractMoney(amountMinor: number | null, currency: string): string {
-  if (amountMinor === null) return '—';
-  const whole = amountMinor % 100 === 0;
-  return new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: whole ? 0 : 2,
-    maximumFractionDigits: whole ? 0 : 2,
-  }).format(amountMinor / 100);
-}
-
-/** The value of a contract in a short form for a headline figure: £684k, £1.2m. */
-export function contractMoneyShort(amountMinor: number | null, currency: string): string {
-  if (amountMinor === null) return '—';
-  const major = amountMinor / 100;
-  if (major >= 1_000_000)
-    return contractMoney(Math.round(major / 1000) * 1000 * 100, currency).replace(/,000,000$/, 'm');
-  if (major >= 10_000) {
-    const symbol = contractMoney(0, currency).replace(/[\d.,\s]/g, '');
-    return `${symbol}${Math.round(major / 1000)}k`;
-  }
-  return contractMoney(amountMinor, currency);
-}
+export { contractMoney, contractMoneyShort } from '@fmstead/shared';
 
 export const stateBadge = (state: ContractState) =>
   ({

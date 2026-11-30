@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation';
 import { can, feature } from '@fmstead/shared';
 import { Logo } from '@fmstead/ui';
 import type { CurrentUser } from '@fmstead/shared';
+import { PriorityNamesProvider } from '@/components/priority-names';
 import { apiGet } from '@/lib/api';
+import { displayTerms } from '@/lib/terms';
 import { PortalNotifications } from './portal-notifications';
 import styles from '../(app)/app/helpdesk/helpdesk.module.css';
 
@@ -16,6 +18,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   // If two-step set-up is also due, it comes after the password.
   if (user.mfaSetupRequired) redirect('/mfa-setup');
   const allowed = feature(user.entitlements, 'helpdesk') && can(user, 'requests.create');
+  const display = await displayTerms();
   return (
     <div>
       <header className={styles.portalHeader}>
@@ -32,7 +35,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
       </header>
       <main>
         {allowed ? (
-          children
+          <PriorityNamesProvider display={display}>{children}</PriorityNamesProvider>
         ) : (
           <div className={styles.portalContent}>
             <h1 className="page-title">Requester portal</h1>

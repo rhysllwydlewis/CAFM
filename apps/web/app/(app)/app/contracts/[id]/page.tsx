@@ -35,8 +35,14 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const today = localDate(new Date(), UK_TIME_ZONE);
   const running = contract.state === 'active' || contract.state === 'ending';
   const noticeDate = contract.criticalDates.find((date) => date.kind === 'notice');
-  const monthsLeft =
-    contract.endsOn && running ? Math.max(0, Math.round(daysBetween(today, contract.endsOn) / 30.4)) : null;
+  const daysLeft = contract.endsOn && running ? Math.max(0, daysBetween(today, contract.endsOn)) : null;
+  // Months for a long way off, days when it is close.
+  const timeLeft =
+    daysLeft === null
+      ? '—'
+      : daysLeft < 60
+        ? `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`
+        : `${Math.round(daysLeft / 30.4)} months`;
 
   return (
     <div className="page stack g4">
@@ -83,9 +89,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
           <div className="row g2 muted">
             <Icon name="calendar" /> {contract.autoRenews ? 'Renews' : 'Ends'}
           </div>
-          <strong className="page-title">
-            {monthsLeft === null ? '—' : monthsLeft === 1 ? '1 month' : `${monthsLeft} months`}
-          </strong>
+          <strong className="page-title">{timeLeft}</strong>
           <span className="sm muted">
             {noticeDate ? `notice by ${longDay(noticeDate.on)}` : contract.endsOn ? '' : 'no end date'}
           </span>

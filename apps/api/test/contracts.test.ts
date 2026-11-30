@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient, withTenant } from '@fmstead/db';
 import { addDays, localDate } from '@fmstead/shared';
-import { createTestAccount, createTestTenant, signIn, startApp } from './helpers';
+import { createTestAccount, createTestTenant, ownerDb, signIn, startApp } from './helpers';
 
 let app: NestExpressApplication;
 const db = new PrismaClient({ datasourceUrl: process.env.APP_DATABASE_URL });
@@ -600,6 +600,67 @@ describe('contract service levels on jobs', () => {
       expect((await f.manager.get(`${jobs}/${made[0].id}`).expect(200)).body.contract).toMatchObject({
         id: contract.id,
       });
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('stops applying a contract once the plan no longer includes contracts', async () => {
+    const f = await fixture();
+    const owner = ownerDb();
+    try {
+      await covered(f.manager, [f.site.id]);
+      const before = await raise(f.manager, f.site.id);
+      expect(minutesFromRaising(before, before.fixDueAt)).toBeCloseTo(90, 0);
+      await owner.tenant.update({ where: { id: f.tenant.id }, data: { plan: 'starter' } });
+      const after = await raise(f.manager, f.site.id);
+      expect(minutesFromRaising(after, after.fixDueAt)).toBeCloseTo(240, 0);
+      expect((await f.manager.get(`${jobs}/${after.id}`).expect(200)).body.contract).toBeNull();
+    } finally {
+      await owner.$disconnect();
+      await f.cleanup();
+    }
+  });
+});
+
+describe('editing a contract after people change', () => {
+  it('keeps the person who looks after it even once they have left, and refuses a new one who is not active', async () => {
+    const f = await fixture();
+    try {
+      const made = (
+        await f.manager
+          .post(contracts)
+          .send(body({ ownerId: f.accounts.finance.memberships[0] }))
+          .expect(201)
+      ).body;
+      await withTenant(db, f.tenant.id, (tx) =>
+        tx.membership.updateMany({ where: { id: f.accounts.finance.memberships[0]! }, data: { status: 'suspended' } }),
+      );
+      const put = (overrides: Record<string, unknown>) =>
+        f.manager.put(`${contracts}/${made.id}`).send({ ...body(), version: made.version, ...overrides });
+      // Other changes still save, and the person stays named.
+      const saved = (await put({ ownerId: f.accounts.finance.memberships[0], name: 'Renamed' }).expect(200)).body;
+      expect(saved).toMatchObject({ name: 'Renamed', ownerId: f.accounts.finance.memberships[0] });
+      // But they can't be named on another contract.
+      await f.manager
+        .post(contracts)
+        .send(body({ ownerId: f.accounts.finance.memberships[0] }))
+        .expect(422);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('says a date is not found, not a contract', async () => {
+    const f = await fixture();
+    try {
+      const made = (await f.manager.post(contracts).send(body()).expect(201)).body;
+      const res = await f.manager.delete(`${contracts}/${made.id}/dates/${randomUUID()}`).expect(404);
+      expect(res.body.message).toBe('Date not found.');
+      await f.manager
+        .put(`${contracts}/${made.id}/dates/${randomUUID()}`)
+        .send({ label: 'x', on: today, done: false })
+        .expect(404);
     } finally {
       await f.cleanup();
     }

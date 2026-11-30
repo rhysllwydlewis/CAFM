@@ -35,7 +35,13 @@ import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, Tenan
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
 import { contractInclude, toDetail, toSummary, type ContractRow } from './contract-records';
-import { assertOrganisationWide, missingContract, staleContract, withContractWrite } from './contract-scope';
+import {
+  assertOrganisationWide,
+  missingContract,
+  missingDate,
+  staleContract,
+  withContractWrite,
+} from './contract-scope';
 
 const today = () => localDate(new Date(), UK_TIME_ZONE);
 const asDate = (value: string | null | undefined) => (value ? new Date(`${value}T00:00:00Z`) : null);
@@ -48,8 +54,14 @@ async function load(tx: Tx, tenantId: string, id: string): Promise<ContractRow> 
 }
 
 /** The person who looks after the contract has to be an active member of the organisation. */
-async function assertOwner(tx: Tx, tenantId: string, ownerId: string | null | undefined) {
-  if (!ownerId) return;
+async function assertOwner(
+  tx: Tx,
+  tenantId: string,
+  ownerId: string | null | undefined,
+  /** Who already looks after it: kept as they are even if they have since left, so other edits are not blocked. */
+  current?: string | null,
+) {
+  if (!ownerId || ownerId === current) return;
   const owner = await tx.membership.findFirst({
     where: { tenantId, id: ownerId, status: 'active' },
     select: { id: true },
@@ -237,7 +249,7 @@ export class ContractsController {
       if (before.status !== 'draft' && input.kind !== before.kind) {
         throw new UnprocessableEntityException('The kind of a contract can’t change once it is active.');
       }
-      await assertOwner(tx, tenantId, input.ownerId);
+      await assertOwner(tx, tenantId, input.ownerId, before.ownerId);
       await tx.contract.update({
         where: { id },
         data: {
@@ -394,7 +406,7 @@ export class ContractsController {
         where: { tenantId, contractId: id, id: dateId },
         data: { label: input.label, on: asDate(input.on)!, note: input.note ?? null, done: input.done },
       });
-      if (!found.count) throw missingContract();
+      if (!found.count) throw missingDate();
       await audit(
         tx,
         auth,
@@ -421,7 +433,7 @@ export class ContractsController {
       const { tenantId } = auth.membership!;
       this.assertOpen(await load(tx, tenantId, id));
       const removed = await tx.contractDate.deleteMany({ where: { tenantId, contractId: id, id: dateId } });
-      if (!removed.count) throw missingContract();
+      if (!removed.count) throw missingDate();
       await audit(
         tx,
         auth,

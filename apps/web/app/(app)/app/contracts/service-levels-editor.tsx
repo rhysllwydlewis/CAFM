@@ -79,7 +79,7 @@ export function ServiceLevelsEditor({ id, version, rows }: { id: string; version
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem('');
-    const payload: Omit<ContractSlaRow, never>[] = [];
+    const payload: ContractSlaRow[] = [];
     for (const priority of CONTRACT_PRIORITIES) {
       const row = state[priority]!;
       if (!row.set) continue;

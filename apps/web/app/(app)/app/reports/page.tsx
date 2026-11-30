@@ -1,3 +1,4 @@
+import { PriorityName } from '@/components/priority-names';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { can, feature, formatMinor } from '@fmstead/shared';
@@ -121,7 +122,9 @@ export default async function ReportsPage({
                 <tbody>
                   {sla.byPriority.map((row) => (
                     <tr key={row.priority}>
-                      <th scope="row">P{row.priority}</th>
+                      <th scope="row">
+                        <PriorityName priority={row.priority} />
+                      </th>
                       <td>{row.measured}</td>
                       <td>{row.met}</td>
                       <td>{percent(Math.round((row.met / row.measured) * 100))}</td>

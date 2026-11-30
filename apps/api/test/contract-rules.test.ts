@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   contractAlertStage,
+  contractMoney,
+  contractMoneyShort,
   contractLocationsSchema,
   contractSchema,
   contractSlaSchema,
@@ -169,5 +171,25 @@ describe('critical dates and alerts', () => {
     expect(contractAlertStage(8)).toBe('14');
     expect(contractAlertStage(0)).toBe('7');
     expect(contractAlertStage(-1)).toBe('past');
+  });
+});
+
+describe('money on a contract', () => {
+  it('reads minor units in the currency they are in', () => {
+    expect(contractMoney(68_400_000, 'GBP')).toBe('£684,000');
+    expect(contractMoney(5_700_050, 'GBP')).toBe('£57,000.50');
+    // A currency with no decimals is not divided by a hundred.
+    expect(contractMoney(684_000, 'JPY')).toBe('JP¥684,000');
+    expect(contractMoney(null, 'GBP')).toBe('—');
+  });
+
+  it('shortens a headline figure', () => {
+    expect(contractMoneyShort(68_400_000, 'GBP')).toBe('£684k');
+    expect(contractMoneyShort(121_500_000, 'GBP')).toBe('£1.2m');
+    expect(contractMoneyShort(200_000_000, 'GBP')).toBe('£2m');
+    expect(contractMoneyShort(1_860_000, 'GBP')).toBe('£18,600');
+    expect(contractMoneyShort(684_000, 'JPY')).toBe('JP¥684k');
+    expect(contractMoneyShort(684_000_000, 'JPY')).toBe('JP¥684m');
+    expect(contractMoneyShort(null, 'GBP')).toBe('—');
   });
 });

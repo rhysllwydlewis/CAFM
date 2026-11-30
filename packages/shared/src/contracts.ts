@@ -326,3 +326,35 @@ export interface ContractDetail extends Omit<ContractSummary, 'locationCount'> {
   criticalDates: CriticalDate[];
   fileCount: number;
 }
+
+/** The decimal places a currency uses: 2 for pounds, 0 for yen. */
+function currencyDigits(currency: string): number {
+  try {
+    return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}
+
+/** An amount of whole minor units as money in its own currency, without decimals for a round amount. */
+export function contractMoney(amountMinor: number | null, currency: string): string {
+  if (amountMinor === null) return '—';
+  const digits = currencyDigits(currency);
+  const whole = amountMinor % 10 ** digits === 0;
+  return new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: whole ? 0 : digits,
+    maximumFractionDigits: whole ? 0 : digits,
+  }).format(amountMinor / 10 ** digits);
+}
+
+/** A headline amount in a short form: £684k, £1.2m. Smaller amounts are written out. */
+export function contractMoneyShort(amountMinor: number | null, currency: string): string {
+  if (amountMinor === null) return '—';
+  const major = amountMinor / 10 ** currencyDigits(currency);
+  const symbol = contractMoney(0, currency).replace(/[\d.,\s]/g, '');
+  if (major >= 1_000_000) return `${symbol}${Math.round(major / 100_000) / 10}m`;
+  if (major >= 100_000) return `${symbol}${Math.round(major / 1000)}k`;
+  return contractMoney(amountMinor, currency);
+}

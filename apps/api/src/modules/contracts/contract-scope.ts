@@ -46,6 +46,7 @@ export function withContractWrite<T>(
 
 export const missingContract = () =>
   new NotFoundException({ code: 'contract_not_found', message: 'Contract not found.' });
+export const missingDate = () => new NotFoundException({ code: 'contract_date_not_found', message: 'Date not found.' });
 export const staleContract = () =>
   new ConflictException({
     code: 'stale_contract',

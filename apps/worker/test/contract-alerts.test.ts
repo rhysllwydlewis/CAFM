@@ -88,8 +88,8 @@ it('tells the people who manage contracts about a date once per stage, and catch
     expect(new Set(first.map(({ recipientId }) => recipientId))).toEqual(new Set([o.first.id, o.second.id]));
     expect(first.map(({ body }) => body)).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('last day to give notice to end or renew is in 50 days'),
-        expect.stringContaining('contract ends is in 80 days'),
+        expect.stringContaining('Last day to give notice to end or renew: in 50 days'),
+        expect.stringContaining('Contract ends: in 80 days'),
       ]),
     );
     expect(first[0]!.title).toBe('Contract date coming up');
@@ -108,7 +108,7 @@ it('tells the people who manage contracts about a date once per stage, and catch
     await scanContracts(db, o.tenant.id, inDays(53));
     const later = await o.notices();
     expect(later.filter(({ title }) => title === 'Contract date passed')).toHaveLength(2);
-    expect(later.some(({ body }) => body.includes('was 2 days ago'))).toBe(true);
+    expect(later.some(({ body }) => body.includes('2 days ago'))).toBe(true);
   } finally {
     await o.cleanup();
   }
@@ -122,6 +122,20 @@ it('tells only the person who looks after the contract, when one is named', asyn
     const sent = await o.notices();
     expect(sent.length).toBeGreaterThan(0);
     expect(new Set(sent.map(({ recipientId }) => recipientId))).toEqual(new Set([o.second.id]));
+  } finally {
+    await o.cleanup();
+  }
+});
+
+it('tells the people who manage contracts when the person named can no longer see them', async () => {
+  const o = await organisation();
+  try {
+    // The person named is limited to some sites, so contracts are not for them.
+    await o.contract({ endsOn: date(addDays(today(), 10)), ownerId: o.limited.id });
+    await scanContracts(db, o.tenant.id);
+    const sent = await o.notices();
+    expect(sent.length).toBeGreaterThan(0);
+    expect(new Set(sent.map(({ recipientId }) => recipientId))).toEqual(new Set([o.first.id, o.second.id]));
   } finally {
     await o.cleanup();
   }
@@ -143,7 +157,7 @@ it('warns of a date added by hand, and stays quiet for finished, draft and ended
     await scanContracts(db, o.tenant.id);
     const sent = await o.notices();
     expect(sent).toHaveLength(2);
-    expect(sent.every(({ body }) => body.includes('price review is in 12 days'))).toBe(true);
+    expect(sent.every(({ body }) => body.includes('Price review: in 12 days'))).toBe(true);
   } finally {
     await o.cleanup();
   }

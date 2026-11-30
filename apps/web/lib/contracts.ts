@@ -23,6 +23,8 @@ export type ContractDateRow = {
 export async function contractList(filters: { kind?: ContractKind; state?: ContractState; q?: string } = {}) {
   const search = new URLSearchParams(Object.entries(filters).flatMap(([key, value]) => (value ? [[key, value]] : [])));
   const response = await apiGet('/contracts' + (search.size ? '?' + search.toString() : ''));
+  // Contracts are for people who can see every site: someone limited to some sites is refused.
+  if (response.status === 403) return null;
   if (!response.ok) throw new Error('Could not load contracts.');
   return ((await response.json()) as { items: ContractSummary[] }).items;
 }
@@ -53,13 +55,19 @@ export async function contractOwnerOptions(): Promise<OwnerOption[]> {
   return response.ok ? ((await response.json()) as OwnerOption[]) : [];
 }
 
-/** The first 100 places the person can see, for choosing what a contract covers. Empty if their role cannot list them. */
+/**
+ * The sites and buildings the person can see (up to 100 of each), for choosing what a contract covers. Rooms and
+ * floors are inside them, so they are covered anyway. Empty if their role cannot list places.
+ */
 export async function contractPlaces() {
-  const response = await apiGet('/locations?limit=100');
-  const page = response.ok ? ((await response.json()) as LocationPage) : null;
-  return (page?.items ?? []).map((item) => ({
-    id: item.id,
-    name: item.code ? `${item.name} (${item.code})` : item.name,
-    kind: item.kind,
-  }));
+  const pages = await Promise.all(
+    (['site', 'building'] as const).map(async (kind) => {
+      const response = await apiGet(`/locations?limit=100&kind=${kind}`);
+      return response.ok ? ((await response.json()) as LocationPage).items : [];
+    }),
+  );
+  return pages
+    .flat()
+    .map((item) => ({ id: item.id, name: item.code ? `${item.name} (${item.code})` : item.name, kind: item.kind }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
 }

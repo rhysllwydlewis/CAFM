@@ -104,6 +104,12 @@ test('adds a contract, sets its service levels and places and adds a date of its
   await expect(page.getByRole('button', { name: 'Not done Price review' })).toBeVisible();
   await page.getByRole('button', { name: 'Remove Price review' }).click();
   await expect(page.getByText('No dates of your own yet.')).toBeVisible();
+
+  // End it, so a contract made by the test does not keep setting the times of jobs at Bute Residential.
+  await page.getByRole('link', { name: 'Edit contract' }).click();
+  await page.getByLabel('Status').selectOption('terminated');
+  await page.getByRole('button', { name: 'Save contract' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(name) })).toContainText('Terminated');
 });
 
 test('turns a bad form away with a reason and keeps what was typed', async ({ page }) => {

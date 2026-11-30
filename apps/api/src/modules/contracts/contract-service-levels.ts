@@ -1,5 +1,5 @@
 import type { Tx } from '@fmstead/db';
-import { localDate, UK_TIME_ZONE } from '@fmstead/shared';
+import { localDate, resolveEntitlements, UK_TIME_ZONE } from '@fmstead/shared';
 
 /** What a contract promises for one priority, in place of the organisation's own matrix. */
 export interface ContractLevel {
@@ -35,6 +35,9 @@ export async function contractForLocation(
     select: { id: true, startsOn: true, number: true, locations: { select: { locationId: true } } },
   });
   if (candidates.length === 0) return null;
+  // Contracts a plan no longer includes (after a downgrade) stay on the register but stop setting service levels.
+  const tenant = await tx.tenant.findFirst({ where: { id: tenantId }, include: { entitlements: true } });
+  if (!tenant || !resolveEntitlements(tenant.plan, tenant.entitlements).features.includes('contracts')) return null;
   if (candidates.length === 1) return candidates[0]!.id;
 
   // How deep each covered place sits: the number of places above it. Deeper is nearer to the job.
