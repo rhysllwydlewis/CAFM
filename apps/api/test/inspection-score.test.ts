@@ -165,6 +165,13 @@ describe('form questions beyond pass or fail', () => {
     expect(inspectionTemplateSchema.safeParse(form(items)).success).toBe(false);
   });
 
+  it('says in plain words that a multiple choice question needs two options, once', () => {
+    const parsed = inspectionTemplateSchema.safeParse(form([item('c', { kind: 'choice', options: ['Only'] })]));
+    expect(parsed.success).toBe(false);
+    const messages = parsed.error?.issues.map((issue) => issue.message) ?? [];
+    expect(messages).toEqual(['Give a multiple choice question at least two options.']);
+  });
+
   it('skips a hidden question, even a required one, and asks for it when it shows', () => {
     const sections: InspectionSection[] = [
       { title: 'S', items: [item('doors'), item('why', { kind: 'text', showIf: { key: 'doors', equals: 'fail' } })] },

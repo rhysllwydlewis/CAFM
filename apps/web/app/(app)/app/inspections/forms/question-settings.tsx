@@ -15,7 +15,7 @@ import {
   type InspectionRule,
 } from '@fmstead/shared';
 import styles from '../inspections.module.css';
-import { answerWord, pruneRules, triggersFor, withKind } from './form-model';
+import { answerWord, triggersFor, withKind } from './form-model';
 
 /** An earlier question that a later one can be shown or hidden by. */
 export type ShowIfSource = Pick<InspectionItem, 'key' | 'label' | 'kind' | 'options' | 'allowNa'>;
@@ -74,6 +74,7 @@ function RuleEditor({
           {[...new Set([rule.when, ...triggersFor(item)])].map((answer) => (
             <option key={answer} value={answer}>
               {answerWord(answer)}
+              {triggersFor(item).includes(answer) ? '' : ' (no longer available)'}
             </option>
           ))}
         </select>
@@ -168,7 +169,9 @@ export function QuestionSettings({
   earlier: ShowIfSource[];
   onChange: (item: InspectionItem) => void;
 }) {
-  const edit = (change: Partial<InspectionItem>) => onChange(pruneRules({ ...item, ...change }));
+  // Rules are kept when a choice or the range changes: one that no longer fits is shown as such, and the form says so on
+  // saving, instead of the rule quietly disappearing while someone is still typing a new name for an option.
+  const edit = (change: Partial<InspectionItem>) => onChange({ ...item, ...change });
   const sources = earlier.filter((question) => isValueKind(question.kind));
   const source = sources.find((question) => question.key === item.showIf?.key);
   const rules = item.rules ?? [];
@@ -264,10 +267,15 @@ export function QuestionSettings({
           <TextInput
             id="setting-weight"
             inputMode="numeric"
-            value={String(item.weight)}
-            onChange={(event) =>
-              edit({ weight: Math.min(100, Math.max(1, Math.round(number(event.target.value) ?? 1))) })
-            }
+            defaultValue={String(item.weight)}
+            onChange={(event) => {
+              // Only a number changes the weight, so the box can be cleared and a new one typed.
+              const typed = number(event.target.value);
+              if (typed !== undefined) edit({ weight: Math.min(100, Math.max(1, Math.round(typed))) });
+            }}
+            onBlur={(event) => {
+              event.target.value = String(item.weight);
+            }}
           />
         </Field>
       )}

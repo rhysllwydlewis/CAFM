@@ -484,9 +484,15 @@ async function notifyRules(
     where: { tenantId, status: 'active', id: { not: input.completedById } },
     include: { tenant: true, account: { select: { email: true } } },
   });
+  // Many people share a role, so what a role may do is worked out once, not once for every member.
+  const accessByRole = new Map<string, Awaited<ReturnType<typeof loadAccess>>>();
   const recipients: typeof members = [];
   for (const member of members) {
-    const access = await loadAccess(tx, tenantId, member.role, member.tenant.plan);
+    let access = accessByRole.get(member.role);
+    if (!access) {
+      access = await loadAccess(tx, tenantId, member.role, member.tenant.plan);
+      accessByRole.set(member.role, access);
+    }
     if (!access.permissions.has('inspections.manage')) continue;
     // Only someone who could open this inspection: its place, and, for a role limited to its own records or its
     // team's, an inspection given to them or their team. Otherwise they would be told of one they get a 404 for.

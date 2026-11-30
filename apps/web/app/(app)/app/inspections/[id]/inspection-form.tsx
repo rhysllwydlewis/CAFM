@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@fmstead/ui';
 import { visibleInspectionKeys, type AttachmentItem, type InspectionSection } from '@fmstead/shared';
-import { helpdeskWrite } from '@/lib/helpdesk-client';
+import { helpdeskWrite, HelpdeskError } from '@/lib/helpdesk-client';
 import { QuestionField, type AnswerState as Answer } from '../question-field';
 import styles from '../inspections.module.css';
 
@@ -78,7 +78,18 @@ export function InspectionForm({
       }
       if (action !== 'save') router.refresh();
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Could not save. Try again.');
+      // A refused completion says which questions are still missing something, by their wording.
+      const missing =
+        problem instanceof HelpdeskError && Array.isArray(problem.data?.missing) ? problem.data.missing : [];
+      const names = sections
+        .flatMap((section) => section.items)
+        .filter((item) => missing.includes(item.key))
+        .map((item) => item.label);
+      setError(
+        problem instanceof Error
+          ? problem.message + (names.length ? ` Still needed: ${names.join('; ')}.` : '')
+          : 'Could not save. Try again.',
+      );
     }
     setBusy(false);
   }

@@ -3,6 +3,8 @@ export class HelpdeskError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** The body the API answered with, for the extra detail some refusals carry (such as which answers are missing). */
+    readonly data?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -18,7 +20,7 @@ export async function helpdeskWrite<T>(path: string, body: unknown, method = 'PO
   if (!res.ok) {
     const message = Array.isArray(data.message) ? data.message.join(' ') : data.message;
     const errors = data.errors && typeof data.errors === 'object' ? Object.values(data.errors).join(' ') : '';
-    throw new HelpdeskError(message || errors || 'Could not save your changes. Try again.', res.status);
+    throw new HelpdeskError(message || errors || 'Could not save your changes. Try again.', res.status, data);
   }
   return data as T;
 }

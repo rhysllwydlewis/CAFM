@@ -100,7 +100,8 @@ export const inspectionItemSchema = z.object({
   /** Help for the person answering. */
   guidance: z.string().trim().max(500).optional(),
   /** The choices of a multiple choice question. */
-  options: z.array(shortText(60)).min(2).max(20).optional(),
+  // At least two for a multiple choice question is checked with the rest of the form, with a message that says so.
+  options: z.array(shortText(60)).max(20).optional(),
   /** The expected range of a number or temperature. A reading outside it can set off a rule. */
   min: z.number().min(-1_000_000_000).max(1_000_000_000).optional(),
   max: z.number().min(-1_000_000_000).max(1_000_000_000).optional(),
