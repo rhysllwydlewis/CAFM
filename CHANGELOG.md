@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Building rounds can be given to a person, and each stop can name its own place and asset, chosen from lists when you add or edit a round.
 - On a building round walk, "Scan label with camera" reads a stop's label and records it, on browsers that can read codes. Typing the code still works everywhere.
 - Managers can edit a compliance requirement from its page: change the contractor, first due date and notes, or mark it as not applicable with a reason. The check and place stay fixed.
 - Managers can edit a building round: rename it, change its place, switch it off, and add, remove, reorder or mark stops optional. A stop that stays keeps its label code, so printed labels keep working. See [Inspections](docs/inspections.md#screens).

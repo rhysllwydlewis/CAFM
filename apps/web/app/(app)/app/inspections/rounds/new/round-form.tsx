@@ -6,7 +6,13 @@ import { Button, Field, TextInput } from '@fmstead/ui';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
 import styles from '../../inspections.module.css';
 
-export function RoundForm({ places }: { places: { id: string; name: string }[] }) {
+export function RoundForm({
+  places,
+  assignees,
+}: {
+  places: { id: string; name: string }[];
+  assignees: { id: string; name: string }[];
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -30,6 +36,7 @@ export function RoundForm({ places }: { places: { id: string; name: string }[] }
         name: text('name'),
         locationId: text('locationId'),
         ...(text('description') ? { description: text('description') } : {}),
+        ...(text('assigneeId') ? { assigneeId: text('assigneeId') } : {}),
         checkpoints: stops.map((label) => ({ label, required: true })),
       });
       router.push(`/app/inspections/rounds/${saved.id}`);
@@ -50,6 +57,16 @@ export function RoundForm({ places }: { places: { id: string; name: string }[] }
           {places.map((place) => (
             <option key={place.id} value={place.id}>
               {place.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Given to (optional)" htmlFor="round-assignee">
+        <select id="round-assignee" name="assigneeId" className={styles.control} defaultValue="">
+          <option value="">Anyone who can walk rounds</option>
+          {assignees.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.name}
             </option>
           ))}
         </select>

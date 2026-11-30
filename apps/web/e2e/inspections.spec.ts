@@ -155,6 +155,10 @@ test('edits a building round and keeps the label code of a stop that stays', asy
   await page.getByRole('link', { name: 'Edit round' }).click();
   await assertAccessible(page);
   await page.getByLabel('Name', { exact: true }).fill(name + ' (updated)');
+  const walker = page.getByLabel('Given to (optional)');
+  await walker.selectOption({ index: 1 });
+  const stopAsset = page.getByLabel('Stop 1 asset');
+  if ((await stopAsset.locator('option').count()) > 1) await stopAsset.selectOption({ index: 1 });
   await page.getByLabel('Stop 1 label').fill('');
   await page.getByRole('button', { name: 'Save round' }).click();
   await expect(page.getByText('Give every stop a label')).toBeVisible();
@@ -167,6 +171,8 @@ test('edits a building round and keeps the label code of a stop that stays', asy
   await expect(page.getByText('Car park gate')).toBeVisible();
   await expect(page.getByText('Roof hatch')).toHaveCount(0);
   expect(await codeOf()).toBe(before);
+  await page.getByRole('link', { name: 'Edit round' }).click();
+  await expect(page.getByLabel('Given to (optional)')).not.toHaveValue('');
 });
 
 test('records a stop by scanning its label with the camera', async ({ page }) => {

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { can, feature } from '@fmstead/shared';
-import { inspectionPlaces, inspectionRound } from '@/lib/inspections';
+import { assetsInPlace, inspectionPlaces, inspectionRound, roundAssignees } from '@/lib/inspections';
 import { currentUser } from '@/lib/session';
 import { EditRoundForm } from './edit-round-form';
 
@@ -27,7 +27,12 @@ export default async function EditRoundPage({ params }: { params: Promise<{ id: 
           </p>
         </div>
       </div>
-      <EditRoundForm round={round} places={await inspectionPlaces()} />
+      <EditRoundForm
+        round={round}
+        places={await inspectionPlaces()}
+        assignees={await roundAssignees()}
+        assets={await assetsInPlace(round.locationId)}
+      />
     </div>
   );
 }

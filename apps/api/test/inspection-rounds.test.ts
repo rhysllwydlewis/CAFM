@@ -323,8 +323,10 @@ describe('building rounds', () => {
         .put(`${rounds}/${made.id}`)
         .send({ ...roundBody(f.site.id), version: 1, active: true })
         .expect(403);
+      await f.techA.get(`${rounds}/assignees`).expect(403);
       // Requesters have no access at all.
       for (const call of [
+        f.requesterA.get(`${rounds}/assignees`),
         f.requesterA.get(rounds),
         f.requesterA.get(`${rounds}/${made.id}`),
         f.requesterA.get(runs),
@@ -340,6 +342,10 @@ describe('building rounds', () => {
       // Another organisation sees nothing and can change nothing.
       expect((await f.outsiderA.get(rounds).expect(200)).body).toEqual([]);
       expect((await f.outsiderA.get(runs).expect(200)).body).toEqual([]);
+      const mine = (await f.adminA.get(`${rounds}/assignees`).expect(200)).body as { id: string }[];
+      expect(mine.map((row) => row.id)).toContain(f.techMembershipId);
+      const theirs = (await f.outsiderA.get(`${rounds}/assignees`).expect(200)).body as { id: string }[];
+      expect(theirs.map((row) => row.id)).not.toContain(f.techMembershipId);
       for (const call of [
         f.outsiderA.get(`${rounds}/${made.id}`),
         f.outsiderA.get(`${runs}/${run.id}`),
@@ -370,6 +376,7 @@ describe('building rounds', () => {
       // The feature needs a plan that includes it.
       await starter.adminA.get(rounds).expect(403);
       await starter.adminA.get(runs).expect(403);
+      await starter.adminA.get(`${rounds}/assignees`).expect(403);
       await starter.adminA.post(`${rounds}/${made.id}/runs`).send({}).expect(403);
     } finally {
       await f.cleanup();
