@@ -87,4 +87,6 @@ Under **Inspections & audits** in the side menu (Professional plan and above, ne
 
 A manager opens **Edit round** from a round to rename it, change its place, switch it off, and add, remove, reorder or mark stops optional. A stop that stays keeps its label code.
 
-Not yet on screen: camera scanning of QR labels (codes are typed or read by a scanner that types), offline scanning, a round's assignee, an asset picker and assignee on the start and schedule forms, and a check of the phone layout against the mobile mockup.
+Without signal, a stop recorded on the walk is saved on the phone (in the `cafm-mobile` store, so signing out deletes it) and sent when the connection returns. The walk lists how many are waiting, and Finish walk stays off until they are sent. Sending a scan twice is safe, because the server ignores a stop it already has. A scan the server refuses is dropped and the reason shown. The time recorded is when the scan is sent, not when it was made.
+
+Not yet on screen: the phone shell of the `mobile-04-inspections-contractor` mockup (progress bar, times on each stop, bottom navigation under `/m`), and an asset picker and assignee on the start and schedule forms.

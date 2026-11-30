@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useRef, useState, useTransition, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
+import { readQueuedScans, queueRoundScan, removeQueuedScan, type QueuedRoundScan } from '@/lib/mobile-store';
 import { useCamera } from '@/lib/use-camera';
 import type { RoundRun } from '@/lib/inspections';
 import styles from '../../../inspections.module.css';
@@ -29,6 +30,50 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
     form.requestSubmit();
   }, []);
   const { video, state } = useCamera(camera, onCode);
+  // Scans made without signal, kept on this phone until they can be sent.
+  const [queued, setQueued] = useState<QueuedRoundScan[]>([]);
+  const flushing = useRef(false);
+  const reload = useCallback(() => {
+    readQueuedScans(run.id).then(setQueued, () => setQueued([]));
+  }, [run.id]);
+
+  // Sends the saved scans in order. A scan the server refuses is dropped with its reason, and a lost connection
+  // leaves the rest for next time. Repeating a scan is safe because the server ignores a stop it already has.
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    let sent = 0;
+    try {
+      for (const scan of await readQueuedScans(run.id)) {
+        try {
+          await helpdeskWrite(`/inspections/rounds/runs/${run.id}/scans`, scan.body);
+          await removeQueuedScan(scan.id);
+          sent += 1;
+        } catch (problem) {
+          if (problem instanceof TypeError) break;
+          await removeQueuedScan(scan.id);
+          setError(
+            'A scan saved on this phone was refused: ' + (problem instanceof Error ? problem.message : 'Try again.'),
+          );
+        }
+      }
+    } finally {
+      flushing.current = false;
+    }
+    reload();
+    if (sent) {
+      setMessage(sent === 1 ? 'A saved scan was sent.' : `${sent} saved scans were sent.`);
+      startRefresh(() => router.refresh());
+    }
+  }, [run.id, reload, router]);
+
+  useEffect(() => {
+    void flush();
+    window.addEventListener('online', flush);
+    return () => window.removeEventListener('online', flush);
+  }, [flush]);
+  // A stop chosen by hand can be marked. A label's code can't be matched to its stop without the server.
+  const waiting = (stopId: string) => queued.some((scan) => scan.body.checkpointId === stopId);
   const firstOpen = run.checkpoints.find((stop) => !stop.scanned)?.id;
 
   async function send(path: string, body: unknown, done: string, reset?: HTMLFormElement) {
@@ -41,7 +86,19 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
       setMessage(done);
       startRefresh(() => router.refresh());
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Could not save. Try again.');
+      if (path === '/scans' && problem instanceof TypeError && typeof body === 'object' && body) {
+        // No signal: keep the scan on this phone and send it when the connection returns.
+        try {
+          await queueRoundScan(run.id, body as Record<string, unknown>);
+          reset?.reset();
+          reload();
+          setMessage('No signal. The stop is saved on this phone and will be sent when you are back online.');
+        } catch {
+          setError('Could not save. Try again.');
+        }
+      } else {
+        setError(problem instanceof Error ? problem.message : 'Could not save. Try again.');
+      }
     }
     setSending(false);
   }
@@ -70,6 +127,9 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
       <section className="card" aria-labelledby="walk-stops">
         <div className="card-h">
           <h2 id="walk-stops">Stops</h2>
+          <span>
+            {run.requiredScanned} of {run.requiredCount} required
+          </span>
         </div>
         <ol className="card-b stack g2">
           {run.checkpoints.map((stop) => {
@@ -82,11 +142,18 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
                   {found ? (found.outcome === 'issue' ? 'Problem' : 'Scanned') : 'Not yet'}
                 </span>
                 {found?.note ? ` ${found.note}` : ''}
+                {!found && waiting(stop.id) ? <span className="badge warning"> Waiting to send</span> : null}
               </li>
             );
           })}
         </ol>
       </section>
+      {queued.length > 0 && (
+        <p role="status" className="badge warning">
+          {queued.length === 1 ? '1 scan is' : `${queued.length} scans are`} saved on this phone and will be sent when
+          you are back online.
+        </p>
+      )}
       {editable && (
         <>
           <form className="card card-b stack g3" onSubmit={scan} aria-label="Record a stop" ref={scanForm}>
@@ -153,7 +220,7 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
             <Button
               type="button"
               variant="primary"
-              disabled={busy}
+              disabled={busy || queued.length > 0}
               onClick={() => void send('/complete', { version: run.version }, 'Walk finished.')}
             >
               Finish walk
