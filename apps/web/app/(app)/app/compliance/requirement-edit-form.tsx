@@ -8,8 +8,8 @@ import styles from './compliance.module.css';
 interface Props {
   id: string;
   version: number;
-  /** Kept as it is: the update replaces the responsible person, so it must be sent back. */
   responsibleId: string | null;
+  people: { id: string; name: string; role: string }[];
   values: {
     contractorName: string;
     firstDueOn: string;
@@ -22,7 +22,7 @@ interface Props {
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim() || null;
 
 /** Changes the details of a requirement. The check and place are fixed. */
-export function RequirementEditForm({ id, version, responsibleId, values }: Props) {
+export function RequirementEditForm({ id, version, responsibleId, people, values }: Props) {
   const router = useRouter();
   const [na, setNa] = useState(values.notApplicable);
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,7 @@ export function RequirementEditForm({ id, version, responsibleId, values }: Prop
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           version,
-          responsibleId,
+          responsibleId: text(data, 'responsibleId'),
           contractorName: text(data, 'contractorName'),
           firstDueOn: text(data, 'firstDueOn'),
           notes: text(data, 'notes'),
@@ -64,6 +64,17 @@ export function RequirementEditForm({ id, version, responsibleId, values }: Prop
   return (
     <form className="card-b stack g3" onSubmit={(event) => void submit(event)} aria-label="Edit requirement">
       <div className={styles.form}>
+        <label className="field">
+          <span className="label">Responsible person</span>
+          <select className={styles.control} name="responsibleId" defaultValue={responsibleId ?? ''}>
+            <option value="">Nobody yet</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({p.role})
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field">
           <span className="label">Contractor</span>
           <input

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { can, feature } from '@fmstead/shared';
-import { complianceChoices, complianceTypes } from '@/lib/compliance';
+import { complianceChoices, complianceResponsibleOptions, complianceTypes } from '@/lib/compliance';
 import { currentUser } from '@/lib/session';
 import { RequirementForm } from '../requirement-form';
 
@@ -11,7 +11,11 @@ export const metadata: Metadata = { title: 'Add a compliance requirement' };
 export default async function NewRequirementPage() {
   const user = await currentUser();
   if (!feature(user.entitlements, 'compliance_basic') || !can(user, 'compliance.manage')) notFound();
-  const [types, choices] = await Promise.all([complianceTypes(), complianceChoices()]);
+  const [types, choices, people] = await Promise.all([
+    complianceTypes(),
+    complianceChoices(),
+    complianceResponsibleOptions(),
+  ]);
 
   return (
     <div className="page stack g4">
@@ -32,6 +36,7 @@ export default async function NewRequirementPage() {
             types={types.map((t) => ({ id: t.id, name: t.name, appliesTo: t.appliesTo }))}
             places={choices.places}
             assets={choices.assets}
+            people={people}
           />
         )}
       </section>

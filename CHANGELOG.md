@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- A compliance requirement can name a responsible person, chosen from a list when you add or edit it. Alerts go to them first.
 - Building rounds can be given to a person, and each stop can name its own place and asset, chosen from lists when you add or edit a round.
 - On a building round walk, "Scan label with camera" reads a stop's label and records it, on browsers that can read codes. Typing the code still works everywhere.
 - Managers can edit a compliance requirement from its page: change the contractor, first due date and notes, or mark it as not applicable with a reason. The check and place stay fixed.

@@ -42,6 +42,7 @@ All under `/api/compliance`. Reading needs `compliance.read`, changing needs `co
 | `GET/POST /requirements`, `GET/PUT/DELETE /requirements/:id` | The register. Filter the list by `locationId`, `typeId` and `status`. Removing takes it off the register and keeps its history. |
 | `POST /requirements/:id/certificates` | Record a certificate, with its defects as `remedials`. |
 | `POST /requirements/:id/remedials` | Add a remedial action by hand. |
+| `GET /requirements/responsible-options` | Active people whose role can read compliance, for the responsible-person picker (needs `compliance.manage`). |
 | `GET /remedials` | Remedial actions across the register, filtered by `state` (open or closed) and `severity`. |
 | `PUT /remedials/:id` | Change a remedial action's status. |
 

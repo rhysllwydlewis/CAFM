@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { can, feature } from '@fmstead/shared';
-import { complianceRequirement } from '@/lib/compliance';
+import { complianceRequirement, complianceResponsibleOptions } from '@/lib/compliance';
 import { currentUser } from '@/lib/session';
 import { RequirementEditForm } from '../../requirement-edit-form';
 
@@ -14,6 +14,12 @@ export default async function EditRequirementPage({ params }: { params: Promise<
   const { id } = await params;
   const item = await complianceRequirement(id);
   if (!item) notFound();
+  const options = await complianceResponsibleOptions();
+  // Keep the current person in the list even if they no longer qualify, so saving never clears them by accident.
+  const people =
+    item.responsible && !options.some((p) => p.id === item.responsible!.id)
+      ? [...options, { id: item.responsible.id, name: item.responsible.name, role: 'no longer has access' }]
+      : options;
 
   return (
     <div className="page stack g4">
@@ -37,6 +43,7 @@ export default async function EditRequirementPage({ params }: { params: Promise<
           id={item.id}
           version={item.version}
           responsibleId={item.responsible?.id ?? null}
+          people={people}
           values={{
             contractorName: item.contractorName ?? '',
             firstDueOn: item.firstDueOn ? item.firstDueOn.slice(0, 10) : '',
