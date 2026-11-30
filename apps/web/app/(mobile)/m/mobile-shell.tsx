@@ -75,7 +75,7 @@ export function MobileShell({
           );
         })
         // Keep every screen for offline use, not only the ones visited so far.
-        .then(() => saveForOffline(['/m', '/m/job', '/m/job/complete', '/m/scan', '/m/rounds', '/m/sync', '/m/me']))
+        .then(() => saveForOffline(['/m', '/m/job', '/m/job/complete', '/m/scan', '/m/sync', '/m/me']))
         .then(() => setOfflineReady(true))
         .catch(() => undefined);
     }

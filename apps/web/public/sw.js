@@ -9,6 +9,17 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((key) => key !== SHELL).map((key) => caches.delete(key))))
+      // A page kept by an earlier version of this worker that should not have been.
+      .then(() => caches.open(SHELL))
+      .then((cache) =>
+        cache
+          .keys()
+          .then((requests) =>
+            Promise.all(
+              requests.filter((request) => isRecordPage(new URL(request.url))).map((request) => cache.delete(request)),
+            ),
+          ),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -16,11 +27,16 @@ self.addEventListener('activate', (event) => {
 const isShellAsset = (url) =>
   url.pathname.startsWith('/_next/static/') || url.pathname === '/icons.svg' || url.pathname === '/favicon.svg';
 const isApp = (url) => url.pathname === '/m' || url.pathname.startsWith('/m/');
+// These pages carry an organisation's records in their own text, and signing out cannot reach this cache, so they are
+// never kept: they need a connection to open.
+const isRecordPage = (url) => url.pathname === '/m/rounds' || url.pathname.startsWith('/m/rounds/');
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+
+  if (isRecordPage(url)) return;
 
   const wantsPage = request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html');
   if (wantsPage && isApp(url) && !url.searchParams.has('_rsc')) {

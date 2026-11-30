@@ -313,6 +313,28 @@ test('walks a building round in the phone layout, with the Rounds tab under it',
   await expect(stops.locator('time')).toHaveCount(1);
   await assertAccessible(page);
 
+  // The pages hold the organisation's records, so the phone's offline cache must never keep them (sign-out cannot
+  // clear it). The app shell is kept, which shows the cache is working.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const paths: string[] = [];
+        for (const key of await caches.keys()) {
+          for (const request of await (await caches.open(key)).keys()) paths.push(new URL(request.url).pathname);
+        }
+        return paths;
+      }),
+    )
+    .toContain('/m');
+  const kept = await page.evaluate(async () => {
+    const paths: string[] = [];
+    for (const key of await caches.keys()) {
+      for (const request of await (await caches.open(key)).keys()) paths.push(new URL(request.url).pathname);
+    }
+    return paths;
+  });
+  expect(kept.filter((path) => path.startsWith('/m/rounds'))).toEqual([]);
+
   // The open walk is listed again on the phone's rounds list, to carry on from.
   await page.goto('/m/rounds');
   await expect(page.getByRole('link', { name: new RegExp(name) })).toContainText('1 of 2 checkpoints');

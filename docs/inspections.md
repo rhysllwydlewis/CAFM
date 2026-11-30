@@ -103,4 +103,4 @@ The desktop walk at `/app/inspections/rounds/walks/[runId]` is unchanged.
 
 ### Left for later
 
-The inspection form builder is a form with sections and questions. The three-pane builder in `compliance-03-inspection-builder` (a palette of question types, per-question logic such as "on fail raise a job", scoring weights, preview on mobile) needs the form designer of P2A-06, and meter readings and the contractor app in the mobile-04 mockup belong to the meter and contractor items.
+The inspection form builder is a form with sections and questions. The three-pane builder in `compliance-03-inspection-builder` (a palette of question types, per-question logic such as "on fail raise a job", scoring weights, preview on mobile) is tracked as P2A-02e and needs the form designer of P2A-06, and meter readings and the contractor app in the mobile-04 mockup belong to the meter and contractor items.
