@@ -1,5 +1,5 @@
 import 'server-only';
-import type { InspectionSection } from '@fmstead/shared';
+import type { AttachmentItem, InspectionSection } from '@fmstead/shared';
 import { apiGet } from './api';
 
 export interface InspectionSummary {
@@ -17,7 +17,8 @@ export interface InspectionSummary {
 
 export interface InspectionAnswerRecord {
   key: string;
-  value: 'pass' | 'fail' | 'na' | 'yes' | 'no' | null;
+  /** pass, fail, na, yes or no, or the option chosen on a multiple choice question. */
+  value: string | null;
   number: number | null;
   note: string | null;
 }
@@ -28,6 +29,8 @@ export interface InspectionRecord extends InspectionSummary {
   version: number;
   sections: InspectionSection[];
   answers: InspectionAnswerRecord[];
+  /** The photos and signatures kept for each question, by its key. */
+  files: Record<string, AttachmentItem[]>;
   actions: { id: string; title: string; priority: string; dueOn: string; status: string }[];
 }
 
@@ -41,6 +44,16 @@ export interface InspectionTemplateRecord {
   sections: InspectionSection[];
   version: number;
   inspectionCount: number;
+  /** An edit saved but not published. Only people who manage inspections get it. */
+  draft: {
+    name: string;
+    description?: string | null;
+    discipline?: string | null;
+    scoring: 'none' | 'pass_fail' | 'score';
+    passMarkPercent: number;
+    sections: InspectionSection[];
+    savedAt: string;
+  } | null;
 }
 
 export interface PlaceOption {

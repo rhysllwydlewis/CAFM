@@ -19,7 +19,10 @@ export default async function EditFormPage({ params }: { params: Promise<{ id: s
         <div className="stack g2">
           <Link href="/app/inspections/forms">Inspection forms</Link>
           <h1 className="page-title">{template.name}</h1>
-          <p className="page-sub">Used for {template.inspectionCount} inspections so far.</p>
+          <p className="page-sub">
+            Template v{template.version} · {template.inspectionCount}{' '}
+            {template.inspectionCount === 1 ? 'inspection' : 'inspections'} so far
+          </p>
         </div>
       </div>
       <FormBuilder template={template} />

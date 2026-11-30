@@ -9,7 +9,7 @@ The one page to read first in any new session, by any agent (Claude, Codex or ot
 | | |
 |---|---|
 | **Current phase** | Phase 2A (Comply) is next to build. Phase 1 (Core CAFM MVP) is built apart from two deferred items (P1-09d, P1-13). Phase 0 (Foundations) is **done**. |
-| **Overall progress** | **About 19%** of the planned build (26 of 83 top-level roadmap items) |
+| **Overall progress** | **About 20%** of the planned build (27 of 83 top-level roadmap items) |
 | **Live demo** | https://cafm-production.up.railway.app: pick any demo account on the login page |
 | **Approved to build** | Phases 1 and 2A, with the product owner's go-ahead (Phase 2A opened 29 Nov 2026) |
 | **Next up** | Phase 2A (see `pnpm progress`) |
@@ -20,7 +20,7 @@ The one page to read first in any new session, by any agent (Claude, Codex or ot
 |---|---|---|
 | 0 · Foundations | 15 / 15 | Done (21 Nov 2026) |
 | 1 · Core CAFM MVP | 11 / 13 | Built; P1-09d and P1-13 deferred |
-| 2A · Comply | 1 / 12 | In progress |
+| 2A · Comply | 2 / 12 | In progress |
 | 2B · Commercial operations | 0 / 10 | Not started |
 | 3 · Workplace and sustainability | 0 / 7 | Not started |
 | 4 · Enterprise depth and sector packs | 0 / 14 | Not started |
@@ -75,7 +75,6 @@ Claim an item here before you start, in a draft PR you open straight away (see A
 | Item | Who | Branch | Started | Next step |
 |---|---|---|---|---|
 | P1-09 | Claude (Builder routine) | claude/build-p1-09-* | 23 Nov 2026 | Batch 1 (P1-09a) merged. Batches 1 and 2 merged. Batch 3 merged (site access, delegated admin). Batch 4 (`claude/build-p1-09-impersonation-modules`): P1-09c modules on and off and terminology built; impersonation is the next batch. Batch 4 merged. Batch 5 (`claude/build-p1-09-impersonation`): impersonation built (P1-09c done). Batch 6 (`claude/build-p1-09-config-screens`, draft PR): branding built; next the custom fields screen, then statuses, SLA and calendars, categories. Batch 7 (`claude/build-p1-09-security-settings`, draft PR): P1-09e security settings (password policy, session timeout, MFA enforcement setting, audit log viewer) in progress. Batch 7 merged (P1-09e). Batch 8 (`claude/build-p1-09-username-accounts`, draft PR): P1-09f username-only accounts built. Batch 8 merged. Batch 9 (`claude/build-p1-09-custom-fields-screen`, draft PR): custom fields screen built. Batch 9 merged. Batch 10 (`claude/build-p1-09-service-levels`, draft PR): service levels and categories screen in the admin console (reads the helpdesk priority matrix and request types). Batch 10 merged. Batch 11 (`claude/build-p1-09-audit-filters`, draft PR): audit log filters by person, record and date range, and CSV export. Batch 11 merged. Batch 12 (`claude/build-p1-09-signin-message`, draft PR): built, the saved sign-in message shown on the organisation's sign-in page (public lookup by slug, no enumeration). Batch 12 merged. Batch 13 (`claude/build-p1-09-calendars`, draft PR): business calendars admin screen built. Statuses stay fixed until the workflow engine. Batch 14 (`claude/build-p1-09-team-scope`, draft PR): team scope built (P1-09b done). Batch 15 (`claude/build-p1-09-logo-sender`, draft PR): logo upload and email sender name. Batch 15 built (logo, email sender name). P1-12 merged, so P1-09e is ticked. Left in P1-09: custom domain and own sender address (owner action: DNS and domain verification). Configurable statuses moved to P2A-06 (Phase 2A), so they no longer hold P1-09 open. Nothing more can be built for P1-09 in Phase 1; tick P1-09d and P1-09 once the custom domain and sender address land. |
-| P2A-02 | Claude (Builder routine) | claude/build-p2a-02-* | 29 Nov 2026 | Batch 1 (`claude/build-p2a-02-inspections`, PR #191) merged: P2A-02a built. Batch 2 (`claude/build-p2a-02-remedials`, PR #193): P2A-02b remedial actions from failed items and inspection schedules built. Batch 2 merged. Batch 3 (`claude/build-p2a-02-rounds`, PR #196): P2A-02c building rounds and QR/NFC checkpoints (data model and API) built. Batch 4 (`claude/build-p2a-02-screens`, PR #199): P2A-02d list, start, carry out and form builder screens built. Batch 4 merged. Batch 5 (`claude/build-p2a-02-schedules-rounds`, draft PR): schedules, actions and rounds screens built (rounds list, add, walk). Batch 5 merged. Batch 6 (`claude/build-p2a-02-round-editing`, draft PR): edit a round and its stops built. Batch 7 (`claude/build-p2a-02-scan-pickers`, draft PR): camera label scanning on the walk built. Batch 7 merged. Batch 8 (`claude/build-p2a-02-round-pickers`, draft PR): assignee picker and per-stop place and asset pickers built. Batch 8 merged. Batch 9 merged (offline scans). Batch 10 (`claude/build-p2a-02-start-pickers`, draft PR): assignee and asset pickers on the start and schedule forms. Batch 10 merged. Batch 11 (`claude/build-p2a-02-walk-progress`, draft PR): progress bar and stop times on the walk built. Batch 12 (`claude/build-p2a-02-phone-walk`, PR #214): the phone walk under `/m` (Rounds tab) built, so P2A-02d is ticked. Batch 13 (`claude/build-p2a-02-form-model`, draft PR): P2A-02e started at the owner's request, which builds it in full (no wait for P2A-06): form model and API first (new question kinds, show-if and per-answer rules, help text, draft and publish, photo and signature files). Next: batch 14, the three-pane builder screen with preview on mobile and carrying out the new kinds. |
 
 ## Phase checklists
 
@@ -195,12 +194,12 @@ Done in PRs #3–#8, #22 and #23. Each item notes where it lives.
   - [x] **P2A-01c** Requirement statuses (compliant, compliant with actions, due soon, overdue, not applicable), expiry alerts and work order generation ahead of due dates.
   - [x] **P2A-01d** Screens: compliance matrix, certificate detail, remedial actions (`compliance-01-matrix`, `compliance-02-certificate-ai`, `compliance-04-remedials`). AI extraction itself is P2A-11.
     - Left for later: discipline icons, region and jurisdiction filters and the bulk "Upload certificates" button on the matrix; the AI-read side of the certificate page (P2A-11).
-- [ ] **P2A-02** Inspections/audits builder, building rounds with checkpoints.
+- [x] **P2A-02** Inspections/audits builder, building rounds with checkpoints.
   - [x] **P2A-02a** Inspection forms, inspections, answers and scoring: data model, RLS and API. ([guide](inspections.md))
   - [x] **P2A-02b** Remedial actions from failed items, and scheduling inspections. ([guide](inspections.md))
   - [x] **P2A-02c** Building rounds and QR/NFC checkpoints: data model and API. ([guide](inspections.md))
   - [x] **P2A-02d** Screens: forms, carrying out an inspection, schedules, actions and rounds, including rounds on mobile (`mobile-04-inspections-contractor`). The form builder screen of `compliance-03-inspection-builder` is P2A-02e below.
-  - [ ] **P2A-02e** Inspection form builder as drawn in `compliance-03-inspection-builder`: a palette of question types, per-question logic (such as raising a job on a fail), scoring weights and preview on mobile. The logic needs the form designer of P2A-06, so build it after that item. The meter reading and contractor phones of mobile-04 belong to their own items.
+  - [x] **P2A-02e** Inspection form builder as drawn in `compliance-03-inspection-builder`: a palette of question types, per-question logic (such as raising an action on a fail), scoring weights and preview on mobile. Rules raise an inspection action; raising a work order belongs to the automation rules of P2A-06. The meter reading and contractor phones of mobile-04 belong to their own items.
 - [ ] **P2A-03** Contractor management, accreditations/insurance, auto-suspension, **contractor portal**, quotes/RFQ, contractor site sign-in.
 - [ ] **P2A-04** **Permit to Work and RAMS** (moved forward from Phase 4: contractor work needs them).
 - [ ] **P2A-05** Documents module (versions, expiry, previews, external sharing).
