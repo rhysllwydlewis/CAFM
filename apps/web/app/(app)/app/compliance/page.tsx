@@ -56,12 +56,15 @@ export default async function CompliancePage({
   const dueSoon = all.filter((item) => item.status === 'due_soon').length;
   const percent = counted.length ? Math.round((compliant.length / counted.length) * 1000) / 10 : null;
   const openRemedials = all.reduce((total, item) => total + item.openRemedials, 0);
+  // The newest certificate of each requirement is the evidence; one with no scan or photo kept is missing it.
+  const evidenceMissing = counted.filter((item) => item.latestCertificate?.fileCount === 0).length;
 
   const cards = [
     { label: 'Compliant', value: percent === null ? '—' : percent.toFixed(1) + '%', icon: 'compliance' },
     { label: 'Overdue', value: String(overdue), icon: 'warning' },
     { label: 'Due soon', value: String(dueSoon), icon: 'calendar' },
     { label: 'Open remedial actions', value: String(openRemedials), icon: 'reactive' },
+    { label: 'Evidence missing', value: String(evidenceMissing), icon: 'document', note: 'certificates not uploaded' },
   ];
 
   const register: ComplianceRequirementRecord[] =
@@ -102,6 +105,7 @@ export default async function CompliancePage({
               {card.label}
             </div>
             <strong className="page-title">{card.value}</strong>
+            {card.note && <span className="sm muted">{card.note}</span>}
           </section>
         ))}
       </div>

@@ -44,7 +44,9 @@ export function toType(row: Prisma.ComplianceTypeGetPayload<object>, requirement
   };
 }
 
-export function toCertificate(row: Prisma.ComplianceCertificateGetPayload<object>): ComplianceCertificateRecord {
+type CertificateRow = Prisma.ComplianceCertificateGetPayload<{ include: typeof certificateInclude }>;
+
+export function toCertificate(row: CertificateRow): ComplianceCertificateRecord {
   return {
     id: row.id,
     reference: row.reference,
@@ -54,6 +56,7 @@ export function toCertificate(row: Prisma.ComplianceCertificateGetPayload<object
     issuedBy: row.issuedBy,
     notes: row.notes,
     createdAt: row.createdAt.toISOString(),
+    fileCount: row._count.files,
   };
 }
 
@@ -75,12 +78,14 @@ export function toRemedial(row: Prisma.ComplianceRemedialGetPayload<object>, now
   };
 }
 
+export const certificateInclude = { _count: { select: { files: true } } } satisfies Prisma.ComplianceCertificateInclude;
+
 export const requirementInclude = {
   type: true,
   location: { select: { id: true, name: true } },
   asset: { select: { id: true, number: true, name: true } },
   responsible: { select: { id: true, account: { select: { name: true } } } },
-  certificates: { orderBy: [{ issuedOn: 'desc' }, { createdAt: 'desc' }] },
+  certificates: { include: certificateInclude, orderBy: [{ issuedOn: 'desc' }, { createdAt: 'desc' }] },
   remedials: { orderBy: [{ dueOn: 'asc' }, { id: 'asc' }] },
 } satisfies Prisma.ComplianceRequirementInclude;
 

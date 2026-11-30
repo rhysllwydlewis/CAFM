@@ -28,6 +28,7 @@ export async function GET() {
     'Expires on',
     'Result',
     'Issued by',
+    'Evidence files kept',
     'Open remedial actions',
     'Not applicable because',
   ];
@@ -45,6 +46,7 @@ export async function GET() {
       cert?.expiresOn,
       cert?.result ? COMPLIANCE_RESULT_LABELS[cert.result] : '',
       cert?.issuedBy,
+      cert?.fileCount,
       item.openRemedials,
       item.notApplicableWhy,
     ]
