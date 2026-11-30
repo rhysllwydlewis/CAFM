@@ -550,3 +550,80 @@ test('clears a show-if when the question it depends on is removed or moved below
   await page.getByRole('button', { name: 'Create form' }).click();
   await expect(page).toHaveURL(/\/app\/inspections\/forms$/);
 });
+
+test('says which questions still need an answer when completing is refused', async ({ page }) => {
+  const name = 'Missing check ' + randomUUID().slice(0, 8);
+  await signInAs(page, 'manager');
+  const made = await page.request.post('/api/inspections/templates', {
+    data: {
+      name,
+      scoring: 'pass_fail',
+      passMarkPercent: 80,
+      sections: [
+        {
+          title: 'Checks',
+          items: [
+            { key: 'first', label: 'First thing to check', kind: 'pass_fail' },
+            { key: 'second', label: 'Second thing to check', kind: 'pass_fail' },
+            { key: 'third', label: 'Third thing to check', kind: 'pass_fail' },
+          ],
+        },
+      ],
+    },
+  });
+  expect(made.status()).toBe(201);
+  await page.goto('/app/inspections/new');
+  await page.getByLabel('Form').selectOption({ label: name });
+  await page.getByRole('button', { name: 'Start inspection' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
+  await page.getByRole('radio', { name: 'Pass', exact: true }).first().check();
+  await page.getByRole('button', { name: 'Complete inspection' }).click();
+  // The two left blank are named, and the one answered is not.
+  const alert = page.locator('p[role="alert"]');
+  await expect(alert).toContainText('Still needed: Second thing to check; Third thing to check.');
+  await expect(alert).not.toContainText('First thing to check');
+});
+
+test('keeps a rule when an option is renamed, shows it as no longer available, and says so on saving', async ({
+  page,
+}) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/forms/new');
+  await page.getByLabel('Name', { exact: true }).fill('Rename option ' + randomUUID().slice(0, 8));
+  await page.getByLabel('Question', { exact: true }).fill('Pick one');
+  await page.getByLabel('Response type').selectOption('choice');
+  await page.getByLabel('Options, one per line').fill('Alpha\nBeta');
+  await page.getByRole('button', { name: 'Add rule' }).click();
+  await page.getByLabel('When the answer is').selectOption('Beta');
+
+  // Renaming the option does not delete its rule.
+  await page.getByLabel('Options, one per line').fill('Alpha\nBeta two');
+  const rule = page.getByRole('group', { name: 'Rule 1' });
+  await expect(rule).toBeVisible();
+  await expect(rule.getByLabel('When the answer is')).toHaveValue('Beta');
+  await expect(rule.getByRole('option', { name: 'Beta (no longer available)' })).toBeAttached();
+  await page.getByRole('button', { name: 'Create form' }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText('A rule can\'t look for the answer "Beta"');
+
+  // Pointing the rule at the renamed option fixes it.
+  await rule.getByLabel('When the answer is').selectOption('Beta two');
+  await page.getByRole('button', { name: 'Create form' }).click();
+  await expect(page).toHaveURL(/\/app\/inspections\/forms$/);
+});
+
+test('lets the scoring weight be cleared and a new one typed', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/forms/new');
+  const weight = page.getByLabel('Scoring weight');
+  await expect(weight).toHaveValue('1');
+  await weight.fill('');
+  await weight.pressSequentially('5');
+  await expect(weight).toHaveValue('5');
+  // Letters change nothing, and a box left empty goes back to the weight it had.
+  await weight.fill('abc');
+  await weight.blur();
+  await expect(weight).toHaveValue('5');
+  await weight.fill('250');
+  await weight.blur();
+  await expect(weight).toHaveValue('100');
+});

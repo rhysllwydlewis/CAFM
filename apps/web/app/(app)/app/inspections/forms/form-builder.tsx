@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
 import {
@@ -51,6 +51,17 @@ export function FormBuilder({ template }: { template?: InspectionTemplateRecord 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+
+  // Closing or reloading the page with edits that were not saved asks first, so an hour of work isn't lost to a slip.
+  const snapshot = () => JSON.stringify({ name, description, discipline, scoring, passMark, sections });
+  const saved = useRef(snapshot());
+  const dirty = snapshot() !== saved.current;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const allItems = sections.flatMap((section) => section.items);
   const labelOf = (key: string) => allItems.find((item) => item.key === key)?.label || 'Untitled question';
@@ -160,6 +171,7 @@ export function FormBuilder({ template }: { template?: InspectionTemplateRecord 
   }
 
   const toList = () => {
+    saved.current = snapshot();
     router.push('/app/inspections/forms');
     router.refresh();
   };
@@ -180,6 +192,7 @@ export function FormBuilder({ template }: { template?: InspectionTemplateRecord 
         { ...body, version: template!.version },
         'PUT',
       );
+      saved.current = snapshot();
       setHasDraft(true);
       setMessage('Draft saved. Inspections keep using the published form until you publish.');
       router.refresh();
