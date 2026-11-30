@@ -168,3 +168,43 @@ test('edits a building round and keeps the label code of a stop that stays', asy
   await expect(page.getByText('Roof hatch')).toHaveCount(0);
   expect(await codeOf()).toBe(before);
 });
+
+test('records a stop by scanning its label with the camera', async ({ page }) => {
+  // The browser's code reader and camera are stood in for, so the test does not need a real label or lens.
+  await page.addInitScript(() => {
+    class FakeDetector {
+      async detect() {
+        const code = (window as unknown as { __label?: string }).__label;
+        return code ? [{ rawValue: code }] : [];
+      }
+    }
+    (window as unknown as { BarcodeDetector: unknown }).BarcodeDetector = FakeDetector;
+    navigator.mediaDevices.getUserMedia = async () => {
+      // A canvas that keeps repainting gives the video element frames, so play() can finish.
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d')!;
+      let tick = 0;
+      setInterval(() => context.fillRect(0, 0, 1 + (tick++ % 8), 1), 50);
+      return canvas.captureStream(20);
+    };
+  });
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/rounds/new');
+  const name = 'Camera walk ' + randomUUID().slice(0, 8);
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Stops, one per line').fill('Lift motor room');
+  await page.getByRole('button', { name: 'Add round' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  const code = (await page
+    .getByText(/fmstead:chk:/)
+    .first()
+    .textContent())!
+    .replace(/.*fmstead:chk:/, '')
+    .trim();
+  await page.getByRole('button', { name: 'Start walk' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Walk of ${name}` })).toBeVisible();
+  await page.evaluate((label) => ((window as unknown as { __label?: string }).__label = label), 'fmstead:chk:' + code);
+  await page.getByRole('button', { name: 'Scan label with camera' }).click();
+  await expect(page.getByText('Stop recorded.')).toBeVisible();
+  await expect(page.locator('.badge', { hasText: 'Scanned' })).toBeVisible();
+});
