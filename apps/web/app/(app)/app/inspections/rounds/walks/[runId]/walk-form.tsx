@@ -10,7 +10,7 @@ import type { RoundRun } from '@/lib/inspections';
 import styles from '../../../inspections.module.css';
 
 /** The stops of a walk, and the ways to prove one: a label's code, or a stop picked by hand with a note. */
-export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }) {
+export function WalkForm({ run, editable, owner }: { run: RoundRun; editable: boolean; owner: string }) {
   const router = useRouter();
   const [sending, setSending] = useState(false);
   const [refreshing, startRefresh] = useTransition();
@@ -34,8 +34,8 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
   const [queued, setQueued] = useState<QueuedRoundScan[]>([]);
   const flushing = useRef(false);
   const reload = useCallback(() => {
-    readQueuedScans(run.id).then(setQueued, () => setQueued([]));
-  }, [run.id]);
+    readQueuedScans(run.id, owner).then(setQueued, () => setQueued([]));
+  }, [run.id, owner]);
 
   // Sends the saved scans in order. A scan the server refuses is dropped with its reason, and a lost connection
   // leaves the rest for next time. Repeating a scan is safe because the server ignores a stop it already has.
@@ -44,7 +44,7 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
     flushing.current = true;
     let sent = 0;
     try {
-      for (const scan of await readQueuedScans(run.id)) {
+      for (const scan of await readQueuedScans(run.id, owner)) {
         try {
           await helpdeskWrite(`/inspections/rounds/runs/${run.id}/scans`, scan.body);
           await removeQueuedScan(scan.id);
@@ -71,7 +71,7 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
       setMessage(sent === 1 ? 'A saved scan was sent.' : `${sent} saved scans were sent.`);
       startRefresh(() => router.refresh());
     }
-  }, [run.id, reload, router]);
+  }, [run.id, owner, reload, router]);
 
   useEffect(() => {
     void flush();
@@ -95,9 +95,11 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
       if (path === '/scans' && problem instanceof TypeError && typeof body === 'object' && body) {
         // No signal: keep the scan on this phone and send it when the connection returns.
         try {
-          await queueRoundScan(run.id, body as Record<string, unknown>);
+          await queueRoundScan(run.id, owner, body as Record<string, unknown>);
           reset?.reset();
           reload();
+          // The connection may already be back, so try again now rather than wait for another online event.
+          if (navigator.onLine) setTimeout(() => void flush(), 3000);
           setMessage('No signal. The stop is saved on this phone and will be sent when you are back online.');
         } catch {
           setError('Could not save. Try again.');
@@ -233,7 +235,7 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
             </Button>
             <Button
               type="button"
-              disabled={busy}
+              disabled={busy || queued.length > 0}
               onClick={() => void send('/abandon', { version: run.version }, 'Walk stopped.')}
             >
               Stop walk

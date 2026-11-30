@@ -99,23 +99,30 @@ export async function addScan(record: ScanRecord): Promise<void> {
 }
 
 /** A stop scanned on a building round while offline, waiting to be sent. Sending the same scan twice is safe. */
-export type QueuedRoundScan = { id: string; runId: string; body: Record<string, unknown>; queuedAt: string };
+export type QueuedRoundScan = {
+  id: string;
+  runId: string;
+  owner: string;
+  body: Record<string, unknown>;
+  queuedAt: string;
+};
 
-/** The scans of one walk waiting to be sent, oldest first. They live in the meta store, so sign out deletes them. */
-export async function readQueuedScans(runId: string): Promise<QueuedRoundScan[]> {
+/** The scans of one walk waiting to be sent, oldest first. They live in the meta store, so sign out deletes them.
+ * Only the membership that recorded a scan sees it, so another person on a shared browser never sends it. */
+export async function readQueuedScans(runId: string, owner: string): Promise<QueuedRoundScan[]> {
   const row = await run<{ key: string; scans: QueuedRoundScan[] } | undefined>(['meta'], 'readonly', (tx) =>
     tx.objectStore('meta').get('round-scans'),
   );
-  return (row?.scans ?? []).filter((scan) => scan.runId === runId);
+  return (row?.scans ?? []).filter((scan) => scan.runId === runId && scan.owner === owner);
 }
 
-export async function queueRoundScan(runId: string, body: Record<string, unknown>): Promise<void> {
+export async function queueRoundScan(runId: string, owner: string, body: Record<string, unknown>): Promise<void> {
   await run(['meta'], 'readwrite', (tx) => {
     const store = tx.objectStore('meta');
     const read = store.get('round-scans');
     read.onsuccess = () => {
       const held = (read.result as { scans?: QueuedRoundScan[] } | undefined)?.scans ?? [];
-      const scan = { id: crypto.randomUUID(), runId, body, queuedAt: new Date().toISOString() };
+      const scan = { id: crypto.randomUUID(), runId, owner, body, queuedAt: new Date().toISOString() };
       store.put({ key: 'round-scans', scans: [...held, scan] });
     };
   });
