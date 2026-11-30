@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
@@ -10,24 +10,27 @@ import styles from '../../../inspections.module.css';
 /** The stops of a walk, and the ways to prove one: a label's code, or a stop picked by hand with a note. */
 export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  // Stay busy until the refreshed walk has arrived, so the next action never works from a stale list of stops.
+  const busy = sending || refreshing;
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const firstOpen = run.checkpoints.find((stop) => !stop.scanned)?.id;
 
   async function send(path: string, body: unknown, done: string, reset?: HTMLFormElement) {
-    setBusy(true);
+    setSending(true);
     setError('');
     setMessage('');
     try {
       await helpdeskWrite(`/inspections/rounds/runs/${run.id}${path}`, body);
       reset?.reset();
       setMessage(done);
-      router.refresh();
+      startRefresh(() => router.refresh());
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Could not save. Try again.');
     }
-    setBusy(false);
+    setSending(false);
   }
 
   function scan(event: FormEvent<HTMLFormElement>) {
