@@ -42,6 +42,11 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
             {item.dueOn && ` · next due ${longDay(item.dueOn)}`}
           </p>
         </div>
+        {canManage && (
+          <Link className="btn" href={`/app/compliance/${item.id}/edit`}>
+            Edit requirement
+          </Link>
+        )}
       </div>
 
       <section className="card card-b">
