@@ -175,7 +175,14 @@ export interface RoundRun {
   endedAt: string | null;
   version: number;
   checkpoints: { id: string; label: string; required: boolean; position: number; scanned: boolean }[];
-  scans: { id: string; checkpointId: string; method: string; outcome: 'ok' | 'issue'; note: string | null }[];
+  scans: {
+    id: string;
+    checkpointId: string;
+    method: string;
+    outcome: 'ok' | 'issue';
+    note: string | null;
+    scannedAt: string;
+  }[];
   requiredCount: number;
   requiredScanned: number;
   issueCount: number;
