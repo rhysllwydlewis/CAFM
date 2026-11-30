@@ -95,7 +95,7 @@ Without signal, a stop recorded on the walk is saved on the phone (in the `cafm-
 
 The phone app at `/m` has a **Rounds** tab for anyone who can see inspections (hidden when the plan has no Inspections feature). It follows the `mobile-04-inspections-contractor` mockup.
 
-- `/m/rounds` lists the walks you have open (tap to carry on) and the active rounds you can start. Starting one opens it straight away, or returns to the walk already open.
+- `/m/rounds` lists the walks you have open (tap to carry on) and the active rounds you can start. A round given to someone else is only offered to them and to managers. Starting one opens it straight away, or returns to the walk already open.
 - `/m/rounds/[runId]` is the walk in the phone layout: the place and "n of m checkpoints" above the round's name, a progress bar, a card for each stop (a tick and the time once recorded, a problem marked, "Not yet" otherwise) and the same Record a stop form as the desktop walk, with the bottom tabs underneath.
 - Stops recorded without signal are kept on the phone and sent later, as on the desktop walk. The two pages themselves need a connection to open: only the scans are kept offline.
 

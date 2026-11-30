@@ -339,3 +339,36 @@ test('walks a building round in the phone layout, with the Rounds tab under it',
   await page.goto('/m/rounds');
   await expect(page.getByRole('link', { name: new RegExp(name) })).toContainText('1 of 2 checkpoints');
 });
+
+test('offers a technician only the rounds they may start, and gives a requester no Rounds tab', async ({ page }) => {
+  await signInAs(page, 'manager');
+  const manager = (await (await page.request.get('/api/inspections/rounds/assignees')).json()).find(
+    (person: { name: string }) => person.name === 'Morgan Ellis',
+  );
+  const place = (await (await page.request.get('/api/locations?limit=1')).json()).items[0].id;
+  const suffix = randomUUID().slice(0, 8);
+  const make = (name: string, assigneeId?: string) =>
+    page.request.post('/api/inspections/rounds', {
+      data: { name, locationId: place, assigneeId, checkpoints: [{ label: 'Gate', required: true }] },
+    });
+  expect((await make('Managers only ' + suffix, manager.id)).status()).toBe(201);
+  expect((await make('Anyone ' + suffix)).status()).toBe(201);
+
+  await signInAs(page, 'technician');
+  await page.goto('/m/rounds');
+  await expect(
+    page.getByRole('navigation', { name: 'App sections' }).getByRole('link', { name: 'Rounds' }),
+  ).toBeVisible();
+  await expect(
+    page.locator('.m-card', { hasText: 'Anyone ' + suffix }).getByRole('button', { name: 'Start walk' }),
+  ).toBeVisible();
+  // Starting a round given to someone else is refused by the server, so it is not offered.
+  await expect(page.getByText('Managers only ' + suffix)).toHaveCount(0);
+
+  await signInAs(page, 'requester');
+  await page.goto('/m/rounds');
+  await expect(page).toHaveURL(/\/m$/);
+  await expect(
+    page.getByRole('navigation', { name: 'App sections' }).getByRole('link', { name: 'Rounds' }),
+  ).toHaveCount(0);
+});
