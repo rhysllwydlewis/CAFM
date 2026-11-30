@@ -141,6 +141,29 @@ export class ContractsController {
     });
   }
 
+  /** The people who can look after a contract: active members whose role can see contracts. */
+  @Get('owner-options')
+  @RequirePermission('contracts.read')
+  owners(@Req() req: Request) {
+    const auth = req.auth!;
+    assertOrganisationWide(auth);
+    const { tenantId } = auth.membership!;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const roles = await tx.role.findMany({
+        where: { tenantId, permissions: { has: 'contracts.read' }, scope: 'all' },
+        select: { key: true, name: true },
+      });
+      const rows = await tx.membership.findMany({
+        where: { tenantId, status: 'active', role: { in: roles.map(({ key }) => key) }, locationScoped: false },
+        select: { id: true, role: true, account: { select: { name: true } } },
+        orderBy: [{ account: { name: 'asc' } }, { id: 'asc' }],
+        take: 200,
+      });
+      const names = new Map(roles.map(({ key, name }) => [key, name]));
+      return rows.map(({ id, role, account }) => ({ id, name: account.name, role: names.get(role) ?? role }));
+    });
+  }
+
   @Get(':id')
   @RequirePermission('contracts.read')
   detail(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {

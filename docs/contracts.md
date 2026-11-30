@@ -1,0 +1,52 @@
+# Contracts and service levels
+
+Contracts the organisation holds, with a client or with a supplier, and the service levels they promise. This guide covers the contract register, the times a contract sets for jobs, and the dates to watch (P2B-01a and P2B-01b). KPIs and scorecards, deductions, and schedules of rates follow in the same item. Needs the **Contracts and SLAs** feature (Professional plan and above).
+
+## Who can see them
+
+- `contracts.read` (FM Manager, Finance, Executive, Auditor, and the Administrator and Super User roles) sees contracts. `contracts.manage` (FM Manager, Administrator, Super User) adds and changes them.
+- Contracts belong to the organisation, not to a place. So they are for people who can see every site: someone limited to some sites gets a refusal, because they would see, or change, a contract covering places they cannot see.
+- The job page names the contract of a job to people who can see contracts. Everyone else sees nothing about it.
+
+## The register
+
+`/api/contracts` lists contracts (filter by `kind`, `state` or `q`), `POST` adds one and `PUT /:id` changes it (with the contract's `version`, so a stale edit is refused). A contract has:
+
+- a **number** (CON-0001), a name, the **kind** (`client` or `supplier`), the other party by name, and a reference.
+- a **status**: draft, active or terminated. A draft becomes active, and an active contract can be terminated. Nothing goes back, a terminated contract can't be changed, and the kind can only be changed while it is a draft.
+- the **term**: start and end dates (no end date means it runs on), an optional break date, the notice period in days, and whether it renews by itself (which needs an end date).
+- the **value a year** in whole minor units (pence) and the currency, up to 20 million. A month's fee is a twelfth of it.
+- a scope, who looks after it (an active member), and who to call when a service level is missed.
+- **documents**: the signed copy, variations and letters, kept at `/api/contracts/:id/attachments` like other files (images and PDF, up to 8 MB, scanned).
+
+Where a contract stands is worked out from its status and dates, never stored: *Draft*, *Not started*, *Active*, *Ending soon* (inside its notice period), *Ended* (past its end date) or *Terminated*.
+
+## Service levels
+
+`PUT /api/contracts/:id/service-levels` sets the times the contract promises for each of the four priorities: respond, attend and fix, in minutes, with whether the clock runs in each site's opening hours or round the clock. Attending can't be due before responding, and a fix can't be due before attending. A priority left out is not set.
+
+`PUT /api/contracts/:id/locations` sets the places the contract covers. Each covers everything inside it.
+
+### How a job gets its times
+
+When a request or a job is raised at a place, the organisation's priority matrix works out the priority. If a **client** contract that is active that day covers the place (or somewhere above it) and has a row for that priority, the contract's times are used in place of the matrix's. Otherwise nothing changes.
+
+- Several contracts: the one covering the nearest place wins (a contract for one building beats one for the whole estate), then the one that started last.
+- The contract is fixed on the request and the job when they are raised, and a job raised from a request keeps its request's times and contract. Changing or ending a contract later never rewrites jobs already raised. Changing a job's impact or urgency, or pausing it, uses the contract it already has.
+- Supplier contracts, drafts, contracts not yet started and ended ones never change a job's times. A supplier contract is for the register, its dates and (next) its performance. Matching a supplier contract to the jobs its contractor does needs contractor records, which come with P2A-03.
+
+## Dates to watch
+
+A contract has dates that matter: the last day to give notice (the end date less the notice period), the end of the term, a break and the last day to give notice of it, and any date added by hand (`/api/contracts/:id/dates`: a price review, an insurance renewal) until it is marked done. `GET /api/contracts/critical-dates?days=120` lists them across every contract, nearest first.
+
+Every morning (6:45, UK time) the worker tells the person who looks after each active contract, or the people who manage contracts when nobody is named, when a date is 90, 60, 30, 14 and 7 days away and once it has gone by. Only people who can see every site are told. There is one notice per person, date and stage, so a missed day is caught up and nothing is repeated.
+
+## Screens
+
+**Contracts & SLAs** in the side menu lists contracts with a search and filters, headline figures, and the dates to watch. A contract's page shows its term, value and monthly fee, the service levels as a matrix, the places it covers, its dates, who to call, and its documents. Managers add and edit a contract, set service levels and places on their own pages, and add, finish or remove dates. The page follows the layout of `contracts-01-performance`, apart from the KPI scorecard, which arrives with KPIs.
+
+## Left for later
+
+- Business hours of a contract's own (such as school hours with term dates) in place of each site's calendar. Jobs use each site's calendar for now.
+- Removing a contract's documents from the screen. The API has it.
+- Renewing a contract (rolling the end date on by a term) as one step.

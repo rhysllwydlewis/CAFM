@@ -109,6 +109,15 @@ export function WorkOrderDetail({
                   </dd>
                 </>
               )}
+              {record.contract && (
+                <>
+                  <dt>Contract</dt>
+                  <dd>
+                    <Link href={'/app/contracts/' + record.contract.id}>{record.contract.name}</Link> ·{' '}
+                    {record.contract.number}
+                  </dd>
+                </>
+              )}
               <dt>Raised by</dt>
               <dd>{record.createdByName ?? '—'}</dd>
               <dt>Raised</dt>

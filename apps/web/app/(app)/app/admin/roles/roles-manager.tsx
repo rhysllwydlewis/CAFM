@@ -32,6 +32,7 @@ const MODULE_LABELS: Record<string, string> = {
   ppm: 'Planned maintenance',
   inspections: 'Inspections and rounds',
   compliance: 'Compliance',
+  contracts: 'Contracts and SLAs',
   finance: 'Costs',
   reports: 'Reports',
 };
