@@ -55,6 +55,7 @@ Claim an item here before you start, in a draft PR you open straight away (see A
 
 | Item | Who | Branch | Started | Next step |
 |---|---|---|---|---|
+| P2B-01 | Claude | claude/build-p2b-01-* | 30 Nov 2026 | Started at the product owner's request, ahead of the Phase 2B gate. Three stacked PRs: register and SLAs (a, b), KPIs and deductions (c, d), schedule of rates (e), with the screens in each (f). Data model, RLS and API first. |
 | P1-09 | Claude (Builder routine) | claude/build-p1-09-* | 23 Nov 2026 | Batch 1 (P1-09a) merged. Batches 1 and 2 merged. Batch 3 merged (site access, delegated admin). Batch 4 (`claude/build-p1-09-impersonation-modules`): P1-09c modules on and off and terminology built; impersonation is the next batch. Batch 4 merged. Batch 5 (`claude/build-p1-09-impersonation`): impersonation built (P1-09c done). Batch 6 (`claude/build-p1-09-config-screens`, draft PR): branding built; next the custom fields screen, then statuses, SLA and calendars, categories. Batch 7 (`claude/build-p1-09-security-settings`, draft PR): P1-09e security settings (password policy, session timeout, MFA enforcement setting, audit log viewer) in progress. Batch 7 merged (P1-09e). Batch 8 (`claude/build-p1-09-username-accounts`, draft PR): P1-09f username-only accounts built. Batch 8 merged. Batch 9 (`claude/build-p1-09-custom-fields-screen`, draft PR): custom fields screen built. Batch 9 merged. Batch 10 (`claude/build-p1-09-service-levels`, draft PR): service levels and categories screen in the admin console (reads the helpdesk priority matrix and request types). Batch 10 merged. Batch 11 (`claude/build-p1-09-audit-filters`, draft PR): audit log filters by person, record and date range, and CSV export. Batch 11 merged. Batch 12 (`claude/build-p1-09-signin-message`, draft PR): built, the saved sign-in message shown on the organisation's sign-in page (public lookup by slug, no enumeration). Batch 12 merged. Batch 13 (`claude/build-p1-09-calendars`, draft PR): business calendars admin screen built. Statuses stay fixed until the workflow engine. Batch 14 (`claude/build-p1-09-team-scope`, draft PR): team scope built (P1-09b done). Batch 15 (`claude/build-p1-09-logo-sender`, draft PR): logo upload and email sender name. Batch 15 built (logo, email sender name). Left in P1-09: custom domain and own sender address (owner action); statuses (workflow engine); MFA at sign-in (P1-12). |
 
 ## Phase checklists
@@ -187,6 +188,12 @@ Done in PRs #3–#8, #22 and #23. Each item notes where it lives.
 ### Phase 2B · Commercial Operations
 
 - [ ] **P2B-01** Contracts, SLAs, KPIs, performance deductions; schedule of rates.
+  - [ ] **P2B-01a** Contract register: client and supplier contracts, term, value, notice and break dates, covered sites, critical dates and renewal alerts.
+  - [ ] **P2B-01b** Contract SLAs: priority matrix and business hours per contract, jobs linked to the contract that covers their site.
+  - [ ] **P2B-01c** KPI framework and monthly scorecards, with exclusions (client-caused delay, force majeure).
+  - [ ] **P2B-01d** Performance deductions: service credits, cap, dispute window and resolution.
+  - [ ] **P2B-01e** Schedule of rates: libraries (NHF, M3 or custom), items, and pricing jobs from SOR codes.
+  - [ ] **P2B-01f** Screens: contract register, contract performance (`contracts-01-performance`), SLA and KPI editors, rates.
 - [ ] **P2B-02** Scheduling & dispatch board, skills/qualifications, shifts/leave/on-call, timesheets.
 - [ ] **P2B-03** Inventory & stores, van stock, tools and test-equipment calibration.
 - [ ] **P2B-04** Procurement (requisition → PO → receipt → invoice match).
