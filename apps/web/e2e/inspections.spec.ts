@@ -65,6 +65,38 @@ test('designs a form, starts an inspection from it, answers it and completes it'
   await expect(page.getByRole('button', { name: 'Complete inspection' })).toHaveCount(0);
 });
 
+test('starts an inspection for a chosen asset and person', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/new');
+  const assignee = page.getByLabel('Given to (optional)');
+  const person = await assignee.locator('option').nth(1).textContent();
+  await assignee.selectOption({ index: 1 });
+  // Choose a place that has an asset of its own: the asset list follows the place.
+  const assets = (await (await page.request.get('/api/assets?limit=100')).json()) as {
+    items: { locationId: string }[];
+  };
+  const places = await page
+    .getByLabel('Place')
+    .locator('option')
+    .evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value));
+  const placeId = assets.items.map((item) => item.locationId).find((id) => places.includes(id));
+  expect(placeId).toBeTruthy();
+  await page.getByLabel('Place').selectOption(placeId!);
+  const asset = page.getByLabel('Asset (optional)');
+  await expect.poll(() => asset.locator('option').count()).toBeGreaterThan(1);
+  await asset.selectOption({ index: 1 });
+  await assertAccessible(page);
+  await page.getByRole('button', { name: 'Start inspection' }).click();
+  await expect(page).toHaveURL(/\/app\/inspections\/[0-9a-f-]{36}$/);
+  await page.goto('/app/inspections');
+  await expect(
+    page
+      .getByRole('region', { name: 'Inspections' })
+      .getByText(person ?? '', { exact: true })
+      .first(),
+  ).toBeVisible();
+});
+
 test('keeps a requester out', async ({ page }) => {
   await signInAs(page, 'requester');
   await page.goto('/app/inspections');

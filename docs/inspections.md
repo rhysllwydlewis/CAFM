@@ -32,6 +32,8 @@ A schedule (`/api/inspections/schedules`) repeats a form at a place, and optiona
 - Switching a schedule off (edit with `active: false`) or retiring its form stops new inspections. Existing ones stay, and a schedule can still be switched off after its form is retired.
 - Changing a schedule's dates does not remove inspections already raised for the old days. Cancel those by hand.
 
+The start and schedule forms offer an optional asset and an optional person. The asset list follows the chosen place and shows only assets in that exact place (the assets list also returns those in places below it, which the API refuses for an inspection).
+
 ## Building rounds
 
 A building round (`/api/inspections/rounds`) is a route of checkpoints at a place, such as an evening walk of a site. Each checkpoint has a label, optional instructions, an optional place or asset, and whether it must be scanned (`required`). Managers (`inspections.manage`) design rounds and are the only people shown a checkpoint's **code**, which is what its printed QR label or NFC tag carries. The label holds `fmstead:chk:<code>`, and the prefix is optional when a code is sent.

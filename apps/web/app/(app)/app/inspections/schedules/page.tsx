@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { can, feature, localDate } from '@fmstead/shared';
-import { inspectionPlaces, inspectionSchedules, inspectionTemplates } from '@/lib/inspections';
+import { inspectionPlaces, inspectionSchedules, inspectionTemplates, roundAssignees } from '@/lib/inspections';
 import { everyLabel } from '@/lib/inspections-format';
 import { longDay } from '@/lib/ppm-format';
 import { currentUser } from '@/lib/session';
@@ -16,10 +16,11 @@ export default async function InspectionSchedulesPage() {
   const user = await currentUser();
   if (!feature(user.entitlements, 'compliance') || !can(user, 'inspections.read')) redirect('/app/inspections');
   const manage = can(user, 'inspections.manage');
-  const [items, templates, places] = await Promise.all([
+  const [items, templates, places, assignees] = await Promise.all([
     inspectionSchedules(),
     manage ? inspectionTemplates() : Promise.resolve([]),
     manage ? inspectionPlaces() : Promise.resolve([]),
+    manage ? roundAssignees() : Promise.resolve([]),
   ]);
   return (
     <div className="page stack g4">
@@ -66,6 +67,7 @@ export default async function InspectionSchedulesPage() {
         <ScheduleForm
           templates={templates.map(({ id, name }) => ({ id, name }))}
           places={places}
+          assignees={assignees}
           today={localDate(new Date(), 'Europe/London')}
         />
       )}
