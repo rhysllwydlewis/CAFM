@@ -130,7 +130,8 @@ export class InspectionsController {
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
-      const files: Record<string, AttachmentItem[]> = {};
+      // No prototype, so a question keyed `constructor` or `__proto__` is data like any other.
+      const files = Object.create(null) as Record<string, AttachmentItem[]>;
       for (const { inspectionItemKey, createdAt, ...file } of kept) {
         (files[inspectionItemKey!] ??= []).push({ ...file, createdAt: createdAt.toISOString() });
       }
@@ -320,6 +321,7 @@ export class InspectionsController {
       );
       const notified = await notifyRules(
         tx,
+        auth,
         {
           tenantId,
           inspectionId: id,
@@ -405,7 +407,9 @@ function checkAnswer(item: InspectionItem, value: string | null, number: number 
     if (value !== null || number !== null)
       refuse(isFileKind(item.kind) ? 'takes a photo, not an answer.' : 'takes a note only.');
     if (item.kind === 'date' && note) {
-      const real = ISO_DAY.test(note) && new Date(`${note}T00:00:00Z`).toISOString().slice(0, 10) === note;
+      // An impossible date such as 2026-13-01 is an invalid Date, which can't be turned back into text.
+      const parsed = new Date(`${note}T00:00:00Z`);
+      const real = ISO_DAY.test(note) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === note;
       if (!real) refuse('takes a real date, such as 2026-12-01.');
     }
     return;
@@ -456,11 +460,12 @@ async function raiseActions(
 }
 
 /**
- * Tells the people who manage inspections, and can see the place, about each answer whose rule says to notify.
+ * Tells the people who manage inspections, and can open this inspection, about each answer whose rule says to notify.
  * The person who completed it is left out, having just seen it. Returns how many notices were made.
  */
 async function notifyRules(
   tx: Tx,
+  auth: AuthContext,
   input: {
     tenantId: string;
     inspectionId: string;
@@ -483,8 +488,11 @@ async function notifyRules(
   for (const member of members) {
     const access = await loadAccess(tx, tenantId, member.role, member.tenant.plan);
     if (!access.permissions.has('inspections.manage')) continue;
-    const sees = await tx.location.findFirst({
-      where: { ...scopedLocations(member, access.scope), id: input.locationId },
+    // Only someone who could open this inspection: its place, and, for a role limited to its own records or its
+    // team's, an inspection given to them or their team. Otherwise they would be told of one they get a 404 for.
+    const candidate: AuthContext = { ...auth, membership: member, access };
+    const sees = await tx.inspection.findFirst({
+      where: { ...inspectionScope(candidate), id: inspectionId },
       select: { id: true },
     });
     if (sees) recipients.push(member);

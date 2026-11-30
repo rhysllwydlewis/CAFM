@@ -41,6 +41,7 @@ async function fixture(plan = 'professional') {
     .send({ locationIds: [site.id] })
     .expect(200);
   return {
+    adminA: adminA!,
     officerA: officerA!,
     techA: techA!,
     requesterA: requesterA!,
@@ -236,6 +237,9 @@ describe('carrying out the new kinds of question', () => {
       await save(f, path, version, [{ key: 'temp', value: 'pass' }]).expect(422);
       await save(f, path, version, [{ key: 'when', note: '2026-02-30' }]).expect(422);
       await save(f, path, version, [{ key: 'when', note: 'next week' }]).expect(422);
+      // Shaped like a date but not one: refused, not a server error.
+      await save(f, path, version, [{ key: 'when', note: '2026-13-01' }]).expect(422);
+      await save(f, path, version, [{ key: 'when', note: '2026-01-32' }]).expect(422);
       await save(f, path, version, [{ key: 'sign', value: 'pass' }]).expect(422);
       await save(f, path, version, [{ key: 'tag', number: 3 }]).expect(422);
       const ok = await save(f, path, version, [
@@ -345,6 +349,86 @@ describe('carrying out the new kinds of question', () => {
       await f.outsiderA.put(files).attach('file', png, 'x.png').expect(404);
       await f.outsiderA.delete(`${files}/${file.id}`).expect(404);
       expect((await f.techA.get(files).expect(200)).body).toHaveLength(1);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('treats a question keyed like an object property as plain data', async () => {
+    const f = await fixture();
+    try {
+      const template = (
+        await f.officerA
+          .post(templates)
+          .send(
+            form([
+              question('constructor', { kind: 'photo', required: false }),
+              question('__proto__', { kind: 'photo', required: false }),
+            ]),
+          )
+          .expect(201)
+      ).body;
+      const inspection = (
+        await f.officerA
+          .post(inspections)
+          .send({ templateId: template.id, locationId: f.site.id, assigneeId: f.techMembershipId })
+          .expect(201)
+      ).body;
+      const path = `${inspections}/${inspection.id}`;
+      await f.techA.put(`${path}/items/constructor/attachments`).attach('file', png, 'a.png').expect(200);
+      await f.techA.put(`${path}/items/__proto__/attachments`).attach('file', png, 'b.png').expect(200);
+      const detail = (await f.techA.get(path).expect(200)).body;
+      expect(Object.keys(detail.files).sort()).toEqual(['__proto__', 'constructor']);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('tells only the managers who could open the inspection, not one limited to their own records', async () => {
+    const f = await fixture();
+    try {
+      // A manager whose role sees only the inspections given to them, with the place open to them.
+      await withTenant(db, f.tenantId, (tx) =>
+        tx.role.create({
+          data: {
+            tenantId: f.tenantId,
+            key: 'own_manager',
+            name: 'Own records manager',
+            permissions: ['inspections.read', 'inspections.manage', 'inspections.perform', 'locations.read'],
+            scope: 'own',
+          },
+        }),
+      );
+      const ownManager = await createTestAccount(db, [f.tenantId], undefined, 'own_manager');
+      // The place is open to them, so only their data scope keeps this inspection (given to someone else) from them.
+      await f.adminA
+        .put('/api/locations/access/' + ownManager.memberships[0])
+        .send({ locationIds: [f.site.id] })
+        .expect(200);
+      try {
+        const { path, version } = await start(f);
+        let v = (await save(f, path, version, [{ key: 'doors', value: 'fail' }]).expect(200)).body.version;
+        await f.techA.put(`${path}/items/doors/attachments`).attach('file', png, 'd.png').expect(200);
+        await f.techA.put(`${path}/items/sign/attachments`).attach('file', png, 's.png').expect(200);
+        v = (
+          await save(f, path, v, [
+            { key: 'doors', value: 'fail', note: 'Sticks' },
+            { key: 'why', note: 'Damp' },
+            { key: 'temp', number: 12 },
+          ]).expect(200)
+        ).body.version;
+        await f.techA.post(`${path}/complete`).send({ version: v }).expect(201);
+        const told = (
+          await withTenant(db, f.tenantId, (tx) =>
+            tx.notification.findMany({ where: { tenantId: f.tenantId, eventKey: { startsWith: 'inspection.rule:' } } }),
+          )
+        ).map((n) => n.recipientId);
+        expect(told).toContain(f.officerMembershipId);
+        expect(told).not.toContain(ownManager.memberships[0]);
+      } finally {
+        await withTenant(db, f.tenantId, (tx) => tx.notification.deleteMany({ where: { tenantId: f.tenantId } }));
+        await ownManager.cleanup();
+      }
     } finally {
       await f.cleanup();
     }
