@@ -20,20 +20,32 @@ export function PlaceAssetFields({ idPrefix, places }: { idPrefix: string; place
     const controller = new AbortController();
     setAssets([]);
     setFailed(false);
-    fetch(`/api/assets?limit=100&sort=name&locationId=${encodeURIComponent(placeId)}`, { signal: controller.signal })
-      .then(async (response) => {
+    const load = async () => {
+      const found: Option[] = [];
+      let after: string | null = null;
+      // The list includes assets in places below this one, so follow the pages until this place's own are found.
+      for (let page = 0; page < 20; page += 1) {
+        const response = await fetch(
+          `/api/assets?limit=100&sort=name&locationId=${encodeURIComponent(placeId)}${after ? `&after=${after}` : ''}`,
+          { signal: controller.signal },
+        );
         // Assets may not be on the plan: then there is simply nothing to pick.
-        if (!response.ok) return setAssets([]);
+        if (!response.ok) return found;
         const body = (await response.json()) as {
           items: { id: string; number: string; name: string; locationId: string }[];
+          nextCursor: string | null;
         };
-        // The list includes assets in places below this one, but an inspection must be for this exact place.
-        setAssets(
-          body.items
-            .filter((item) => item.locationId === placeId)
-            .map(({ id, number, name }) => ({ id, name: `${number} ${name}` })),
-        );
-      })
+        // An inspection must be for this exact place, not one below it.
+        for (const item of body.items) {
+          if (item.locationId === placeId) found.push({ id: item.id, name: `${item.number} ${item.name}` });
+        }
+        if (!body.nextCursor) break;
+        after = body.nextCursor;
+      }
+      return found;
+    };
+    load()
+      .then(setAssets)
       .catch((problem: unknown) => {
         if (!(problem instanceof DOMException && problem.name === 'AbortError')) setFailed(true);
       });
