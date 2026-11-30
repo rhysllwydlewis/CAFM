@@ -10,7 +10,10 @@ export function useCamera(on: boolean, onCode: (code: string) => void) {
   const video = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<'idle' | 'running' | 'unsupported' | 'denied'>('idle');
   useEffect(() => {
-    if (!on) return;
+    if (!on) {
+      setState('idle');
+      return;
+    }
     const Detector = (globalThis as unknown as { BarcodeDetector?: DetectorClass }).BarcodeDetector;
     if (!Detector || !navigator.mediaDevices?.getUserMedia) {
       setState('unsupported');
