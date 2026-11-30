@@ -75,6 +75,17 @@ export async function inspectionPlaces(): Promise<PlaceOption[]> {
   return places;
 }
 
+/** People a round can be given to (needs the manage permission). */
+export const roundAssignees = () => read<PlaceOption[]>('/inspections/rounds/assignees');
+
+/** Assets the person can see in a place (the API returns at most 100). Empty when assets are not on the plan. */
+export async function assetsInPlace(locationId: string): Promise<PlaceOption[]> {
+  const response = await apiGet(`/assets?limit=100&sort=name&locationId=${encodeURIComponent(locationId)}`);
+  if (!response.ok) return [];
+  const body = (await response.json()) as { items: { id: string; number: string; name: string }[] };
+  return body.items.map(({ id, number, name }) => ({ id, name: `${number} ${name}` }));
+}
+
 async function readOne<T>(path: string): Promise<T | null> {
   const response = await apiGet(path);
   if ([400, 403, 404].includes(response.status)) return null;

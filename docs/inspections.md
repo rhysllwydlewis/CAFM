@@ -37,6 +37,7 @@ A schedule (`/api/inspections/schedules`) repeats a form at a place, and optiona
 A building round (`/api/inspections/rounds`) is a route of checkpoints at a place, such as an evening walk of a site. Each checkpoint has a label, optional instructions, an optional place or asset, and whether it must be scanned (`required`). Managers (`inspections.manage`) design rounds and are the only people shown a checkpoint's **code**, which is what its printed QR label or NFC tag carries. The label holds `fmstead:chk:<code>`, and the prefix is optional when a code is sent.
 
 - Editing a round keeps a checkpoint's code if the edit sends its `id`, so printed labels keep working. A checkpoint left out of an edit is retired (it stays on record with its scans), and one without an `id` is new. The order sent is the walking order.
+- `GET /api/inspections/rounds/assignees` (`inspections.manage`) lists the people a round can be given to, for the picker on the round forms.
 - A round can be given to someone who can carry out inspections. Then only they, or a manager, can walk it. A round can be switched off with `active: false`, and then it cannot be started.
 
 ### Walking a round

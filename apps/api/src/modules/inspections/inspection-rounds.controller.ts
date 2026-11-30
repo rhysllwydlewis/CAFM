@@ -250,6 +250,26 @@ export class InspectionRoundsController {
     });
   }
 
+  /** The people a round can be given to: active members whose role lets them walk a round. */
+  @Get('assignees')
+  @RequirePermission('inspections.manage')
+  assignees(@Req() req: Request): Promise<{ id: string; name: string }[]> {
+    const { tenantId } = req.auth!.membership!;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const roles = await tx.role.findMany({
+        where: { tenantId, permissions: { has: 'inspections.perform' } },
+        select: { key: true },
+      });
+      const members = await tx.membership.findMany({
+        where: { tenantId, status: 'active', role: { in: roles.map(({ key }) => key) } },
+        select: { id: true, account: { select: { name: true } } },
+        orderBy: [{ account: { name: 'asc' } }, { id: 'asc' }],
+        take: 200,
+      });
+      return members.map(({ id, account }) => ({ id, name: account.name }));
+    });
+  }
+
   @Get()
   @RequirePermission('inspections.read')
   list(@Req() req: Request) {

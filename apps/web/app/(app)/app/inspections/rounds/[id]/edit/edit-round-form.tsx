@@ -9,7 +9,19 @@ import styles from '../../../inspections.module.css';
 
 type Stop = NonNullable<RoundSummary['checkpoints']>[number];
 
-export function EditRoundForm({ round, places }: { round: RoundSummary; places: { id: string; name: string }[] }) {
+type Option = { id: string; name: string };
+
+export function EditRoundForm({
+  round,
+  places,
+  assignees,
+  assets,
+}: {
+  round: RoundSummary;
+  places: Option[];
+  assignees: Option[];
+  assets: Option[];
+}) {
   const router = useRouter();
   const [stops, setStops] = useState<Stop[]>((round.checkpoints ?? []).filter((s) => s.active));
   const [busy, setBusy] = useState(false);
@@ -50,7 +62,7 @@ export function EditRoundForm({ round, places }: { round: RoundSummary; places: 
           locationId: text('locationId'),
           active: data.get('active') === 'on',
           ...(text('description') ? { description: text('description') } : {}),
-          ...(round.assigneeId ? { assigneeId: round.assigneeId } : {}),
+          ...(text('assigneeId') ? { assigneeId: text('assigneeId') } : {}),
           checkpoints: kept.map((s) => ({
             ...(s.id.startsWith('new-') ? {} : { id: s.id }),
             label: s.label.trim(),
@@ -84,6 +96,16 @@ export function EditRoundForm({ round, places }: { round: RoundSummary; places: 
           ))}
         </select>
       </Field>
+      <Field label="Given to (optional)" htmlFor="round-assignee">
+        <select id="round-assignee" name="assigneeId" className={styles.control} defaultValue={round.assigneeId ?? ''}>
+          <option value="">Anyone who can walk rounds</option>
+          {assignees.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.name}
+            </option>
+          ))}
+        </select>
+      </Field>
       <Field label="Description (optional)" htmlFor="round-description">
         <TextInput id="round-description" name="description" maxLength={500} defaultValue={round.description ?? ''} />
       </Field>
@@ -108,6 +130,32 @@ export function EditRoundForm({ round, places }: { round: RoundSummary; places: 
               />
               Required
             </label>
+            <select
+              aria-label={`Stop ${index + 1} place`}
+              className={styles.control}
+              value={stop.locationId ?? ''}
+              onChange={(e) => change(index, { locationId: e.target.value || null })}
+            >
+              <option value="">Round's place</option>
+              {places.map((place) => (
+                <option key={place.id} value={place.id}>
+                  {place.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={`Stop ${index + 1} asset`}
+              className={styles.control}
+              value={stop.assetId ?? ''}
+              onChange={(e) => change(index, { assetId: e.target.value || null })}
+            >
+              <option value="">No asset</option>
+              {assets.map((asset) => (
+                <option key={asset.id} value={asset.id}>
+                  {asset.name}
+                </option>
+              ))}
+            </select>
             <Button type="button" onClick={() => move(index, -1)} disabled={index === 0}>
               Move stop {index + 1} up
             </Button>

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { can, feature } from '@fmstead/shared';
-import { inspectionPlaces } from '@/lib/inspections';
+import { inspectionPlaces, roundAssignees } from '@/lib/inspections';
 import { currentUser } from '@/lib/session';
 import { RoundForm } from './round-form';
 
@@ -22,7 +22,7 @@ export default async function NewRoundPage() {
           <p className="page-sub">Name the stops in walking order. Each gets a label to print and fix in place.</p>
         </div>
       </div>
-      <RoundForm places={await inspectionPlaces()} />
+      <RoundForm places={await inspectionPlaces()} assignees={await roundAssignees()} />
     </div>
   );
 }
