@@ -95,6 +95,29 @@ export class ComplianceRequirementsController {
     });
   }
 
+  /** The people who can be made responsible: active members whose role can read compliance. */
+  @Get('responsible-options')
+  @RequirePermission('compliance.manage')
+  responsibleOptions(@Req() req: Request): Promise<{ id: string; name: string; role: string }[]> {
+    const { tenantId } = req.auth!.membership!;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const [members, roles] = await Promise.all([
+        tx.membership.findMany({
+          where: { tenantId, status: 'active' },
+          select: { id: true, role: true, account: { select: { name: true } } },
+        }),
+        tx.role.findMany({ where: { tenantId }, select: { key: true, name: true, permissions: true } }),
+      ]);
+      const readers = new Map(
+        roles.filter((role) => role.permissions.includes('compliance.read')).map((role) => [role.key, role.name]),
+      );
+      return members
+        .filter((member) => readers.has(member.role))
+        .map((member) => ({ id: member.id, name: member.account.name, role: readers.get(member.role)! }))
+        .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    });
+  }
+
   @Get(':id')
   @RequirePermission('compliance.read')
   detail(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {

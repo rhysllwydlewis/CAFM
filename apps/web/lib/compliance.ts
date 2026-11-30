@@ -51,3 +51,11 @@ export async function complianceChoices() {
     })),
   };
 }
+
+export type ResponsibleOption = { id: string; name: string; role: string };
+
+/** The people who can be made responsible. Empty if the list cannot be read. */
+export async function complianceResponsibleOptions(): Promise<ResponsibleOption[]> {
+  const response = await apiGet('/compliance/requirements/responsible-options');
+  return response.ok ? ((await response.json()) as ResponsibleOption[]) : [];
+}

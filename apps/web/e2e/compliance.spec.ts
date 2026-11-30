@@ -67,6 +67,7 @@ test.describe('compliance screens', () => {
     const form = page.getByRole('form', { name: 'Add a requirement' });
     await form.getByRole('combobox', { name: /^Check/ }).selectOption({ label: name });
     await form.getByRole('combobox', { name: /^Place/ }).selectOption({ index: 1 });
+    await form.getByRole('combobox', { name: /^Responsible person/ }).selectOption({ index: 1 });
     await form.getByLabel('Contractor').fill('Sparks Electrical Ltd');
     await assertAccessible(page);
     await form.getByRole('button', { name: 'Add requirement' }).click();
@@ -74,6 +75,7 @@ test.describe('compliance screens', () => {
 
     await page.getByRole('link', { name: 'Edit requirement' }).click();
     const edit = page.getByRole('form', { name: 'Edit requirement' });
+    await expect(edit.getByRole('combobox', { name: /^Responsible person/ })).not.toHaveValue('');
     await expect(edit.getByLabel('Contractor')).toHaveValue('Sparks Electrical Ltd');
     await edit.getByLabel('Contractor').fill('Volt Services Ltd');
     await assertAccessible(page);

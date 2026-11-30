@@ -164,7 +164,7 @@ test('adds a building round, walks it and finishes it', async ({ page }) => {
   await page.getByRole('button', { name: 'Record stop' }).click();
   await expect(page.getByText('Pipe leaking')).toBeVisible();
   await page.getByRole('button', { name: 'Finish walk' }).click();
-  await expect(page.getByText('Finished.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Walk finished.' })).toBeVisible();
   await assertAccessible(page);
 });
 

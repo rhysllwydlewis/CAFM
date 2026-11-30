@@ -162,6 +162,32 @@ describe('compliance register', () => {
     }
   });
 
+  it('lists who can be made responsible: only this organisation, only people who can read compliance', async () => {
+    const f = await fixture();
+    try {
+      const list = (await f.officerA.get(`${requirements}/responsible-options`).expect(200)).body as {
+        id: string;
+        name: string;
+      }[];
+      expect(list.length).toBeGreaterThanOrEqual(3);
+      expect(list.every((p) => typeof p.name === 'string')).toBe(true);
+      const theirs = (await f.outsiderA.get(`${requirements}/responsible-options`).expect(200)).body as {
+        id: string;
+      }[];
+      expect(theirs.some((p) => list.some((m) => m.id === p.id))).toBe(false);
+      const person = list[0]!;
+      const type = (await f.officerA.post(types).send(typeBody()).expect(201)).body;
+      await f.officerA
+        .post(requirements)
+        .send({ typeId: type.id, locationId: f.site.id, responsibleId: person.id })
+        .expect(201);
+      await f.auditorA.get(`${requirements}/responsible-options`).expect(403);
+      await f.reporterA.get(`${requirements}/responsible-options`).expect(403);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('refuses a result the type cannot record, a future certificate, duplicates and a missing reason', async () => {
     const f = await fixture();
     try {
