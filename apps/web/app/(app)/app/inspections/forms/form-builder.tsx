@@ -13,7 +13,7 @@ import { helpdeskWrite } from '@/lib/helpdesk-client';
 import type { InspectionTemplateRecord } from '@/lib/inspections';
 import styles from '../inspections.module.css';
 import { FormPreview } from './form-preview';
-import { blankItem, itemSummary, newKey } from './form-model';
+import { blankItem, itemSummary, newKey, tidyShowIfs } from './form-model';
 import { QuestionSettings } from './question-settings';
 
 /** The kinds in the palette, in the order of the mockup. */
@@ -91,25 +91,29 @@ export function FormBuilder({ template }: { template?: InspectionTemplateRecord 
 
   function move(s: number, i: number, by: -1 | 1) {
     setSections((all) =>
-      all.map((section, a) => {
-        if (a !== s) return section;
-        const items = [...section.items];
-        [items[i], items[i + by]] = [items[i + by]!, items[i]!];
-        return { ...section, items };
-      }),
+      tidyShowIfs(
+        all.map((section, a) => {
+          if (a !== s) return section;
+          const items = [...section.items];
+          [items[i], items[i + by]] = [items[i + by]!, items[i]!];
+          return { ...section, items };
+        }),
+      ),
     );
     setSelected({ s, i: i + by });
   }
 
   function removeItem(s: number, i: number) {
     setSections((all) =>
-      all.map((section, a) => (a === s ? { ...section, items: section.items.filter((_, b) => b !== i) } : section)),
+      tidyShowIfs(
+        all.map((section, a) => (a === s ? { ...section, items: section.items.filter((_, b) => b !== i) } : section)),
+      ),
     );
     setSelected({ s, i: Math.max(0, i - 1) });
   }
 
   function removeSection(s: number) {
-    setSections((all) => all.filter((_, a) => a !== s));
+    setSections((all) => tidyShowIfs(all.filter((_, a) => a !== s)));
     setSelected({ s: Math.max(0, s - 1), i: 0 });
   }
 

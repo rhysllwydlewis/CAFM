@@ -42,30 +42,33 @@ export function FormPreview({
           Close preview
         </Button>
       </div>
-      <div className={styles.previewBody}>
-        <p className="sm muted">This is how the form looks on a phone. Try the answers: nothing is saved.</p>
-        {sections.map((section, s) => {
-          const shown = section.items.filter((item) => visible.has(item.key));
-          if (!shown.length) return null;
-          return (
-            <section key={s} className="stack g2" aria-label={section.title || `Section ${s + 1}`}>
-              <h2 className="h3">{section.title || `Section ${s + 1}`}</h2>
-              {shown.map((item) => {
-                const answer = answers[item.key] ?? { key: item.key, value: null, number: null, note: null };
-                return (
-                  <QuestionField
-                    key={item.key}
-                    item={{ ...item, label: item.label || 'Untitled question' }}
-                    answer={answer}
-                    editable
-                    onChange={(change) => setAnswers((all) => ({ ...all, [item.key]: { ...answer, ...change } }))}
-                  />
-                );
-              })}
-            </section>
-          );
-        })}
-      </div>
+      {/* Only while it is open, so a camera opened by an asset scan question is released when it closes. */}
+      {open && (
+        <div className={styles.previewBody}>
+          <p className="sm muted">This is how the form looks on a phone. Try the answers: nothing is saved.</p>
+          {sections.map((section, s) => {
+            const shown = section.items.filter((item) => visible.has(item.key));
+            if (!shown.length) return null;
+            return (
+              <section key={s} className="stack g2" aria-label={section.title || `Section ${s + 1}`}>
+                <h2 className="h3">{section.title || `Section ${s + 1}`}</h2>
+                {shown.map((item) => {
+                  const answer = answers[item.key] ?? { key: item.key, value: null, number: null, note: null };
+                  return (
+                    <QuestionField
+                      key={item.key}
+                      item={{ ...item, label: item.label || 'Untitled question' }}
+                      answer={answer}
+                      editable
+                      onChange={(change) => setAnswers((all) => ({ ...all, [item.key]: { ...answer, ...change } }))}
+                    />
+                  );
+                })}
+              </section>
+            );
+          })}
+        </div>
+      )}
     </dialog>
   );
 }

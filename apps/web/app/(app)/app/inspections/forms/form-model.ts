@@ -4,6 +4,7 @@ import {
   type InspectionItem,
   type InspectionItemKind,
   type InspectionRule,
+  type InspectionSection,
 } from '@fmstead/shared';
 
 /** The answers' words, for a rule's "when" and a show-if's "equals". */
@@ -93,4 +94,24 @@ export function itemSummary(item: InspectionItem, labelOf: (key: string) => stri
       : []),
     ...(item.rules ?? []).map(ruleSummary),
   ];
+}
+
+/**
+ * Drops a show-if whose question is no longer earlier in the form, as happens when that question is removed or moved
+ * below the one that depends on it. Otherwise the form could not be saved and nothing on screen would say why.
+ */
+export function tidyShowIfs(sections: InspectionSection[]): InspectionSection[] {
+  const earlier = new Set<string>();
+  return sections.map((section) => ({
+    ...section,
+    items: section.items.map((item) => {
+      let next = item;
+      if (item.showIf && !earlier.has(item.showIf.key)) {
+        next = { ...item };
+        delete next.showIf;
+      }
+      earlier.add(item.key);
+      return next;
+    }),
+  }));
 }

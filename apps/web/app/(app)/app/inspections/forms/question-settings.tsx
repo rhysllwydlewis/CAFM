@@ -274,7 +274,7 @@ export function QuestionSettings({
 
       <div className="stack g2">
         <h3 className="medium">Show only if</h3>
-        {sources.length === 0 ? (
+        {sources.length === 0 && !item.showIf ? (
           <small className="muted">
             An earlier pass or fail, yes or no, or multiple choice question can decide whether this one is shown.
           </small>

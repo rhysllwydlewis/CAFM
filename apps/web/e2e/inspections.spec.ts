@@ -420,6 +420,8 @@ test('builds a form with a show-if and rules, saves a draft, previews it and pub
   await expect(preview.getByText(/Outside the expected range \(60 to 80 °C\)/)).toBeVisible();
   await assertAccessible(page);
   await preview.getByRole('button', { name: 'Close preview' }).click();
+  // A closed preview holds no questions, so a camera an asset scan opened there is let go.
+  await expect(page.getByRole('dialog', { includeHidden: true }).getByText('Boiler runs without fault')).toHaveCount(0);
 
   // A new form is created, and then edited as a draft that inspections do not use until it is published.
   await page.getByRole('button', { name: 'Create form' }).click();
@@ -520,4 +522,28 @@ test('carries out the new kinds of question, with a rule that needs a photo, and
   await expect(page.getByText('Completed', { exact: false }).first()).toBeVisible();
   // The rule raised an action at the priority it names.
   await expect(page.getByText(/Put right: Pump runs quietly \(high/)).toBeVisible();
+});
+
+test('clears a show-if when the question it depends on is removed or moved below it', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/forms/new');
+  await page.getByLabel('Name', { exact: true }).fill('Show-if tidy ' + randomUUID().slice(0, 8));
+  await page.getByLabel('Question', { exact: true }).fill('First question');
+  await page.getByRole('button', { name: 'Add a Pass / fail / N/A question' }).click();
+  await page.getByLabel('Question', { exact: true }).fill('Second question');
+  await page.getByLabel('Earlier question').selectOption({ label: 'First question' });
+  await expect(page.getByText('Shown only if "First question" is pass')).toBeVisible();
+
+  // Moving the second question up puts its source below it, so the condition is dropped.
+  await page.getByRole('button', { name: 'Move Second question up' }).click();
+  await expect(page.getByText(/Shown only if/)).toHaveCount(0);
+
+  // And removing a source drops the condition on the question that was shown by it.
+  await page.getByRole('button', { name: 'Move Second question down' }).click();
+  await page.getByLabel('Earlier question').selectOption({ label: 'First question' });
+  await page.getByRole('button', { name: 'Remove First question' }).click();
+  await expect(page.getByText(/Shown only if/)).toHaveCount(0);
+  await expect(page.getByLabel('Question', { exact: true })).toHaveValue('Second question');
+  await page.getByRole('button', { name: 'Create form' }).click();
+  await expect(page).toHaveURL(/\/app\/inspections\/forms$/);
 });
