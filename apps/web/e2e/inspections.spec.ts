@@ -214,3 +214,30 @@ test('records a stop by scanning its label with the camera', async ({ page }) =>
   await expect(page.getByText('Stop recorded.')).toBeVisible();
   await expect(page.locator('.badge', { hasText: 'Scanned' })).toBeVisible();
 });
+
+test('keeps a stop scanned without signal and sends it when the connection returns', async ({ page, context }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/rounds/new');
+  const name = 'Offline walk ' + randomUUID().slice(0, 8);
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Stops, one per line').fill('Plant room');
+  await page.getByRole('button', { name: 'Add round' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  const code = (await page
+    .getByText(/fmstead:chk:/)
+    .first()
+    .textContent())!
+    .replace(/.*fmstead:chk:/, '')
+    .trim();
+  await page.getByRole('button', { name: 'Start walk' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Walk of ${name}` })).toBeVisible();
+  await context.setOffline(true);
+  await page.getByLabel('Label code').fill(code);
+  await page.getByRole('button', { name: 'Record stop' }).click();
+  await expect(page.getByText(/saved on this phone and will be sent/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finish walk' })).toBeDisabled();
+  await context.setOffline(false);
+  await expect(page.getByText('A saved scan was sent.')).toBeVisible();
+  await expect(page.locator('.badge', { hasText: 'Scanned' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finish walk' })).toBeEnabled();
+});
