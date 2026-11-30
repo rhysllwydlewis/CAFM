@@ -216,6 +216,8 @@ export interface ComplianceCertificateRecord {
   issuedBy: string | null;
   notes: string | null;
   createdAt: string;
+  /** How many files (a scan or photo) are kept with it as evidence. */
+  fileCount: number;
 }
 
 export interface ComplianceRemedialRecord {

@@ -13,6 +13,8 @@ import { audit } from '../../core/audit';
 import { PrismaService } from '../../core/prisma.service';
 import type { AuthContext } from '../../core/session';
 import { requireVisibleAsset, withAssetWrite } from '../assets/asset-scope';
+import { requirementScope } from '../compliance/compliance-records';
+import { withComplianceWrite } from '../compliance/compliance-scope';
 import { getWorkOrder } from '../work-orders/work-order-records';
 import { assertCanWorkJob, withWorkOrderWrite } from '../work-orders/work-order-scope';
 import { missingRequest, requestScope, withRequestWrite } from '../helpdesk/request-scope';
@@ -20,7 +22,7 @@ import { type Upload, validateUpload } from './attachment-file';
 import { scanAttachment } from './attachment-scanner';
 import { AttachmentStore } from './attachment-store';
 
-type Parent = { type: 'asset' | 'ownRequest' | 'staffRequest' | 'workOrder'; id: string };
+type Parent = { type: 'asset' | 'certificate' | 'ownRequest' | 'staffRequest' | 'workOrder'; id: string };
 
 /** A job's photos and its two signatures share one allowance. */
 const WORK_ORDER_FILE_LIMIT = 42;
@@ -37,15 +39,29 @@ const item = (row: Row): AttachmentItem => ({ ...row, createdAt: row.createdAt.t
 function parentWhere(parent: Parent, tenantId: string) {
   if (parent.type === 'asset') return { tenantId, assetId: parent.id };
   if (parent.type === 'workOrder') return { tenantId, workOrderId: parent.id };
+  if (parent.type === 'certificate') return { tenantId, complianceCertificateId: parent.id };
   return { tenantId, requestId: parent.id };
 }
 
-const parentLabel = (parent: Parent) =>
-  parent.type === 'asset' ? 'asset' : parent.type === 'workOrder' ? 'work_order' : 'request';
+const PARENT_LABELS = {
+  asset: 'asset',
+  certificate: 'compliance_certificate',
+  ownRequest: 'request',
+  staffRequest: 'request',
+  workOrder: 'work_order',
+} as const;
+const parentLabel = (parent: Parent) => PARENT_LABELS[parent.type];
 
 async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = false) {
   if (parent.type === 'asset') {
     await requireVisibleAsset(tx, auth, parent.id);
+  } else if (parent.type === 'certificate') {
+    // A certificate is only as visible as its requirement's place (and asset).
+    const certificate = await tx.complianceCertificate.findFirst({
+      where: { tenantId: auth.membership!.tenantId, id: parent.id, requirement: requirementScope(auth) },
+      select: { id: true },
+    });
+    if (!certificate) throw new NotFoundException('Certificate not found.');
   } else if (parent.type === 'workOrder') {
     const job = await getWorkOrder(tx, auth, parent.id);
     if (writing && ['closed', 'cancelled'].includes(job.status)) {
@@ -94,7 +110,7 @@ export class AttachmentsService {
     // Checked before anything is looked up, so someone who may only read learns nothing from the answer.
     if (parent.type === 'workOrder') assertCanWorkJob(auth);
     const where = parentWhere(parent, tenantId);
-    const { buffer, ...file } = validateUpload(uploaded, parent.type !== 'asset');
+    const { buffer, ...file } = validateUpload(uploaded, parent.type !== 'asset' && parent.type !== 'certificate');
     const checksum = digest(buffer);
     async function existing(tx: Tx, current: AuthContext) {
       await checkParent(tx, current, parent, true);
@@ -158,9 +174,11 @@ export class AttachmentsService {
       const row =
         parent.type === 'asset'
           ? await withAssetWrite(this.db, auth, 'assets.manage', save)
-          : parent.type === 'workOrder'
-            ? await withWorkOrderWrite(this.db, auth, ['work_orders.edit', 'work_orders.close'], save)
-            : await withRequestWrite(this.db, auth, 'requests.create', save);
+          : parent.type === 'certificate'
+            ? await withComplianceWrite(this.db, auth, 'compliance.manage', save)
+            : parent.type === 'workOrder'
+              ? await withWorkOrderWrite(this.db, auth, ['work_orders.edit', 'work_orders.close'], save)
+              : await withRequestWrite(this.db, auth, 'requests.create', save);
       if (row.id !== id && useObjectStorage) await this.store.removeStaged(tenantId, id);
       return item(row);
     } catch (error) {

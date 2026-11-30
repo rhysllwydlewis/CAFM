@@ -94,6 +94,7 @@ model ComplianceCertificate {
   requirement   ComplianceRequirement @relation(fields: [tenantId, requirementId], references: [tenantId, id], onDelete: Cascade)
   createdBy     Membership?           @relation(fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict)
   remedials     ComplianceRemedial[]
+  files         RecordAttachment[]
 
   @@unique([tenantId, id])
   @@index([tenantId, requirementId, issuedOn])

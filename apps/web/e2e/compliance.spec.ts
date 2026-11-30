@@ -54,6 +54,33 @@ test.describe('compliance screens', () => {
     await assertAccessible(page);
   });
 
+  test('a compliance officer opens a certificate, keeps its scan and downloads it again', async ({ page }) => {
+    await signInAs(page, 'compliance');
+    await page.goto('/app/compliance?view=register');
+    await page.getByRole('table', { name: 'Compliance requirements' }).getByRole('link').first().click();
+    const reference = 'SCAN-' + Date.now();
+    const form = page.getByRole('form', { name: 'Record a certificate' });
+    await form.getByLabel('Reference').fill(reference);
+    await form.getByLabel('Issued on').fill(new Date().toISOString().slice(0, 10));
+    await form.getByRole('button', { name: 'Record certificate' }).click();
+    await page.getByRole('link', { name: reference, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(reference);
+    await expect(page.getByText('No documents attached.')).toBeVisible();
+
+    await page.getByLabel('Choose a file').setInputFiles({
+      name: 'Certificate scan.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+    });
+    await page.getByRole('button', { name: 'Upload file' }).click();
+    const link = page.getByRole('link', { name: 'Certificate scan.pdf' });
+    await expect(link).toBeVisible();
+    const download = await page.request.get((await link.getAttribute('href'))!);
+    expect(download.status()).toBe(200);
+    expect(await download.body()).toEqual(Buffer.from('%PDF-1.4\n%%EOF\n'));
+    await assertAccessible(page);
+  });
+
   test('a compliance officer adds a requirement, sees the calendar and exports the evidence pack', async ({ page }) => {
     await signInAs(page, 'compliance');
     const name = 'E2E check ' + Date.now();

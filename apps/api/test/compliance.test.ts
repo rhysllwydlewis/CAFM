@@ -611,3 +611,94 @@ describe('the demo compliance register', () => {
     expect(after).toHaveLength(COMPLIANCE_UK_LIBRARY.length);
   });
 });
+
+describe('certificate files', () => {
+  const pdf = Buffer.from('%PDF-1.4\n%%EOF\n');
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+
+  async function certificate(f: Awaited<ReturnType<typeof fixture>>) {
+    const type = (await f.officerA.post(types).send(typeBody()).expect(201)).body;
+    const req = (await f.officerA.post(requirements).send({ typeId: type.id, locationId: f.site.id }).expect(201)).body;
+    const issued = (
+      await f.officerA
+        .post(`${requirements}/${req.id}/certificates`)
+        .send({ issuedOn: today, result: 'pass', reference: 'GS-1' })
+        .expect(201)
+    ).body;
+    return {
+      path: `/api/compliance/certificates/${issued.certificates[0].id}/attachments`,
+      requirement: `${requirements}/${req.id}`,
+    };
+  }
+
+  it('keeps a scan with the certificate, once however many times it is sent, and serves it back safely', async () => {
+    const f = await fixture();
+    try {
+      const { path, requirement } = await certificate(f);
+      const send = () => f.officerA.put(path).attach('file', pdf, 'Gas safety record.pdf').expect(200);
+      const [first, replay] = await Promise.all([send(), send()]);
+      expect(replay.body.id).toBe(first.body.id);
+      expect(first.body).toMatchObject({ filename: 'Gas safety record.pdf', mediaType: 'application/pdf' });
+      await f.officerA.put(path).attach('file', png, 'photo.png').expect(200);
+      await f.officerA.put(path).attach('file', Buffer.from('<svg/>'), 'no.svg').expect(415);
+      await f.officerA.put(path).attach('file', Buffer.alloc(0), 'empty.pdf').expect(400);
+      const listed = (await f.officerA.get(path).expect(200)).body as { filename: string }[];
+      expect(listed.map((file) => file.filename).sort()).toEqual(['Gas safety record.pdf', 'photo.png']);
+      // The register can tell a certificate with its evidence kept from one without.
+      expect((await f.officerA.get(requirement).expect(200)).body.certificates[0].fileCount).toBe(2);
+
+      const download = await f.auditorA.get(`${path}/${first.body.id}`).expect(200);
+      expect(download.body).toEqual(pdf);
+      expect(download.headers['content-disposition']).toContain(
+        "attachment; filename*=UTF-8''Gas%20safety%20record.pdf",
+      );
+      expect(download.headers['cache-control']).toBe('private, no-store');
+      expect(download.headers['x-content-type-options']).toBe('nosniff');
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('lets an auditor read the files but not add one, and keeps requesters out', async () => {
+    const f = await fixture();
+    try {
+      const { path } = await certificate(f);
+      const file = (await f.officerA.put(path).attach('file', pdf, 'a.pdf').expect(200)).body;
+      await f.auditorA.get(path).expect(200);
+      await f.auditorA.put(path).attach('file', pdf, 'b.pdf').expect(403);
+      await f.reporterA.get(path).expect(403);
+      await f.reporterA.get(`${path}/${file.id}`).expect(403);
+      await f.reporterA.put(path).attach('file', pdf, 'c.pdf').expect(403);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('never shows or accepts a file on another organisation’s certificate', async () => {
+    const f = await fixture();
+    try {
+      const { path } = await certificate(f);
+      const file = (await f.officerA.put(path).attach('file', pdf, 'a.pdf').expect(200)).body;
+      await f.outsiderA.get(path).expect(404);
+      await f.outsiderA.get(`${path}/${file.id}`).expect(404);
+      await f.outsiderA.put(path).attach('file', pdf, 'theirs.pdf').expect(404);
+      // A made-up certificate id answers the same way.
+      const missing = '/api/compliance/certificates/00000000-0000-4000-8000-000000000000/attachments';
+      await f.officerA.get(missing).expect(404);
+      expect((await f.officerA.get(path).expect(200)).body).toHaveLength(1);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('is off for a plan without compliance certificates', async () => {
+    const f = await fixture('free');
+    try {
+      const path = '/api/compliance/certificates/00000000-0000-4000-8000-000000000000/attachments';
+      await f.adminA.get(path).expect(403);
+      await f.adminA.put(path).attach('file', pdf, 'a.pdf').expect(403);
+    } finally {
+      await f.cleanup();
+    }
+  });
+});

@@ -93,7 +93,11 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
               <tbody>
                 {item.certificates.map((cert) => (
                   <tr key={cert.id}>
-                    <td>{cert.reference ?? '—'}</td>
+                    <td>
+                      <Link href={`/app/compliance/${item.id}/certificates/${cert.id}`}>
+                        {cert.reference ?? 'View certificate'}
+                      </Link>
+                    </td>
                     <td>{day(cert.issuedOn)}</td>
                     <td>{day(cert.expiresOn)}</td>
                     <td>{COMPLIANCE_RESULT_LABELS[cert.result]}</td>

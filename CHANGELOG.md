@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- A compliance certificate has its own page, where you keep its scan or photo as evidence. The compliance matrix shows how many requirements have no evidence kept.
 - Starting an inspection and adding an inspection schedule now let you choose an asset in the place and who it is given to.
 - A compliance requirement can name a responsible person, chosen from a list when you add or edit it. Alerts go to them first.
 - A building round walk keeps stops recorded without signal on the phone and sends them when you are back online.
