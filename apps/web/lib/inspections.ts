@@ -135,6 +135,7 @@ export interface RoundSummary {
   locationId: string;
   locationName: string;
   assigneeName: string | null;
+  assigneeId?: string | null;
   active: boolean;
   version: number;
   checkpointCount: number;
@@ -143,6 +144,8 @@ export interface RoundSummary {
     id: string;
     label: string;
     instructions: string | null;
+    locationId?: string | null;
+    assetId?: string | null;
     required: boolean;
     active: boolean;
     code?: string;

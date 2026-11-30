@@ -84,4 +84,6 @@ Under **Inspections & audits** in the side menu (Professional plan and above, ne
 - `/app/inspections/rounds` lists building rounds, with your walks in progress. Managers add a round at `/app/inspections/rounds/new` by naming its stops, one per line, in walking order. `/app/inspections/rounds/[id]` shows the stops (managers also see each stop's label code) and starts a walk.
 - `/app/inspections/rounds/walks/[runId]` is the walk. Record a stop by typing or scanning its label code, or, when a label will not read, choose the stop and say why. Mark a problem with a note. Finish the walk once every required stop is scanned, or stop it.
 
-Not yet on screen: camera scanning of QR labels (codes are typed or read by a scanner that types), offline scanning, editing a round's stops, an asset picker and assignee on the start and schedule forms, and a check of the phone layout against the mobile mockup.
+A manager opens **Edit round** from a round to rename it, change its place, switch it off, and add, remove, reorder or mark stops optional. A stop that stays keeps its label code.
+
+Not yet on screen: camera scanning of QR labels (codes are typed or read by a scanner that types), offline scanning, a round's assignee, an asset picker and assignee on the start and schedule forms, and a check of the phone layout against the mobile mockup.
