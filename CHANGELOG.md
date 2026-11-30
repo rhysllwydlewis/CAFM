@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- The inspection form builder has three panes. Add multiple choice, number and temperature ranges, date, photo, signature and asset scan questions; show a question only after an earlier answer; add rules (ask for a photo or note, raise an action, notify managers); write help text; try the form in a phone preview; and save a draft before publishing the next version. Inspectors can now add photos and draw signatures on an inspection, and a demo "Monthly fire safety walkaround" shows it all.
 - The phone app has a Rounds tab. Open your building round walks or start one, and see each stop as a card with its time, with the app's bottom tabs underneath.
 - A compliance certificate has its own page, where you keep its scan or photo as evidence. The compliance matrix shows how many requirements have no evidence kept, and the evidence pack export says how many files each newest certificate has.
 - A building round walk shows a progress bar and the time each stop was recorded.

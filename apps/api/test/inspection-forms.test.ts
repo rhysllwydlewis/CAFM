@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient, withTenant } from '@fmstead/db';
-import { addDays, localDate } from '@fmstead/shared';
+import { addDays, inspectionTemplateSchema, localDate } from '@fmstead/shared';
 import { createTestAccount, createTestTenant, signIn, startApp } from './helpers';
 
 let app: NestExpressApplication;
@@ -359,6 +359,23 @@ describe('carrying out the new kinds of question', () => {
       await f.officerA.post(`${templates}/${missing}/publish`).send({ version: 1 }).expect(403);
     } finally {
       await f.cleanup();
+    }
+  });
+});
+
+describe('the demo forms', () => {
+  it('are all valid under the current rules, including the fire safety walkaround', async () => {
+    const { agent } = await signIn(app, 'compliance@demo.example');
+    const list = (await agent.get(templates).expect(200)).body as {
+      name: string;
+      scoring: string;
+      passMarkPercent: number;
+      sections: unknown;
+    }[];
+    expect(list.map((form) => form.name)).toContain('Monthly fire safety walkaround');
+    for (const { name, scoring, passMarkPercent, sections } of list) {
+      const parsed = inspectionTemplateSchema.safeParse({ name, scoring, passMarkPercent, sections });
+      expect(parsed.success, name + ': ' + JSON.stringify(parsed.error?.issues)).toBe(true);
     }
   });
 });

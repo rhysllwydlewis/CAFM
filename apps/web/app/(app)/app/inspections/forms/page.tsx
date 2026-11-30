@@ -55,6 +55,7 @@ export default async function FormsPage() {
                       ) : (
                         template.name
                       )}
+                      {template.draft && <span className="badge warning"> Draft saved</span>}
                     </td>
                     <td>{template.discipline ?? '–'}</td>
                     <td>{template.sections.reduce((sum, section) => sum + section.items.length, 0)}</td>

@@ -33,6 +33,59 @@ const SECTIONS = [
   },
 ] as const;
 
+const walkaroundQuestion = (
+  key: string,
+  label: string,
+  extra: Record<string, unknown> = {},
+  kind: 'pass_fail' | 'photo' | 'asset_scan' = 'pass_fail',
+) => ({ key, label, kind, required: true, weight: 1, allowNa: true, evidenceOnFail: false, ...extra });
+
+/** A monthly fire safety walkaround that uses the form builder's rules, show-if, scoring weights and help text. */
+const WALKAROUND_SECTIONS = [
+  {
+    title: 'Escape routes',
+    items: [
+      walkaroundQuestion('routes_clear', 'Are all escape routes clear of obstruction?', {
+        rules: [{ when: 'fail', requirePhoto: true, requireNote: false, raise: { priority: 'high' }, notify: false }],
+      }),
+      walkaroundQuestion('exits_open', 'Are final exit doors easily openable without a key?'),
+    ],
+  },
+  {
+    title: 'Fire doors',
+    items: [
+      walkaroundQuestion('doors_close', 'Fire doors close fully onto the frame unaided', {
+        weight: 3,
+        guidance: 'Close the door from fully open. It should latch without assistance.',
+        rules: [
+          {
+            when: 'fail',
+            requirePhoto: true,
+            requireNote: false,
+            raise: { priority: 'high', category: 'Fire doors' },
+            notify: true,
+          },
+        ],
+      }),
+      walkaroundQuestion('door_seals', 'Intumescent strips and smoke seals intact'),
+      walkaroundQuestion(
+        'door_photo',
+        'Photo of any defective door',
+        { required: false, showIf: { key: 'doors_close', equals: 'fail' } },
+        'photo',
+      ),
+    ],
+  },
+  {
+    title: 'Fire alarm and extinguishers',
+    items: [
+      walkaroundQuestion('panel_faults', 'Fire alarm panel shows no faults', { allowNa: false }),
+      walkaroundQuestion('extinguishers', 'Extinguishers in place, in date, pin intact'),
+      walkaroundQuestion('extinguisher_tag', 'Scan asset tag', { required: false }, 'asset_scan'),
+    ],
+  },
+];
+
 /**
  * The demo estate's inspections: a fire door form, a weekly schedule at Cardiff that has raised the inspections
  * within its lead time, and one finished inspection with a failed question and its actions. Dates are counted from the
@@ -67,6 +120,23 @@ export async function seedInspections(db: PrismaClient): Promise<void> {
         sections,
       },
       update: { sections },
+    });
+    const walkaroundId = seedId('inspection-template:demo-estates:fire-walkaround');
+    const walkaround = WALKAROUND_SECTIONS as unknown as Prisma.InputJsonValue;
+    await tx.inspectionTemplate.upsert({
+      where: { id: walkaroundId },
+      create: {
+        id: walkaroundId,
+        tenantId,
+        name: 'Monthly fire safety walkaround',
+        description:
+          'Escape routes, fire doors, the alarm panel and extinguishers, with a photo and a job for each failure.',
+        discipline: 'Fire safety',
+        scoring: 'score',
+        passMarkPercent: 80,
+        sections: walkaround,
+      },
+      update: { sections: walkaround },
     });
     await tx.inspectionSchedule.upsert({
       where: { id: scheduleId },

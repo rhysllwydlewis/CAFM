@@ -44,6 +44,7 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
         version={record.version}
         sections={record.sections}
         answers={record.answers}
+        files={record.files}
         editable={open && can(user, 'inspections.perform') && mayAnswer}
         canCancel={open && can(user, 'inspections.manage')}
       />
