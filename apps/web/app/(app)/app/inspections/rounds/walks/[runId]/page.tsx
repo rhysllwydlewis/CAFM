@@ -30,7 +30,7 @@ export default async function WalkPage({ params }: { params: Promise<{ runId: st
           </p>
         </div>
       </div>
-      <WalkForm run={run} editable={mayWalk} />
+      <WalkForm run={run} editable={mayWalk} owner={user.membershipId} />
     </div>
   );
 }
