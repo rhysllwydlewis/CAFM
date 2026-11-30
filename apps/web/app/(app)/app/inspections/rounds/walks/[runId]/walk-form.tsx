@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Field, TextInput } from '@fmstead/ui';
+import { Button, Field, Icon, TextInput } from '@fmstead/ui';
 import { helpdeskWrite, HelpdeskError } from '@/lib/helpdesk-client';
 import { readQueuedScans, queueRoundScan, removeQueuedScan, type QueuedRoundScan } from '@/lib/mobile-store';
 import { useCamera } from '@/lib/use-camera';
@@ -12,7 +12,18 @@ import styles from '../../../inspections.module.css';
 const stopTime = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: 'Europe/London' });
 
 /** The stops of a walk, and the ways to prove one: a label's code, or a stop picked by hand with a note. */
-export function WalkForm({ run, editable, owner }: { run: RoundRun; editable: boolean; owner: string }) {
+export function WalkForm({
+  run,
+  editable,
+  owner,
+  phone = false,
+}: {
+  run: RoundRun;
+  editable: boolean;
+  owner: string;
+  /** The phone layout: a card for each stop, as on the mobile mockup, instead of the desktop list. */
+  phone?: boolean;
+}) {
   const router = useRouter();
   const [sending, setSending] = useState(false);
   const [refreshing, startRefresh] = useTransition();
@@ -134,39 +145,78 @@ export function WalkForm({ run, editable, owner }: { run: RoundRun; editable: bo
 
   return (
     <div className="stack g4">
-      <section className="card" aria-labelledby="walk-stops">
-        <div className="card-h">
-          <h2 id="walk-stops">Stops</h2>
-          <span>
-            {run.requiredScanned} of {run.requiredCount} required
-          </span>
-        </div>
-        <div className="card-b">
+      {phone ? (
+        <section className="stack g2" aria-labelledby="walk-stops">
+          <h2 id="walk-stops" className="sr-only">
+            Stops
+          </h2>
           <progress
             className={styles.walkProgress}
             aria-label="Required stops scanned"
             value={run.requiredScanned}
             max={Math.max(run.requiredCount, 1)}
           />
-        </div>
-        <ol className="card-b stack g2">
-          {run.checkpoints.map((stop) => {
-            const found = run.scans.find((s) => s.checkpointId === stop.id);
-            return (
-              <li key={stop.id}>
-                {stop.label}
-                {stop.required ? '' : ' (optional)'}:{' '}
-                <span className={'badge ' + (found ? (found.outcome === 'issue' ? 'danger' : 'success') : 'outline')}>
-                  {found ? (found.outcome === 'issue' ? 'Problem' : 'Scanned') : 'Not yet'}
-                </span>
-                {found ? <time dateTime={found.scannedAt}> {stopTime.format(new Date(found.scannedAt))}</time> : null}
-                {found?.note ? ` ${found.note}` : ''}
-                {!found && waiting(stop.id) ? <span className="badge warning"> Waiting to send</span> : null}
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+          <ol className={styles.stopCards}>
+            {run.checkpoints.map((stop) => {
+              const found = run.scans.find((s) => s.checkpointId === stop.id);
+              const issue = found?.outcome === 'issue';
+              return (
+                <li key={stop.id} className={'m-card ' + styles.stopCard} data-state={found ? 'done' : 'open'}>
+                  <Icon name={found ? (issue ? 'warning' : 'success') : 'scan'} size={20} />
+                  <span className={styles.stopName}>
+                    <span className="medium">{stop.label}</span>
+                    {stop.required ? null : <span className="sm faint"> (optional)</span>}
+                    {issue ? <span className="sm"> Problem{found?.note ? `: ${found.note}` : ''}</span> : null}
+                  </span>
+                  {found ? (
+                    <time className="sm faint" dateTime={found.scannedAt}>
+                      {stopTime.format(new Date(found.scannedAt))}
+                    </time>
+                  ) : waiting(stop.id) ? (
+                    <span className="sm faint">Waiting to send</span>
+                  ) : (
+                    <span className="sm faint">Not yet</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ) : (
+        <section className="card" aria-labelledby="walk-stops">
+          <div className="card-h">
+            <h2 id="walk-stops">Stops</h2>
+            <span>
+              {run.requiredScanned} of {run.requiredCount} required
+            </span>
+          </div>
+          <div className="card-b">
+            <progress
+              className={styles.walkProgress}
+              aria-label="Required stops scanned"
+              value={run.requiredScanned}
+              max={Math.max(run.requiredCount, 1)}
+            />
+          </div>
+          <ol className="card-b stack g2">
+            {run.checkpoints.map((stop) => {
+              const found = run.scans.find((s) => s.checkpointId === stop.id);
+              return (
+                <li key={stop.id}>
+                  {stop.label}
+                  {stop.required ? '' : ' (optional)'}:{' '}
+                  <span className={'badge ' + (found ? (found.outcome === 'issue' ? 'danger' : 'success') : 'outline')}>
+                    {found ? (found.outcome === 'issue' ? 'Problem' : 'Scanned') : 'Not yet'}
+                  </span>
+                  {found ? <time dateTime={found.scannedAt}> {stopTime.format(new Date(found.scannedAt))}</time> : null}
+                  {found?.note ? ` ${found.note}` : ''}
+                  {!found && waiting(stop.id) ? <span className="badge warning"> Waiting to send</span> : null}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
       {queued.length > 0 && (
         <p role="status" className="badge warning">
           {queued.length === 1 ? '1 scan is' : `${queued.length} scans are`} saved on this phone and will be sent when

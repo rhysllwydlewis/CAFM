@@ -1,6 +1,6 @@
 # Inspections and audits
 
-Inspection forms and inspections, built in batches. This guide covers the data model and API (P2A-02a), and remedial actions and schedules (P2A-02b), and building rounds with checkpoints (P2A-02c). The first screens (forms, starting and carrying out an inspection) are described under Screens; rounds on a phone follow.
+Inspection forms and inspections, built in batches. This guide covers the data model and API (P2A-02a), and remedial actions and schedules (P2A-02b), and building rounds with checkpoints (P2A-02c). The screens (forms, starting and carrying out an inspection, schedules, actions, rounds and the phone walk) are described under Screens.
 
 ## Forms
 
@@ -91,4 +91,16 @@ A manager opens **Edit round** from a round to rename it, change its place, swit
 
 Without signal, a stop recorded on the walk is saved on the phone (in the `cafm-mobile` store, so signing out deletes it) and sent when the connection returns. The walk lists how many are waiting, and Finish walk stays off until they are sent. Sending a scan twice is safe, because the server ignores a stop it already has. A scan the server refuses is dropped and the reason shown. The time recorded is when the scan is sent, not when it was made.
 
-Not yet on screen: the phone shell of the `mobile-04-inspections-contractor` mockup (bottom navigation under `/m`). The walk itself shows a progress bar and the time of each stop.
+### On the phone
+
+The phone app at `/m` has a **Rounds** tab for anyone who can see inspections (hidden when the plan has no Inspections feature). It follows the `mobile-04-inspections-contractor` mockup.
+
+- `/m/rounds` lists the walks you have open (tap to carry on) and the active rounds you can start. Starting one opens it straight away, or returns to the walk already open.
+- `/m/rounds/[runId]` is the walk in the phone layout: the place and "n of m checkpoints" above the round's name, a progress bar, a card for each stop (a tick and the time once recorded, a problem marked, "Not yet" otherwise) and the same Record a stop form as the desktop walk, with the bottom tabs underneath.
+- Stops recorded without signal are kept on the phone and sent later, as on the desktop walk. The two pages themselves need a connection to open: only the scans are kept offline.
+
+The desktop walk at `/app/inspections/rounds/walks/[runId]` is unchanged.
+
+### Left for later
+
+The inspection form builder is a form with sections and questions. The three-pane builder in `compliance-03-inspection-builder` (a palette of question types, per-question logic such as "on fail raise a job", scoring weights, preview on mobile) needs the form designer of P2A-06, and meter readings and the contractor app in the mobile-04 mockup belong to the meter and contractor items.

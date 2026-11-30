@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@fmstead/ui';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
 
-/** Starts a walk, or returns to the one already open. */
-export function StartWalk({ roundId }: { roundId: string }) {
+/** Starts a walk, or returns to the one already open. On the phone it opens the phone layout. */
+export function StartWalk({ roundId, phone = false }: { roundId: string; phone?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -15,7 +15,7 @@ export function StartWalk({ roundId }: { roundId: string }) {
     setError('');
     try {
       const run = await helpdeskWrite<{ id: string }>(`/inspections/rounds/${roundId}/runs`, {});
-      router.push(`/app/inspections/rounds/walks/${run.id}`);
+      router.push(phone ? `/m/rounds/${run.id}` : `/app/inspections/rounds/walks/${run.id}`);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Could not start the walk. Try again.');
       setBusy(false);
