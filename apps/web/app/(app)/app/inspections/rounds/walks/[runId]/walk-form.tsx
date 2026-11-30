@@ -9,6 +9,8 @@ import { useCamera } from '@/lib/use-camera';
 import type { RoundRun } from '@/lib/inspections';
 import styles from '../../../inspections.module.css';
 
+const stopTime = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: 'Europe/London' });
+
 /** The stops of a walk, and the ways to prove one: a label's code, or a stop picked by hand with a note. */
 export function WalkForm({ run, editable, owner }: { run: RoundRun; editable: boolean; owner: string }) {
   const router = useRouter();
@@ -139,6 +141,14 @@ export function WalkForm({ run, editable, owner }: { run: RoundRun; editable: bo
             {run.requiredScanned} of {run.requiredCount} required
           </span>
         </div>
+        <div className="card-b">
+          <progress
+            className={styles.walkProgress}
+            aria-label="Required stops scanned"
+            value={run.requiredScanned}
+            max={Math.max(run.requiredCount, 1)}
+          />
+        </div>
         <ol className="card-b stack g2">
           {run.checkpoints.map((stop) => {
             const found = run.scans.find((s) => s.checkpointId === stop.id);
@@ -149,6 +159,7 @@ export function WalkForm({ run, editable, owner }: { run: RoundRun; editable: bo
                 <span className={'badge ' + (found ? (found.outcome === 'issue' ? 'danger' : 'success') : 'outline')}>
                   {found ? (found.outcome === 'issue' ? 'Problem' : 'Scanned') : 'Not yet'}
                 </span>
+                {found ? <time dateTime={found.scannedAt}> {stopTime.format(new Date(found.scannedAt))}</time> : null}
                 {found?.note ? ` ${found.note}` : ''}
                 {!found && waiting(stop.id) ? <span className="badge warning"> Waiting to send</span> : null}
               </li>

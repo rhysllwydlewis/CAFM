@@ -58,3 +58,8 @@
   border: 1px solid var(--border);
   border-radius: 8px;
 }
+
+.walkProgress {
+  width: 100%;
+  height: 10px;
+}
