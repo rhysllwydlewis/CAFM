@@ -6,14 +6,17 @@ import { Button, Field, TextInput } from '@fmstead/ui';
 import { INSPECTION_SCHEDULE_UNITS } from '@fmstead/shared';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
 import styles from '../inspections.module.css';
+import { AssigneeField, PlaceAssetFields } from '../place-pickers';
 
 export function ScheduleForm({
   templates,
   places,
+  assignees,
   today,
 }: {
   templates: { id: string; name: string }[];
   places: { id: string; name: string }[];
+  assignees: { id: string; name: string }[];
   today: string;
 }) {
   const router = useRouter();
@@ -32,6 +35,8 @@ export function ScheduleForm({
         name: text('name'),
         templateId: text('templateId'),
         locationId: text('locationId'),
+        ...(text('assetId') ? { assetId: text('assetId') } : {}),
+        ...(text('assigneeId') ? { assigneeId: text('assigneeId') } : {}),
         unit: text('unit'),
         interval: Number(text('interval')),
         startOn: text('startOn'),
@@ -62,15 +67,8 @@ export function ScheduleForm({
           ))}
         </select>
       </Field>
-      <Field label="Place" htmlFor="sch-place">
-        <select id="sch-place" name="locationId" className={styles.control} required>
-          {places.map((place) => (
-            <option key={place.id} value={place.id}>
-              {place.name}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <PlaceAssetFields idPrefix="sch" places={places} />
+      <AssigneeField id="sch-assignee" assignees={assignees} />
       <div className={styles.answers}>
         <Field label="Repeat every" htmlFor="sch-interval">
           <TextInput id="sch-interval" name="interval" type="number" min={1} max={365} defaultValue={1} required />

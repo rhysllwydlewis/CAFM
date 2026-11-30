@@ -6,14 +6,17 @@ import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
 import styles from '../inspections.module.css';
+import { AssigneeField, PlaceAssetFields } from '../place-pickers';
 
 export function StartForm({
   templates,
   places,
+  assignees,
   today,
 }: {
   templates: { id: string; name: string }[];
   places: { id: string; name: string }[];
+  assignees: { id: string; name: string }[];
   today: string;
 }) {
   const router = useRouter();
@@ -30,6 +33,8 @@ export function StartForm({
       const saved = await helpdeskWrite<{ id: string }>('/inspections', {
         templateId: text('templateId'),
         locationId: text('locationId'),
+        ...(text('assetId') ? { assetId: text('assetId') } : {}),
+        ...(text('assigneeId') ? { assigneeId: text('assigneeId') } : {}),
         ...(text('scheduledOn') ? { scheduledOn: text('scheduledOn') } : {}),
       });
       router.push(`/app/inspections/${saved.id}`);
@@ -58,15 +63,8 @@ export function StartForm({
           ))}
         </select>
       </Field>
-      <Field label="Place" htmlFor="insp-place">
-        <select id="insp-place" name="locationId" className={styles.control} required>
-          {places.map((place) => (
-            <option key={place.id} value={place.id}>
-              {place.name}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <PlaceAssetFields idPrefix="insp" places={places} />
+      <AssigneeField id="insp-assignee" assignees={assignees} />
       <Field label="Date (optional)" htmlFor="insp-date">
         <TextInput id="insp-date" name="scheduledOn" type="date" min={today} />
       </Field>
