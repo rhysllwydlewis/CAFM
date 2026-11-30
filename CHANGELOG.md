@@ -7,6 +7,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 ### Added
 
 - On a building round walk, "Scan label with camera" reads a stop's label and records it, on browsers that can read codes. Typing the code still works everywhere.
+- Managers can edit a compliance requirement from its page: change the contractor, first due date and notes, or mark it as not applicable with a reason. The check and place stay fixed.
 - Managers can edit a building round: rename it, change its place, switch it off, and add, remove, reorder or mark stops optional. A stop that stays keeps its label code, so printed labels keep working. See [Inspections](docs/inspections.md#screens).
 - Inspection actions and schedules screens: see the things inspections found to put right, move them along and close them with a note, and see recurring inspections with their next due day. Managers can add a schedule and switch one on or off. Building rounds screens let a manager add a round and a person walk it, recording each stop by its label code and finishing the walk. See [Inspections](docs/inspections.md#screens).
 - Inspections screens (Professional plan and above): Inspections & audits in the side menu now lists inspections, lets a manager start one from a form and design inspection forms, and lets an inspector answer the questions, save and complete it, with the result and the actions raised shown on the page. Schedules, actions and building rounds screens follow. See [Inspections](docs/inspections.md#screens).
