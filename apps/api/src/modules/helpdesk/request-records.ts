@@ -23,6 +23,7 @@ import { activeCustomFields, mergeCustom, nextNumber, visibleCustom } from '../.
 import { audit } from '../../core/audit';
 import type { AuthContext } from '../../core/session';
 import { reportAssetSelect, reportLocationSelect, reportLocations, requestScope } from './request-scope';
+import { contractForLocation, contractLevel } from '../contracts/contract-service-levels';
 import { requestDeadline } from './request-sla';
 import { notifyRequester } from './request-notifications';
 
@@ -235,7 +236,8 @@ export async function createRequest(
       ...questions.filter((question) => input.answers[question.key]).map((question) => question.yesUrgency ?? 3),
     );
   const now = new Date();
-  const targets = await requestTargets(tx, tenantId, impact, urgency, now, site.ancestor.siteCalendar);
+  const contractId = await contractForLocation(tx, tenantId, location.id, now);
+  const targets = await requestTargets(tx, tenantId, impact, urgency, now, site.ancestor.siteCalendar, contractId);
   const fields = await activeCustomFields(tx, tenantId, 'request');
   const custom = email ? {} : mergeCustom(fields, input.custom);
   const assigneeId =
@@ -258,6 +260,7 @@ export async function createRequest(
       title: input.title,
       description: input.description,
       locationId: location.id,
+      contractId,
       assetId: input.assetId,
       typeId: type.id,
       answers: questions.flatMap(({ label, key }) => {
@@ -291,10 +294,28 @@ export async function createRequest(
  * The calendar a priority's targets are measured against: the site's opening hours, or null for a
  * round-the-clock priority such as an emergency.
  */
-export async function slaSchedule(tx: Tx, tenantId: string, impact: number, urgency: number, siteCalendar: unknown) {
-  const rule =
+export async function slaSchedule(
+  tx: Tx,
+  tenantId: string,
+  impact: number,
+  urgency: number,
+  siteCalendar: unknown,
+  contractId?: string | null,
+) {
+  const matrix =
     (await tx.requestPriority.findUnique({ where: { tenantId_impact_urgency: { tenantId, impact, urgency } } })) ??
     defaultRequestPriority(impact, urgency);
+  // A contract that covers the place promises its own times for the priority, in place of the organisation's matrix.
+  const level = await contractLevel(tx, tenantId, contractId, matrix.priority);
+  const rule = level
+    ? {
+        ...matrix,
+        responseMinutes: level.respondMinutes,
+        attendMinutes: level.attendMinutes,
+        fixMinutes: level.fixMinutes,
+        businessHours: level.businessHours,
+      }
+    : matrix;
   const calendar = siteCalendarSchema.safeParse(siteCalendar);
   const schedule = rule.businessHours ? (calendar.success ? calendar.data : DEFAULT_SITE_CALENDAR) : null;
   return { rule, schedule };
@@ -307,8 +328,9 @@ export async function requestTargets(
   urgency: number,
   start: Date,
   siteCalendar: unknown,
+  contractId?: string | null,
 ) {
-  const { rule, schedule } = await slaSchedule(tx, tenantId, impact, urgency, siteCalendar);
+  const { rule, schedule } = await slaSchedule(tx, tenantId, impact, urgency, siteCalendar, contractId);
   return {
     priority: rule.priority,
     responseDueAt: requestDeadline(start, rule.responseMinutes, schedule),

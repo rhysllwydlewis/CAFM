@@ -25,6 +25,8 @@ model WorkOrder {
   complianceRequirementId String?                @map("compliance_requirement_id") @db.Uuid
   complianceDueOn         DateTime?              @map("compliance_due_on") @db.Date
   createdById             String?                @map("created_by_id") @db.Uuid
+  /// The contract whose service levels the job was set against, fixed when it was raised.
+  contractId              String?                @map("contract_id") @db.Uuid
   impact                  Int
   urgency                 Int
   priority                Int
@@ -54,6 +56,7 @@ model WorkOrder {
   createdBy               Membership?            @relation("WorkOrderCreator", fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict)
   ppmScheduleAsset        PpmScheduleAsset?      @relation(fields: [tenantId, ppmScheduleAssetId], references: [tenantId, id], onDelete: Restrict)
   complianceRequirement   ComplianceRequirement? @relation(fields: [tenantId, complianceRequirementId], references: [tenantId, id], onDelete: Restrict)
+  contract                Contract?              @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Restrict)
   entries                 WorkOrderEntry[]
   contractors             WorkOrderContractor[]
   notifications           Notification[]
@@ -72,6 +75,7 @@ model WorkOrder {
   @@index([tenantId, assigneeId, status])
   @@index([tenantId, requestId])
   @@index([tenantId, assetId])
+  @@index([tenantId, contractId, createdAt])
   @@index([tenantId, locationId, createdAt])
   @@index([tenantId, createdAt, id])
   @@map("work_order")

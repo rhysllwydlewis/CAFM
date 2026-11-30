@@ -429,7 +429,7 @@ export class WorkOrdersController {
           impact: request.impact,
           urgency: request.urgency,
           custom: {},
-          from: { createdAt: request.createdAt, targets, respondedAt: responded },
+          from: { createdAt: request.createdAt, targets, contractId: request.contractId, respondedAt: responded },
         });
         await audit(
           tx,
@@ -531,6 +531,7 @@ export class WorkOrdersController {
           input.urgency!,
           reported?.createdAt ?? before.createdAt,
           site?.ancestor.siteCalendar,
+          before.contractId,
         );
         // Time the clock has already been stopped for still counts for the new targets.
         if (before.slaPausedMinutes > 0) {
@@ -540,6 +541,7 @@ export class WorkOrdersController {
             input.impact!,
             input.urgency!,
             site?.ancestor.siteCalendar,
+            before.contractId,
           );
           const lost = before.slaPausedMinutes;
           targets = {

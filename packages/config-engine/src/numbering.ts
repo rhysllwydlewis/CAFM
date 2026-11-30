@@ -52,4 +52,5 @@ export const DEFAULT_SEQUENCES: Record<string, string> = {
   asset: 'AST-{00000}',
   ppm_schedule: 'PPM-{0000}',
   inspection: 'INS-{0000}',
+  contract: 'CON-{0000}',
 };

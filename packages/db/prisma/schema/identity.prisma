@@ -65,6 +65,10 @@ model Tenant {
   roundScans                 RoundScan[]
   ppmScheduleAssets          PpmScheduleAsset[]
   complianceTypes            ComplianceType[]
+  contracts                  Contract[]
+  contractLocations          ContractLocation[]
+  contractSlas               ContractSla[]
+  contractDates              ContractDate[]
   complianceRequirements     ComplianceRequirement[]
   complianceCertificates     ComplianceCertificate[]
   complianceRemedials        ComplianceRemedial[]
@@ -143,6 +147,7 @@ model Membership {
   ppmSchedules           PpmSchedule[]
   complianceRequirements ComplianceRequirement[]
   complianceCertificates ComplianceCertificate[]
+  ownedContracts         Contract[]              @relation("ContractOwner")
   checklistItemAnswers   WorkOrderChecklistItem[]
   workOrderSignatures    WorkOrderSignature[]
   mobileMutations        MobileMutation[]
