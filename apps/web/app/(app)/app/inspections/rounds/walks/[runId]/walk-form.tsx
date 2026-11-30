@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
-import { helpdeskWrite } from '@/lib/helpdesk-client';
+import { helpdeskWrite, HelpdeskError } from '@/lib/helpdesk-client';
 import { readQueuedScans, queueRoundScan, removeQueuedScan, type QueuedRoundScan } from '@/lib/mobile-store';
 import { useCamera } from '@/lib/use-camera';
 import type { RoundRun } from '@/lib/inspections';
@@ -50,7 +50,13 @@ export function WalkForm({ run, editable }: { run: RoundRun; editable: boolean }
           await removeQueuedScan(scan.id);
           sent += 1;
         } catch (problem) {
-          if (problem instanceof TypeError) break;
+          // Keep the scan for a lost connection, an expired sign-in, a busy or faulty server. Drop only a refusal.
+          const refused =
+            problem instanceof HelpdeskError &&
+            problem.status >= 400 &&
+            problem.status < 500 &&
+            ![401, 408, 429].includes(problem.status);
+          if (!refused) break;
           await removeQueuedScan(scan.id);
           setError(
             'A scan saved on this phone was refused: ' + (problem instanceof Error ? problem.message : 'Try again.'),
