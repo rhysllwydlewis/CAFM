@@ -99,6 +99,9 @@ export function EditRoundForm({
       <Field label="Given to (optional)" htmlFor="round-assignee">
         <select id="round-assignee" name="assigneeId" className={styles.control} defaultValue={round.assigneeId ?? ''}>
           <option value="">Anyone who can walk rounds</option>
+          {round.assigneeId && !assignees.some((person) => person.id === round.assigneeId) && (
+            <option value={round.assigneeId}>Current assignee (not in this list)</option>
+          )}
           {assignees.map((person) => (
             <option key={person.id} value={person.id}>
               {person.name}
