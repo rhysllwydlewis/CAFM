@@ -150,6 +150,9 @@ export function EditRoundForm({
               onChange={(e) => change(index, { assetId: e.target.value || null })}
             >
               <option value="">No asset</option>
+              {stop.assetId && !assets.some((asset) => asset.id === stop.assetId) && (
+                <option value={stop.assetId}>Current asset (not in this place)</option>
+              )}
               {assets.map((asset) => (
                 <option key={asset.id} value={asset.id}>
                   {asset.name}
