@@ -81,6 +81,9 @@ model RecordAttachment {
   workOrderId             String?                @map("work_order_id") @db.Uuid
   /// A compliance certificate's scan or photo, kept as its evidence.
   complianceCertificateId String?                @map("compliance_certificate_id") @db.Uuid
+  /// A photo or signature kept with a question of an inspection, with the question it answers.
+  inspectionId            String?                @map("inspection_id") @db.Uuid
+  inspectionItemKey       String?                @map("inspection_item_key")
   /// For a job's photos: before, after or other. A signature's drawing has none.
   phase                   String?
   caption                 String?
@@ -94,6 +97,7 @@ model RecordAttachment {
   request                 ServiceRequest?        @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
   workOrder               WorkOrder?             @relation(fields: [tenantId, workOrderId], references: [tenantId, id], onDelete: Cascade)
   complianceCertificate   ComplianceCertificate? @relation(fields: [tenantId, complianceCertificateId], references: [tenantId, id], onDelete: Cascade)
+  inspection              Inspection?            @relation(fields: [tenantId, inspectionId], references: [tenantId, id], onDelete: Cascade)
   signature               WorkOrderSignature?
   storage                 AttachmentContent?
 
@@ -102,6 +106,7 @@ model RecordAttachment {
   @@index([tenantId, assetId, createdAt])
   @@index([tenantId, requestId, createdAt])
   @@index([tenantId, complianceCertificateId, createdAt])
+  @@index([tenantId, inspectionId, inspectionItemKey, createdAt])
   @@map("record_attachment")
 }
 

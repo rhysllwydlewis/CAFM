@@ -4,17 +4,42 @@ Inspection forms and inspections, built in batches. This guide covers the data m
 
 ## Forms
 
-An inspection form (`/api/inspections/templates`) has sections of questions. Each question has a stable `key`, a label, a kind and options:
+An inspection form (`/api/inspections/templates`) has sections of questions. Each question has a stable `key`, a label and a kind:
 
-- `pass_fail`: pass, fail or N/A.
-- `yes_no`: yes, no or N/A (a yes counts as a pass when scoring).
-- `number` and `text`: recorded, never scored.
+| Kind | Answered with | Scored |
+|---|---|---|
+| `pass_fail` | pass, fail or N/A | yes, a pass earns the question's weight |
+| `yes_no` | yes, no or N/A | yes, a yes counts as a pass |
+| `choice` | one of the question's `options` (2 to 20) | no |
+| `number` | a number, with an optional expected range (`min`, `max`) and `unit` | no |
+| `temperature` | a number, as above (a unit such as °C) | no |
+| `text` | a note | no |
+| `date` | a real date, stored as `YYYY-MM-DD` | no |
+| `asset_scan` | the code read from an asset's label, kept as the note | no |
+| `photo` | one or more photos | no |
+| `signature` | a drawn signature, kept as a photo | no |
 
-A question can be required, can allow N/A, can carry a weight, and can demand a note when it fails (`evidenceOnFail`). Forms are scored one of three ways: `none`, `pass_fail` (any failed question fails the inspection) or `score` (weighted points compared with the pass mark). Editing a form never changes an inspection already started from it, because the form is copied onto the inspection when it is created. Retiring a form keeps past inspections and frees its name.
+A question can be required, can allow N/A, can carry a weight, can demand a note when it fails (`evidenceOnFail`), and can carry `guidance`, the help text shown to the person answering. Forms are scored one of three ways: `none`, `pass_fail` (any failed question fails the inspection) or `score` (weighted points compared with the pass mark).
+
+### Show-if and rules
+
+- **Show-if.** `showIf: { key, equals }` shows a question only while an earlier pass or fail, yes or no, or multiple choice question has that answer. A hidden question is skipped: it is never required, scored or counted, whatever was recorded for it before.
+- **Rules.** A question can have up to eight `rules`, each for one answer (`when`: the answer, one of the options, or `out_of_range` for a reading outside its range). A rule can ask for a photo (`requirePhoto`) or a note (`requireNote`) before the inspection can be completed, raise an action (`raise: { priority, category }`), and tell the people who manage inspections (`notify`). A rule has to do at least one of these, and a form with a rule for an answer its question can't have is refused.
+- A reading outside its range is allowed and recorded, so a real fault is never blocked. It only sets off its rule.
+- **Actions.** Completing raises an action for each failed question (medium priority, as before) and for each answer whose rule says to raise one, at that rule's priority and due after that priority's days (urgent 1, high 7, medium 14, low 30). The category goes at the start of the description.
+- **Notifying.** `notify` makes a notification for each active member whose role can manage inspections and who can see the place, except the person who completed it. It is made once per question and person.
+
+### Drafts and versions
+
+`PUT /templates/:id/draft` saves an edit without publishing it (against the published form's `version`, so it can't be saved over a form published since). The published form, and every inspection started from it, is unchanged. Only people who manage inspections see the draft. `POST /templates/:id/publish` (with the `version`) makes the draft the published form as the next version, checks it again, and clears the draft. `DELETE /templates/:id/draft` discards it. Editing a form with `PUT /templates/:id` publishes straight away and replaces any draft. Inspections already started keep the copy of the form they were started from.
+
+### Photos and signatures
+
+Files for a question are kept with the inspection at `/api/inspections/:id/items/:key/attachments` (list, `PUT` to add, `GET /:fileId` to download, `DELETE /:fileId`). Reading needs `inspections.read`. Adding and removing need `inspections.perform`, and only the assignee or a manager, and only until the inspection is completed or cancelled. They are JPEG, PNG or WebP, up to 8 MB, up to 20 for a question, scanned and stored like other attachments. A `photo` or `signature` question counts as answered once it has a file. `GET /api/inspections/:id` returns the files of each question as `files`.
 
 ## Inspections
 
-`/api/inspections` creates an inspection of a place (and optionally an asset in it) from a form, with an optional assignee and date. The first answer saved starts it. Completing it checks that every required question is answered and every failed question that needs evidence has a note, then records the outcome and score. A completed or cancelled inspection is read-only. Every change carries the `version` you last saw, and a stale one gets a 409.
+`/api/inspections` creates an inspection of a place (and optionally an asset in it) from a form, with an optional assignee and date. The first answer saved starts it. Completing it checks that every required (and shown) question is answered, every photo or note a rule asks for is there, and every failed question that needs evidence has a note, then records the outcome and score. A completed or cancelled inspection is read-only. Every change carries the `version` you last saw, and a stale one gets a 409.
 
 ## Actions
 

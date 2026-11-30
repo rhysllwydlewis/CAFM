@@ -11,6 +11,10 @@ model InspectionTemplate {
   passMarkPercent Int                  @default(80) @map("pass_mark_percent")
   /// The form: a list of { title, items: [{ key, label, kind, required, weight, allowNa, evidenceOnFail, guidance? }] }.
   sections        Json
+  /// An edit that is saved but not published: the whole form as { name, description, discipline, scoring,
+  /// passMarkPercent, sections }. Inspections use the published form until it is published.
+  draft           Json?
+  draftSavedAt    DateTime?            @map("draft_saved_at") @db.Timestamptz(3)
   active          Boolean              @default(true)
   version         Int                  @default(1)
   createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -62,6 +66,7 @@ model Inspection {
   schedule        InspectionSchedule? @relation(fields: [tenantId, scheduleId], references: [tenantId, id])
   answers         InspectionAnswer[]
   actions         InspectionAction[]
+  files           RecordAttachment[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])

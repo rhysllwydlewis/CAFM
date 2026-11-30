@@ -7,7 +7,17 @@ type Inspection = Prisma.InspectionGetPayload<object>;
 
 export const memberLabel = { select: { account: { select: { name: true } } } } as const;
 
-export function toTemplate(row: InspectionTemplate, inspectionCount: number) {
+/** The form fields a draft holds. Only people who manage inspections are shown it. */
+type TemplateDraft = {
+  name: string;
+  description?: string | null;
+  discipline?: string | null;
+  scoring: 'none' | 'pass_fail' | 'score';
+  passMarkPercent: number;
+  sections: InspectionSection[];
+};
+
+export function toTemplate(row: InspectionTemplate, inspectionCount: number, withDraft = false) {
   return {
     id: row.id,
     name: row.name,
@@ -20,6 +30,10 @@ export function toTemplate(row: InspectionTemplate, inspectionCount: number) {
     version: row.version,
     inspectionCount,
     updatedAt: row.updatedAt.toISOString(),
+    draft:
+      withDraft && row.draft && row.draftSavedAt
+        ? { ...(row.draft as unknown as TemplateDraft), savedAt: row.draftSavedAt.toISOString() }
+        : null,
   };
 }
 

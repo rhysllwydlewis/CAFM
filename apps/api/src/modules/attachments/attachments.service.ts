@@ -8,13 +8,14 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { withTenant, type Tx } from '@fmstead/db';
-import { acceptsRequestComments, ATTACHMENT_LIMIT, type AttachmentItem } from '@fmstead/shared';
+import { acceptsRequestComments, ATTACHMENT_LIMIT, type AttachmentItem, type InspectionSection } from '@fmstead/shared';
 import { audit } from '../../core/audit';
 import { PrismaService } from '../../core/prisma.service';
 import type { AuthContext } from '../../core/session';
 import { requireVisibleAsset, withAssetWrite } from '../assets/asset-scope';
 import { requirementScope } from '../compliance/compliance-records';
 import { withComplianceWrite } from '../compliance/compliance-scope';
+import { inspectionScope, missingInspection, withInspectionWrite } from '../inspections/inspections-scope';
 import { getWorkOrder } from '../work-orders/work-order-records';
 import { assertCanWorkJob, withWorkOrderWrite } from '../work-orders/work-order-scope';
 import { missingRequest, requestScope, withRequestWrite } from '../helpdesk/request-scope';
@@ -22,7 +23,12 @@ import { type Upload, validateUpload } from './attachment-file';
 import { scanAttachment } from './attachment-scanner';
 import { AttachmentStore } from './attachment-store';
 
-type Parent = { type: 'asset' | 'certificate' | 'ownRequest' | 'staffRequest' | 'workOrder'; id: string };
+type Parent = {
+  type: 'asset' | 'certificate' | 'inspection' | 'ownRequest' | 'staffRequest' | 'workOrder';
+  id: string;
+  /** For an inspection: the question the file answers. */
+  key?: string;
+};
 
 /** A job's photos and its two signatures share one allowance. */
 const WORK_ORDER_FILE_LIMIT = 42;
@@ -40,12 +46,14 @@ function parentWhere(parent: Parent, tenantId: string) {
   if (parent.type === 'asset') return { tenantId, assetId: parent.id };
   if (parent.type === 'workOrder') return { tenantId, workOrderId: parent.id };
   if (parent.type === 'certificate') return { tenantId, complianceCertificateId: parent.id };
+  if (parent.type === 'inspection') return { tenantId, inspectionId: parent.id, inspectionItemKey: parent.key };
   return { tenantId, requestId: parent.id };
 }
 
 const PARENT_LABELS = {
   asset: 'asset',
   certificate: 'compliance_certificate',
+  inspection: 'inspection',
   ownRequest: 'request',
   staffRequest: 'request',
   workOrder: 'work_order',
@@ -55,6 +63,22 @@ const parentLabel = (parent: Parent) => PARENT_LABELS[parent.type];
 async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = false) {
   if (parent.type === 'asset') {
     await requireVisibleAsset(tx, auth, parent.id);
+  } else if (parent.type === 'inspection') {
+    const inspection = await tx.inspection.findFirst({
+      where: { ...inspectionScope(auth), id: parent.id },
+      select: { status: true, assigneeId: true, sections: true },
+    });
+    const items = (inspection?.sections as unknown as InspectionSection[] | undefined)?.flatMap((s) => s.items);
+    if (!inspection || !items?.some((item) => item.key === parent.key)) throw missingInspection();
+    if (writing) {
+      const manager = auth.access?.permissions.has('inspections.manage');
+      if (!manager && inspection.assigneeId && inspection.assigneeId !== auth.membership!.id) throw missingInspection();
+      if (inspection.status === 'completed' || inspection.status === 'cancelled') {
+        throw new UnprocessableEntityException(
+          `This inspection is ${inspection.status}, so its photos can't be changed.`,
+        );
+      }
+    }
   } else if (parent.type === 'certificate') {
     // A certificate is only as visible as its requirement's place (and asset).
     const certificate = await tx.complianceCertificate.findFirst({
@@ -166,6 +190,7 @@ export class AttachmentsService {
             changes: {
               parent: parentLabel(parent),
               parentId: parent.id,
+              ...(parent.key ? { item: parent.key } : {}),
               mediaType: file.mediaType,
               byteLength: file.byteLength,
             },
@@ -180,9 +205,11 @@ export class AttachmentsService {
           ? await withAssetWrite(this.db, auth, 'assets.manage', save)
           : parent.type === 'certificate'
             ? await withComplianceWrite(this.db, auth, 'compliance.manage', save)
-            : parent.type === 'workOrder'
-              ? await withWorkOrderWrite(this.db, auth, ['work_orders.edit', 'work_orders.close'], save)
-              : await withRequestWrite(this.db, auth, 'requests.create', save);
+            : parent.type === 'inspection'
+              ? await withInspectionWrite(this.db, auth, 'inspections.perform', save)
+              : parent.type === 'workOrder'
+                ? await withWorkOrderWrite(this.db, auth, ['work_orders.edit', 'work_orders.close'], save)
+                : await withRequestWrite(this.db, auth, 'requests.create', save);
       if (row.id !== id && useObjectStorage) await this.store.removeStaged(tenantId, id);
       return item(row);
     } catch (error) {
@@ -262,6 +289,41 @@ export class AttachmentsService {
           changes: {
             parent: 'work_order',
             parentId: jobId,
+            mediaType: record.mediaType,
+            byteLength: record.byteLength,
+          },
+        },
+        req.ip,
+      );
+      return !!record.storage;
+    });
+    if (!stored && this.store.enabled) await this.store.removeStaged(tenantId, id);
+  }
+
+  /** Removes a photo or signature from a question of an inspection that is still open. */
+  async removeFromInspection(req: Request, inspectionId: string, key: string, id: string) {
+    const auth = req.auth!;
+    const { tenantId } = auth.membership!;
+    const parent: Parent = { type: 'inspection', id: inspectionId, key };
+    const stored = await withInspectionWrite(this.db, auth, 'inspections.perform', async (tx, current) => {
+      await checkParent(tx, current, parent, true);
+      const record = await tx.recordAttachment.findFirst({
+        where: { id, ...parentWhere(parent, tenantId) },
+        select: { id: true, mediaType: true, byteLength: true, storage: { select: { id: true } } },
+      });
+      if (!record) throw new NotFoundException('File not found.');
+      await tx.recordAttachment.delete({ where: { id } });
+      await audit(
+        tx,
+        current,
+        {
+          action: 'attachment.remove',
+          entityType: 'attachment',
+          entityId: id,
+          changes: {
+            parent: 'inspection',
+            parentId: inspectionId,
+            item: key,
             mediaType: record.mediaType,
             byteLength: record.byteLength,
           },
