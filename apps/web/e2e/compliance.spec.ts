@@ -116,7 +116,9 @@ test.describe('compliance screens', () => {
     const pack = await page.request.get('/app/compliance/export');
     expect(pack.ok()).toBeTruthy();
     expect(pack.headers()['content-type']).toContain('text/csv');
-    expect(await pack.text()).toContain(name);
+    const csv = await pack.text();
+    expect(csv).toContain(name);
+    expect(csv).toContain('Evidence files kept');
   });
 
   test('a requester cannot add a requirement or export', async ({ page }) => {

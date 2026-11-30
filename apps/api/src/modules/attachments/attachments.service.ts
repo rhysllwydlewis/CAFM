@@ -59,9 +59,13 @@ async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = 
     // A certificate is only as visible as its requirement's place (and asset).
     const certificate = await tx.complianceCertificate.findFirst({
       where: { tenantId: auth.membership!.tenantId, id: parent.id, requirement: requirementScope(auth) },
-      select: { id: true },
+      select: { requirement: { select: { active: true } } },
     });
     if (!certificate) throw new NotFoundException('Certificate not found.');
+    // Like a new certificate, a file can't be added once the requirement has come off the register.
+    if (writing && !certificate.requirement.active) {
+      throw new UnprocessableEntityException('This requirement has been removed from the register.');
+    }
   } else if (parent.type === 'workOrder') {
     const job = await getWorkOrder(tx, auth, parent.id);
     if (writing && ['closed', 'cancelled'].includes(job.status)) {

@@ -95,7 +95,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
                   <tr key={cert.id}>
                     <td>
                       <Link href={`/app/compliance/${item.id}/certificates/${cert.id}`}>
-                        {cert.reference ?? 'View certificate'}
+                        {cert.reference ?? `Certificate issued ${day(cert.issuedOn)}`}
                       </Link>
                     </td>
                     <td>{day(cert.issuedOn)}</td>

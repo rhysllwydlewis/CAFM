@@ -659,6 +659,20 @@ describe('certificate files', () => {
     }
   });
 
+  it('stops adding files once the requirement is off the register, but keeps the ones it has', async () => {
+    const f = await fixture();
+    try {
+      const { path, requirement } = await certificate(f);
+      const kept = (await f.officerA.put(path).attach('file', pdf, 'a.pdf').expect(200)).body;
+      await f.officerA.delete(requirement).expect(200);
+      await f.officerA.put(path).attach('file', pdf, 'b.pdf').expect(422);
+      expect((await f.officerA.get(path).expect(200)).body).toHaveLength(1);
+      await f.officerA.get(`${path}/${kept.id}`).expect(200);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('lets an auditor read the files but not add one, and keeps requesters out', async () => {
     const f = await fixture();
     try {
