@@ -56,10 +56,12 @@ A background job runs every morning at 06:30 UK time and, for each organisation 
 
 ## Not built yet
 
-The compliance matrix, certificate and remedial screens (P2A-01d), uploading the certificate file (with the Documents module, P2A-05) and reading certificates with AI (P2A-11).
+Uploading the certificate file (with the Documents module, P2A-05) and reading certificates with AI (P2A-11).
 
 ## Screens
 
 `/app/compliance` shows the **matrix** (sites down the side, checks across the top, the most pressing status where they meet, each cell labelled in words as well as colour), the **register** (filter by status) and **remedial actions** (open or closed). Each requirement has a page at `/app/compliance/<id>` listing its certificates and actions. The screens read the API above, so the data scope and permission checks are the API's. Recording a certificate and closing an action are done from the requirement page.
 
 `/app/compliance/new` adds a requirement (check, place, an asset when the check applies to assets, contractor, first due date, or "does not apply" with a reason). The pickers list the first 100 places and assets the person can see. The **Calendar** view lists requirements by the month they fall due, with overdue first. **Export evidence pack** downloads the register with each newest certificate as a CSV. Uploading the certificate file and reading it with AI (P2A-11) come later.
+
+`/app/compliance/<id>/edit` (managers only) changes a requirement's contractor, first due date and notes, or marks it as not applicable with a reason. The check and place stay fixed, and the person responsible is kept as it is until a picker is added. An edit made from an out-of-date page is refused with a message to reload.

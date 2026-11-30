@@ -72,6 +72,14 @@ test.describe('compliance screens', () => {
     await form.getByRole('button', { name: 'Add requirement' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
 
+    await page.getByRole('link', { name: 'Edit requirement' }).click();
+    const edit = page.getByRole('form', { name: 'Edit requirement' });
+    await expect(edit.getByLabel('Contractor')).toHaveValue('Sparks Electrical Ltd');
+    await edit.getByLabel('Contractor').fill('Volt Services Ltd');
+    await assertAccessible(page);
+    await edit.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Volt Services Ltd')).toBeVisible();
+
     await page.goto('/app/compliance?view=calendar');
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
     await assertAccessible(page);
@@ -87,6 +95,7 @@ test.describe('compliance screens', () => {
     const response = await page.goto('/app/compliance/new');
     expect(response?.status()).toBe(404);
     expect((await page.request.get('/app/compliance/export')).status()).toBe(404);
+    expect((await page.goto('/app/compliance/00000000-0000-4000-8000-000000000000/edit'))?.status()).toBe(404);
   });
 
   test('a requester is kept out', async ({ page }) => {
