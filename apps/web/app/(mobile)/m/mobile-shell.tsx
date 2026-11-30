@@ -7,6 +7,7 @@ import { Icon } from '@fmstead/ui';
 const TABS = [
   { href: '/m', label: 'My jobs', icon: 'work-order' },
   { href: '/m/scan', label: 'Scan', icon: 'scan' },
+  { href: '/m/rounds', label: 'Rounds', icon: 'route' },
   { href: '/m/sync', label: 'Sync', icon: 'refresh' },
   { href: '/m/me', label: 'Me', icon: 'user' },
 ] as const;
@@ -46,7 +47,17 @@ function useOnline() {
   return online;
 }
 
-export function MobileShell({ children, membershipId }: { children: ReactNode; membershipId: string }) {
+export function MobileShell({
+  children,
+  membershipId,
+  rounds,
+}: {
+  children: ReactNode;
+  membershipId: string;
+  /** Whether the person can see building rounds, which adds the Rounds tab. */
+  rounds: boolean;
+}) {
+  const tabs = rounds ? TABS : TABS.filter((tab) => tab.href !== '/m/rounds');
   const pathname = usePathname();
   const online = useOnline();
   const [offlineReady, setOfflineReady] = useState(false);
@@ -88,10 +99,13 @@ export function MobileShell({ children, membershipId }: { children: ReactNode; m
         <nav
           className="m-tabs"
           aria-label="App sections"
-          style={{ position: 'sticky', bottom: 0, gridTemplateColumns: 'repeat(' + TABS.length + ', 1fr)' }}
+          style={{ position: 'sticky', bottom: 0, gridTemplateColumns: 'repeat(' + tabs.length + ', 1fr)' }}
         >
-          {TABS.map((tab) => {
-            const on = tab.href === '/m' ? pathname === '/m' || pathname.startsWith('/m/job') : pathname === tab.href;
+          {tabs.map((tab) => {
+            const on =
+              tab.href === '/m'
+                ? pathname === '/m' || pathname.startsWith('/m/job')
+                : pathname === tab.href || pathname.startsWith(tab.href + '/');
             return (
               <a
                 key={tab.href}

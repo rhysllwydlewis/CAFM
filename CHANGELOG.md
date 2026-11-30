@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- The phone app has a Rounds tab. Open your building round walks or start one, and see each stop as a card with its time, with the app's bottom tabs underneath.
 - A compliance certificate has its own page, where you keep its scan or photo as evidence. The compliance matrix shows how many requirements have no evidence kept, and the evidence pack export says how many files each newest certificate has.
 - A building round walk shows a progress bar and the time each stop was recorded.
 - Starting an inspection and adding an inspection schedule now let you choose an asset in the place and who it is given to.

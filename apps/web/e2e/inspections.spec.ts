@@ -273,3 +273,102 @@ test('keeps a stop scanned without signal and sends it when the connection retur
   await expect(page.locator('.badge', { hasText: 'Scanned' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Finish walk' })).toBeEnabled();
 });
+
+test('walks a building round in the phone layout, with the Rounds tab under it', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/inspections/rounds/new');
+  const name = 'Phone walk ' + randomUUID().slice(0, 8);
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Stops, one per line').fill('Plant room\nFront gate');
+  await page.getByRole('button', { name: 'Add round' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  const code = (await page
+    .getByText(/fmstead:chk:/)
+    .first()
+    .textContent())!
+    .replace(/.*fmstead:chk:/, '')
+    .trim();
+
+  await page.goto('/m/rounds');
+  await expect(page.getByRole('heading', { level: 1, name: 'Building rounds' })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'App sections' }).getByRole('link', { name: 'Rounds' }),
+  ).toHaveAttribute('aria-current', 'page');
+  await assertAccessible(page);
+  await page.locator('.m-card', { hasText: name }).getByRole('button', { name: 'Start walk' }).click();
+
+  await expect(page).toHaveURL(/\/m\/rounds\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  const stops = page.getByRole('list').filter({ has: page.getByText('Plant room') });
+  await expect(stops.getByRole('listitem')).toHaveCount(2);
+  await expect(stops.getByText('Not yet')).toHaveCount(2);
+  await expect(
+    page.getByRole('navigation', { name: 'App sections' }).getByRole('link', { name: 'Rounds' }),
+  ).toHaveAttribute('aria-current', 'page');
+
+  await page.getByLabel('Label code').fill(code);
+  await page.getByRole('button', { name: 'Record stop' }).click();
+  await expect(page.getByText('Stop recorded.')).toBeVisible();
+  await expect(stops.getByText('Not yet')).toHaveCount(1);
+  await expect(stops.locator('time')).toHaveCount(1);
+  await assertAccessible(page);
+
+  // The pages hold the organisation's records, so the phone's offline cache must never keep them (sign-out cannot
+  // clear it). The app shell is kept, which shows the cache is working.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const paths: string[] = [];
+        for (const key of await caches.keys()) {
+          for (const request of await (await caches.open(key)).keys()) paths.push(new URL(request.url).pathname);
+        }
+        return paths;
+      }),
+    )
+    .toContain('/m');
+  const kept = await page.evaluate(async () => {
+    const paths: string[] = [];
+    for (const key of await caches.keys()) {
+      for (const request of await (await caches.open(key)).keys()) paths.push(new URL(request.url).pathname);
+    }
+    return paths;
+  });
+  expect(kept.filter((path) => path.startsWith('/m/rounds'))).toEqual([]);
+
+  // The open walk is listed again on the phone's rounds list, to carry on from.
+  await page.goto('/m/rounds');
+  await expect(page.getByRole('link', { name: new RegExp(name) })).toContainText('1 of 2 checkpoints');
+});
+
+test('offers a technician only the rounds they may start, and gives a requester no Rounds tab', async ({ page }) => {
+  await signInAs(page, 'manager');
+  const manager = (await (await page.request.get('/api/inspections/rounds/assignees')).json()).find(
+    (person: { name: string }) => person.name === 'Morgan Ellis',
+  );
+  const place = (await (await page.request.get('/api/locations?limit=1')).json()).items[0].id;
+  const suffix = randomUUID().slice(0, 8);
+  const make = (name: string, assigneeId?: string) =>
+    page.request.post('/api/inspections/rounds', {
+      data: { name, locationId: place, assigneeId, checkpoints: [{ label: 'Gate', required: true }] },
+    });
+  expect((await make('Managers only ' + suffix, manager.id)).status()).toBe(201);
+  expect((await make('Anyone ' + suffix)).status()).toBe(201);
+
+  await signInAs(page, 'technician');
+  await page.goto('/m/rounds');
+  await expect(
+    page.getByRole('navigation', { name: 'App sections' }).getByRole('link', { name: 'Rounds' }),
+  ).toBeVisible();
+  await expect(
+    page.locator('.m-card', { hasText: 'Anyone ' + suffix }).getByRole('button', { name: 'Start walk' }),
+  ).toBeVisible();
+  // Starting a round given to someone else is refused by the server, so it is not offered.
+  await expect(page.getByText('Managers only ' + suffix)).toHaveCount(0);
+
+  await signInAs(page, 'requester');
+  await page.goto('/m/rounds');
+  await expect(page).toHaveURL(/\/m$/);
+  await expect(
+    page.getByRole('navigation', { name: 'App sections' }).getByRole('link', { name: 'Rounds' }),
+  ).toHaveCount(0);
+});

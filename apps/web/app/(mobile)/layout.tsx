@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
+import { can, feature } from '@fmstead/shared';
 import { currentUser } from '@/lib/session';
 import { ImpersonationBanner } from '../(app)/shell/impersonation-banner';
 import { MobileShell } from './m/mobile-shell';
@@ -22,7 +23,10 @@ export default async function MobileLayout({ children }: { children: ReactNode }
   // If two-step set-up is also due, it comes after the password.
   if (user.mfaSetupRequired) redirect('/mfa-setup');
   return (
-    <MobileShell membershipId={user.membershipId}>
+    <MobileShell
+      membershipId={user.membershipId}
+      rounds={feature(user.entitlements, 'compliance') && can(user, 'inspections.read')}
+    >
       {user.impersonation && <ImpersonationBanner viewing={user.name} {...user.impersonation} />}
       {children}
     </MobileShell>
