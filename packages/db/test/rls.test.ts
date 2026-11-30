@@ -591,6 +591,17 @@ it('isolates checklists, sign-offs and job photos and refuses answers the API ne
     /record_attachment_caption_valid/,
   );
   await expect(file({ requestId: randomUUID(), phase: 'before' })).rejects.toThrow(/record_attachment_/);
+  // An inspection's file names the question it answers, and only an inspection's file does.
+  await expect(file({ inspectionId: randomUUID() })).rejects.toThrow(/record_attachment_inspection_item_check/);
+  await expect(file({ workOrderId: boilerJob, inspectionItemKey: 'doors' })).rejects.toThrow(
+    /record_attachment_inspection_item_check/,
+  );
+  await expect(file({ inspectionId: randomUUID(), inspectionItemKey: 'k'.repeat(41) })).rejects.toThrow(
+    /record_attachment_inspection_item_check/,
+  );
+  await expect(
+    file({ workOrderId: boilerJob, inspectionId: randomUUID(), inspectionItemKey: 'doors' }),
+  ).rejects.toThrow(/record_attachment_parent_check/);
 });
 
 it('isolates planned maintenance and refuses schedules the API never produces', async () => {
@@ -1236,13 +1247,16 @@ it('isolates inspection forms, inspections and answers and refuses rows the API 
     await expect(inspect(demo, { status: 'completed' })).rejects.toThrow(/inspection_completed_valid/);
     const row = await inspect(demo);
     expect(await withTenant(db, starter, (tx) => tx.inspection.count())).toBe(0);
-    await expect(
-      withTenant(db, demo, (tx) =>
-        tx.inspectionAnswer.create({
-          data: { tenantId: demo, inspectionId: row.id, itemKey: 'a', value: 'maybe', answeredById: randomUUID() },
-        }),
-      ),
-    ).rejects.toThrow(/inspection_answer_value_valid/);
+    // The API checks an answer against its question, so the column only holds a short, non-empty value.
+    for (const value of ['', 'x'.repeat(61)]) {
+      await expect(
+        withTenant(db, demo, (tx) =>
+          tx.inspectionAnswer.create({
+            data: { tenantId: demo, inspectionId: row.id, itemKey: 'a', value, answeredById: randomUUID() },
+          }),
+        ),
+      ).rejects.toThrow(/inspection_answer_value_valid/);
+    }
   } finally {
     await withTenant(db, demo, async (tx) => {
       await tx.inspection.deleteMany({ where: { templateId: form.id } });

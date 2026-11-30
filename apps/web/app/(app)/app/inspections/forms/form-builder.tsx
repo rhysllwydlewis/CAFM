@@ -3,11 +3,13 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, TextInput } from '@fmstead/ui';
-import { INSPECTION_ITEM_KINDS, type InspectionItem, type InspectionSection } from '@fmstead/shared';
+import { type InspectionItem, type InspectionSection } from '@fmstead/shared';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
 import styles from '../inspections.module.css';
 
+// The kinds this form offers. The other kinds the API accepts come with the three-pane builder.
 const KIND_LABELS = { pass_fail: 'Pass or fail', yes_no: 'Yes or no', number: 'A number', text: 'A note' } as const;
+const KINDS = Object.keys(KIND_LABELS) as (keyof typeof KIND_LABELS)[];
 
 type Template = {
   id: string;
@@ -196,7 +198,7 @@ export function FormBuilder({ template }: { template?: Template }) {
                   value={item.kind}
                   onChange={(event) => editItem(s, i, { kind: event.target.value as InspectionItem['kind'] })}
                 >
-                  {INSPECTION_ITEM_KINDS.map((kind) => (
+                  {KINDS.map((kind) => (
                     <option key={kind} value={kind}>
                       {KIND_LABELS[kind]}
                     </option>

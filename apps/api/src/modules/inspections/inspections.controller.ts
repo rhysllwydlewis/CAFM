@@ -20,10 +20,16 @@ import {
   createInspectionSchema,
   INSPECTION_ACTION_DUE_DAYS,
   INSPECTION_STATUSES,
+  inspectionItemAnswers,
+  isFileKind,
+  isNumberKind,
   localDate,
   saveInspectionAnswersSchema,
   scoreInspection,
+  type AttachmentItem,
+  type InspectionActionPriority,
   type InspectionItem,
+  type InspectionRule,
   type InspectionScoring,
   type InspectionSection,
 } from '@fmstead/shared';
@@ -111,7 +117,24 @@ export class InspectionsController {
         },
       });
       if (!row) throw missingInspection();
-      return { ...toInspection(row, row.answers), actions: row.actions.map((a) => toAction(a)) };
+      // The photos and signatures kept for each question, so the screen can show and remove them.
+      const kept = await tx.recordAttachment.findMany({
+        where: { tenantId, inspectionId: id },
+        select: {
+          id: true,
+          filename: true,
+          mediaType: true,
+          byteLength: true,
+          createdAt: true,
+          inspectionItemKey: true,
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      const files: Record<string, AttachmentItem[]> = {};
+      for (const { inspectionItemKey, createdAt, ...file } of kept) {
+        (files[inspectionItemKey!] ??= []).push({ ...file, createdAt: createdAt.toISOString() });
+      }
+      return { ...toInspection(row, row.answers), files, actions: row.actions.map((a) => toAction(a)) };
     });
   }
 
@@ -182,7 +205,7 @@ export class InspectionsController {
       for (const answer of input.answers) {
         const item = items.get(answer.key);
         if (!item) throw new UnprocessableEntityException(`There is no question ${answer.key} on this form.`);
-        checkAnswer(item, answer.value ?? null, answer.number ?? null);
+        checkAnswer(item, answer.value ?? null, answer.number ?? null, answer.note ?? null);
       }
       const existing = new Map(
         (await tx.inspectionAnswer.findMany({ where: { tenantId, inspectionId: id } })).map((a) => [a.itemKey, a]),
@@ -250,6 +273,11 @@ export class InspectionsController {
       const tenantId = auth.membership!.tenantId;
       const row = await this.open(tx, auth, id, input.version);
       const answers = await tx.inspectionAnswer.findMany({ where: { tenantId, inspectionId: id } });
+      const kept = await tx.recordAttachment.findMany({
+        where: { tenantId, inspectionId: id },
+        select: { inspectionItemKey: true },
+        distinct: ['inspectionItemKey'],
+      });
       const score = scoreInspection(
         row.sections as unknown as InspectionSection[],
         answers.map((a) => ({
@@ -260,11 +288,12 @@ export class InspectionsController {
         })),
         row.scoring as InspectionScoring,
         row.passMarkPercent,
+        new Set(kept.map((file) => file.inspectionItemKey!)),
       );
       if (score.missing.length) {
         throw new UnprocessableEntityException({
           code: 'inspection_incomplete',
-          message: 'Answer every required question, and add a note to each failed question that needs one.',
+          message: 'Answer every required question, and add the note or photo that an answer needs.',
           missing: score.missing,
         });
       }
@@ -287,6 +316,20 @@ export class InspectionsController {
         row.sections as unknown as InspectionSection[],
         answers,
         score.failed,
+        score.ruled,
+      );
+      const notified = await notifyRules(
+        tx,
+        {
+          tenantId,
+          inspectionId: id,
+          number: row.number,
+          templateName: row.templateName,
+          locationId: row.locationId,
+          completedById: auth.membership!.id,
+        },
+        row.sections as unknown as InspectionSection[],
+        score.ruled,
       );
       await audit(
         tx,
@@ -301,6 +344,7 @@ export class InspectionsController {
             scorePercent: score.percent,
             failed: score.failed.length,
             actionsRaised: raised,
+            notified,
           },
         },
         req.ip,
@@ -346,27 +390,37 @@ export class InspectionsController {
   }
 }
 
-function checkAnswer(item: InspectionItem, value: string | null, number: number | null) {
-  if (item.kind === 'number') {
-    if (value !== null) throw new UnprocessableEntityException(`${item.label} takes a number.`);
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Whether what was recorded is something this kind of question can hold. */
+function checkAnswer(item: InspectionItem, value: string | null, number: number | null, note: string | null) {
+  const refuse = (message: string) => {
+    throw new UnprocessableEntityException(`${item.label} ${message}`);
+  };
+  if (isNumberKind(item.kind)) {
+    if (value !== null) refuse('takes a number.');
     return;
   }
-  if (item.kind === 'text') {
-    if (value !== null || number !== null) throw new UnprocessableEntityException(`${item.label} takes a note only.`);
+  if (item.kind === 'text' || item.kind === 'asset_scan' || item.kind === 'date' || isFileKind(item.kind)) {
+    if (value !== null || number !== null)
+      refuse(isFileKind(item.kind) ? 'takes a photo, not an answer.' : 'takes a note only.');
+    if (item.kind === 'date' && note) {
+      const real = ISO_DAY.test(note) && new Date(`${note}T00:00:00Z`).toISOString().slice(0, 10) === note;
+      if (!real) refuse('takes a real date, such as 2026-12-01.');
+    }
     return;
   }
-  if (number !== null) throw new UnprocessableEntityException(`${item.label} does not take a number.`);
-  const allowed = item.kind === 'pass_fail' ? ['pass', 'fail'] : ['yes', 'no'];
-  if (item.allowNa) allowed.push('na');
-  if (value !== null && !allowed.includes(value)) {
-    throw new UnprocessableEntityException(`${item.label} accepts: ${allowed.join(', ')}.`);
+  if (number !== null) refuse('does not take a number.');
+  if (value !== null && !inspectionItemAnswers(item).includes(value)) {
+    refuse(`accepts: ${inspectionItemAnswers(item).join(', ')}.`);
   }
 }
 
 /**
- * Raises an action for each failed question, due in the days allowed for a medium priority, with the note the
- * inspector wrote as its description. A question that already has one (added by hand before completing) is left
- * alone. Returns how many were raised.
+ * Raises an action for each failed question, and for each answer a rule says to raise one for. A failure is due in
+ * the days for a medium priority unless its rule gives another, and the note the inspector wrote is the action's
+ * description (after the rule's category, if it has one). A question that already has one (added by hand before
+ * completing) is left alone. Returns how many were raised.
  */
 async function raiseActions(
   tx: Tx,
@@ -374,26 +428,85 @@ async function raiseActions(
   sections: InspectionSection[],
   answers: { itemKey: string; note: string | null }[],
   failed: string[],
+  ruled: { key: string; rule: InspectionRule }[],
 ): Promise<number> {
-  if (!failed.length) return 0;
   const { tenantId, inspectionId, memberId } = input;
+  const raise = new Map<string, { priority: InspectionActionPriority; category?: string }>(
+    failed.map((key) => [key, { priority: 'medium' }]),
+  );
+  for (const { key, rule } of ruled) if (rule.raise) raise.set(key, rule.raise);
+  if (!raise.size) return 0;
   const labels = new Map(sections.flatMap((section) => section.items).map((item) => [item.key, item.label]));
   const notes = new Map(answers.map((answer) => [answer.itemKey, answer.note]));
-  const dueOn = new Date(
-    `${addDays(localDate(new Date(), INSPECTION_TIME_ZONE), INSPECTION_ACTION_DUE_DAYS.medium)}T00:00:00Z`,
-  );
+  const today = localDate(new Date(), INSPECTION_TIME_ZONE);
   const { count } = await tx.inspectionAction.createMany({
-    data: failed.map((key) => ({
+    data: [...raise].map(([key, { priority, category }]) => ({
       tenantId,
       inspectionId,
       itemKey: key,
       title: `Put right: ${labels.get(key) ?? key}`.slice(0, 200),
-      description: notes.get(key) ?? null,
-      priority: 'medium',
-      dueOn,
+      description: [category ? `Category: ${category}.` : '', notes.get(key) ?? ''].filter(Boolean).join(' ') || null,
+      priority,
+      dueOn: new Date(`${addDays(today, INSPECTION_ACTION_DUE_DAYS[priority])}T00:00:00Z`),
       createdById: memberId,
     })),
     skipDuplicates: true,
   });
   return count;
+}
+
+/**
+ * Tells the people who manage inspections, and can see the place, about each answer whose rule says to notify.
+ * The person who completed it is left out, having just seen it. Returns how many notices were made.
+ */
+async function notifyRules(
+  tx: Tx,
+  input: {
+    tenantId: string;
+    inspectionId: string;
+    number: string;
+    templateName: string;
+    locationId: string;
+    completedById: string;
+  },
+  sections: InspectionSection[],
+  ruled: { key: string; rule: InspectionRule }[],
+): Promise<number> {
+  const hits = ruled.filter(({ rule }) => rule.notify);
+  if (!hits.length) return 0;
+  const { tenantId, inspectionId } = input;
+  const members = await tx.membership.findMany({
+    where: { tenantId, status: 'active', id: { not: input.completedById } },
+    include: { tenant: true, account: { select: { email: true } } },
+  });
+  const recipients: typeof members = [];
+  for (const member of members) {
+    const access = await loadAccess(tx, tenantId, member.role, member.tenant.plan);
+    if (!access.permissions.has('inspections.manage')) continue;
+    const sees = await tx.location.findFirst({
+      where: { ...scopedLocations(member, access.scope), id: input.locationId },
+      select: { id: true },
+    });
+    if (sees) recipients.push(member);
+  }
+  if (!recipients.length) return 0;
+  const labels = new Map(sections.flatMap((section) => section.items).map((item) => [item.key, item.label]));
+  const location = await tx.location.findFirst({ where: { tenantId, id: input.locationId }, select: { name: true } });
+  const data = hits.flatMap(({ key, rule }) =>
+    recipients.map((member) => ({
+      tenantId,
+      recipientId: member.id,
+      recipientEmail: member.account.email,
+      eventKey: `inspection.rule:${inspectionId}:${key}:${member.id}`,
+      title: 'An inspection needs attention',
+      body: `${input.number} (${input.templateName}) at ${location?.name ?? 'a place you manage'}: "${labels.get(key) ?? key}" was answered "${rule.when === 'out_of_range' ? 'outside its range' : rule.when}".`,
+    })),
+  );
+  const created = await tx.notification.createManyAndReturn({ data, skipDuplicates: true, select: { id: true } });
+  if (created.length) {
+    await tx.outboxMessage.createMany({
+      data: created.map(({ id }) => ({ tenantId, topic: 'notification.deliver', payload: { notificationId: id } })),
+    });
+  }
+  return created.length;
 }
