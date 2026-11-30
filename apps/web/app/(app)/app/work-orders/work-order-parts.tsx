@@ -7,15 +7,7 @@ import {
 } from '@fmstead/shared';
 import { requestTime } from '@/lib/helpdesk-format';
 
-export const PRIORITY_LABELS = ['Emergency', 'Urgent', 'Routine', 'Planned'];
-
-export function PriorityBadge({ priority }: { priority: number }) {
-  return (
-    <span className={'badge ' + (priority === 1 ? 'danger' : priority === 2 ? 'warning' : '')}>
-      P{priority} {PRIORITY_LABELS[priority - 1]}
-    </span>
-  );
-}
+export { PriorityBadge } from '@/components/priority-names';
 
 export function StatusBadge({ item }: { item: Pick<WorkOrderSummary, 'status' | 'pauseReason'> }) {
   const { status } = item;

@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@fmstead/ui';
-import { CONTRACT_PRIORITIES, CONTRACT_PRIORITY_LABELS, type ContractSlaRow } from '@fmstead/shared';
+import { CONTRACT_PRIORITIES, type ContractSlaRow } from '@fmstead/shared';
+import { usePriorityName } from '@/components/priority-names';
 import styles from './contracts.module.css';
 
 type Unit = 'min' | 'h' | 'd';
@@ -49,6 +50,7 @@ const minutes = (value: { amount: string; unit: Unit }) => {
 /** The times a contract promises for each priority. A priority left unset keeps the organisation's own times. */
 export function ServiceLevelsEditor({ id, version, rows }: { id: string; version: number; rows: ContractSlaRow[] }) {
   const router = useRouter();
+  const priorityName = usePriorityName();
   const [state, setState] = useState<Record<number, RowState>>(() =>
     Object.fromEntries(
       CONTRACT_PRIORITIES.map((priority) => {
@@ -83,13 +85,13 @@ export function ServiceLevelsEditor({ id, version, rows }: { id: string; version
       if (!row.set) continue;
       const [respondMinutes, attendMinutes, fixMinutes] = [minutes(row.respond), minutes(row.attend), minutes(row.fix)];
       if (respondMinutes === null || attendMinutes === null || fixMinutes === null) {
-        return setProblem(`${CONTRACT_PRIORITY_LABELS[priority]}: enter each time as a number above zero.`);
+        return setProblem(`${priorityName(priority)}: enter each time as a number above zero.`);
       }
       if (attendMinutes < respondMinutes) {
-        return setProblem(`${CONTRACT_PRIORITY_LABELS[priority]}: attending can’t be due before responding.`);
+        return setProblem(`${priorityName(priority)}: attending can’t be due before responding.`);
       }
       if (fixMinutes < attendMinutes) {
-        return setProblem(`${CONTRACT_PRIORITY_LABELS[priority]}: a fix can’t be due before attending.`);
+        return setProblem(`${priorityName(priority)}: a fix can’t be due before attending.`);
       }
       payload.push({ priority, respondMinutes, attendMinutes, fixMinutes, businessHours: row.businessHours });
     }
@@ -120,7 +122,7 @@ export function ServiceLevelsEditor({ id, version, rows }: { id: string; version
       <div className={styles.levels}>
         {CONTRACT_PRIORITIES.map((priority) => {
           const row = state[priority]!;
-          const name = CONTRACT_PRIORITY_LABELS[priority]!;
+          const name = priorityName(priority);
           return (
             <fieldset className={styles.level} key={priority}>
               <legend className="sr-only">{name}</legend>

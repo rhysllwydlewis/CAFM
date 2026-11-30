@@ -135,3 +135,38 @@ test('keeps contracts from people who cannot see them', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Add a contract' })).toHaveCount(0);
   expect((await page.goto('/app/contracts/new'))?.status()).toBe(404);
 });
+
+test('shows the priority names an organisation has chosen, in contracts and in work orders', async ({ page }) => {
+  await signInAs(page, 'admin');
+  await page.goto('/app/admin/terminology');
+  const box = page.getByLabel('Your name for P1 Emergency');
+  try {
+    await box.fill('Category A: 2 hour');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Terminology saved.')).toBeVisible();
+
+    await page.goto('/app/contracts');
+    await page
+      .getByRole('region', { name: 'Contracts' })
+      .getByRole('link', { name: 'Total FM: Riverside Academy Trust' })
+      .click();
+    const levels = page.getByRole('region', { name: 'Service levels' });
+    await expect(levels.getByRole('cell', { name: 'Category A: 2 hour' })).toBeVisible();
+    await expect(levels.getByRole('cell', { name: 'P2 Urgent' })).toBeVisible();
+    await page.getByRole('link', { name: 'Edit service levels' }).click();
+    await expect(page.getByLabel('Respond within for Category A: 2 hour', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Terminology' })).toBeVisible();
+
+    await page.goto('/app/work-orders');
+    await expect(page.getByLabel('Priority').first().locator('option', { hasText: 'Category A: 2 hour' })).toHaveCount(
+      1,
+    );
+  } finally {
+    await page.goto('/app/admin/terminology');
+    await page.getByLabel('Your name for P1 Emergency').fill('');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Terminology saved.')).toBeVisible();
+  }
+  await page.goto('/app/work-orders');
+  await expect(page.getByLabel('Priority').first().locator('option', { hasText: 'P1 Emergency' })).toHaveCount(1);
+});

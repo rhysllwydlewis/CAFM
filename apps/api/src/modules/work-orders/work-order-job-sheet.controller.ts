@@ -28,7 +28,8 @@ import type { AuthContext } from '../../core/session';
 import { AttachmentsService } from '../attachments/attachments.service';
 import { renderJobSheet, type JobSheetData } from './job-sheet';
 import { readChecklists } from './work-order-checklists';
-import { PRIORITY_NAMES, getWorkOrder } from './work-order-records';
+import { priorityNameFor } from '../../core/priority-names';
+import { getWorkOrder } from './work-order-records';
 import { withWorkOrderWrite } from './work-order-scope';
 
 /** Photos are drawn into the sheet only when small enough that the file stays easy to email. */
@@ -156,7 +157,7 @@ export class WorkOrderJobSheetController {
       number: job.number,
       title: job.title,
       description: job.description,
-      priority: `P${job.priority} ${PRIORITY_NAMES[job.priority - 1] ?? ''}`.trim(),
+      priority: await withTenant(this.db, tenantId, (tx) => priorityNameFor(tx, tenantId, job.priority)),
       status: WORK_ORDER_STATUS_LABELS[job.status as keyof typeof WORK_ORDER_STATUS_LABELS],
       raisedAt: job.createdAt,
       raisedBy: job.createdBy?.account.name ?? null,

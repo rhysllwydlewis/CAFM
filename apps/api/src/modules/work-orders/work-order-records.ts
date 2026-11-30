@@ -36,7 +36,6 @@ export const workOrderRelations = {
 } satisfies Prisma.WorkOrderInclude;
 export type WorkOrderRow = Prisma.WorkOrderGetPayload<{ include: typeof workOrderRelations }>;
 
-export const PRIORITY_NAMES = ['Emergency', 'Urgent', 'Routine', 'Planned'];
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
 export async function getWorkOrder(tx: Tx, auth: AuthContext, id: string): Promise<WorkOrderRow> {

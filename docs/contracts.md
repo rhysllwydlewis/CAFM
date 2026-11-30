@@ -19,9 +19,11 @@ Contracts the organisation holds, with a client or with a supplier, and the serv
 - a scope, who looks after it (an active member), and who to call when a service level is missed.
 - **documents**: the signed copy, variations and letters, kept at `/api/contracts/:id/attachments` like other files (images and PDF, up to 8 MB, scanned).
 
-Where a contract stands is worked out from its status and dates, never stored: *Draft*, *Not started*, *Active*, *Ending soon* (inside its notice period), *Ended* (past its end date) or *Terminated*.
+Where a contract stands is worked out from its status and dates, never stored: _Draft_, _Not started_, _Active_, _Ending soon_ (inside its notice period), _Ended_ (past its end date) or _Terminated_.
 
 ## Service levels
+
+The four priorities are called "P1 Emergency", "P2 Urgent", "P3 Routine" and "P4 Planned" until an organisation names them in its own words. Under **Administration → Terminology** (the `settings.manage` permission: Administrator and Super User) each priority has a name of its own, such as "Category A" or "Priority 1: 2 hour response", to match its policies and contracts. The names belong to the organisation, not to one contract, so they are not edited on a contract's page (the service levels page links to Terminology for people who may change them). The name is used wherever the priority shows: contract service levels, the work order and Helpdesk lists, the planned maintenance forms, and the job sheet and contractor emails.
 
 `PUT /api/contracts/:id/service-levels` sets the times the contract promises for each of the four priorities: respond, attend and fix, in minutes, with whether the clock runs in each site's opening hours or round the clock. Attending can't be due before responding, and a fix can't be due before attending. A priority left out is not set.
 

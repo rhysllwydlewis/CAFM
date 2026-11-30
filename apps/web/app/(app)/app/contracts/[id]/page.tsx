@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import {
   can,
   CONTRACT_KIND_LABELS,
-  CONTRACT_PRIORITY_LABELS,
   CONTRACT_STATE_LABELS,
   feature,
   localDate,
@@ -15,6 +14,7 @@ import {
 import { Icon } from '@fmstead/ui';
 import { AttachmentPanel } from '@/components/attachment-panel';
 import { contractDetail, contractFiles } from '@/lib/contracts';
+import { priorityNames } from '@/lib/terms';
 import { contractMoney, contractMoneyShort, daysText, stateBadge } from '@/lib/contracts-format';
 import { longDay } from '@/lib/ppm-format';
 import { currentUser } from '@/lib/session';
@@ -30,7 +30,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const contract = await contractDetail(id);
   if (!contract) notFound();
-  const files = await contractFiles(id);
+  const [files, names] = await Promise.all([contractFiles(id), priorityNames()]);
   const manage = can(user, 'contracts.manage') && contract.status !== 'terminated';
   const today = localDate(new Date(), UK_TIME_ZONE);
   const running = contract.state === 'active' || contract.state === 'ending';
@@ -133,7 +133,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
               <tbody>
                 {contract.slas.map((sla) => (
                   <tr key={sla.id}>
-                    <td className={styles.priority}>{CONTRACT_PRIORITY_LABELS[sla.priority]}</td>
+                    <td className={styles.priority}>{names[sla.priority]}</td>
                     <td>{minutesText(sla.respondMinutes)}</td>
                     <td>{minutesText(sla.attendMinutes)}</td>
                     <td>{minutesText(sla.fixMinutes)}</td>

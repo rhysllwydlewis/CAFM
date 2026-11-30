@@ -22,7 +22,16 @@ export default async function ServiceLevelsPage({ params }: { params: Promise<{ 
             <Link href={`/app/contracts/${contract.id}`}>{contract.name}</Link>
           </p>
           <h1 className="page-title">Service levels</h1>
-          <p className="page-sub">The times this contract promises for each priority.</p>
+          <p className="page-sub">
+            The times this contract promises for each priority.
+            {can(user, 'settings.manage') && (
+              <>
+                {' '}
+                The priority names are the organisation’s own and are changed in{' '}
+                <Link href="/app/admin/terminology">Terminology</Link>.
+              </>
+            )}
+          </p>
         </div>
       </div>
       <section className="card">

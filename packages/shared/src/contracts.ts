@@ -39,6 +39,7 @@ export const CONTRACT_STATE_LABELS: Record<ContractState, string> = {
 
 /** The four priorities of the organisation's matrix, most urgent first. */
 export const CONTRACT_PRIORITIES = [1, 2, 3, 4] as const;
+/** The standard names. An organisation can use its own (`priorityName`). */
 export const CONTRACT_PRIORITY_LABELS: Record<number, string> = {
   1: 'P1 Emergency',
   2: 'P2 Urgent',
