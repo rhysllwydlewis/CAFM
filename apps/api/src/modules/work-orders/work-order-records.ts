@@ -32,7 +32,12 @@ export const workOrderRelations = {
   ppmScheduleAsset: { select: { schedule: { select: { id: true, number: true } } } },
   contract: { select: { id: true, number: true, name: true } },
   // The contractor the job is with now: the most recent link that has not been withdrawn.
-  contractors: { where: { revokedAt: null }, orderBy: [{ createdAt: 'desc' as const }], take: 1 },
+  contractors: {
+    where: { revokedAt: null },
+    orderBy: [{ createdAt: 'desc' as const }],
+    take: 1,
+    include: { company: { select: { id: true, number: true } } },
+  },
 } satisfies Prisma.WorkOrderInclude;
 export type WorkOrderRow = Prisma.WorkOrderGetPayload<{ include: typeof workOrderRelations }>;
 
@@ -123,6 +128,7 @@ export async function workOrderDetail(
           email: row.contractors[0].email,
           expiresAt: row.contractors[0].expiresAt.toISOString(),
           lastUsedAt: iso(row.contractors[0].lastUsedAt),
+          company: row.contractors[0].company,
         }
       : null,
     customFields: [...fields.values()].flatMap((definition) => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, Checkbox, Field, TextInput } from '@fmstead/ui';
 import {
@@ -30,17 +31,21 @@ export function WorkOrderActions({
   canEdit,
   canAssign,
   canNote,
+  companies = [],
 }: {
   record: WorkOrderRecord;
   canEdit: boolean;
   canAssign: boolean;
   canNote: boolean;
+  companies?: { id: string; name: string; hasEmail: boolean }[];
 }) {
   const router = useRouter();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<WorkOrderStatus | ''>('');
   const [reason, setReason] = useState<WorkOrderPauseReason | ''>('');
+  const [company, setCompany] = useState(record.contractor?.company?.id ?? '');
+  const chosen = companies.find((item) => item.id === company);
   const [assignee, setAssignee] = useState(
     record.assigneeId && record.assigneeName ? { id: record.assigneeId, name: record.assigneeName } : null,
   );
@@ -162,7 +167,13 @@ export function WorkOrderActions({
           </h3>
           {record.contractor && (
             <p className="sm">
-              With {record.contractor.name} ({record.contractor.email}).{' '}
+              With{' '}
+              {record.contractor.company ? (
+                <Link href={`/app/contractors/${record.contractor.company.id}`}>{record.contractor.name}</Link>
+              ) : (
+                record.contractor.name
+              )}{' '}
+              ({record.contractor.email}).{' '}
               {new Date(record.contractor.expiresAt).getTime() <= Date.now()
                 ? 'Their link expired on ' + requestTime(record.contractor.expiresAt) + '. Send it again to renew it'
                 : 'Their link works until ' + requestTime(record.contractor.expiresAt)}
@@ -177,28 +188,47 @@ export function WorkOrderActions({
                 void submit(event, (data) =>
                   helpdeskWrite(base + '/contractor', {
                     version: record.version,
-                    name: data.get('contractorName'),
-                    email: data.get('contractorEmail'),
+                    ...(company ? { contractorId: company } : {}),
+                    ...(String(data.get('contractorName') ?? '').trim() ? { name: data.get('contractorName') } : {}),
+                    ...(String(data.get('contractorEmail') ?? '').trim() ? { email: data.get('contractorEmail') } : {}),
                   }),
                 )
               }
             >
-              <Field label="Contractor name" htmlFor="wo-contractor-name">
+              {companies.length > 0 && (
+                <Field label="Contractor from the directory" htmlFor="wo-contractor-company">
+                  <select
+                    id="wo-contractor-company"
+                    className={styles.control}
+                    value={company}
+                    onChange={(event) => setCompany(event.target.value)}
+                  >
+                    <option value="">Someone else (give a name and email below)</option>
+                    {companies.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                        {item.hasEmail ? '' : ' (no contact email)'}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              <Field label={chosen ? 'Contractor name (optional)' : 'Contractor name'} htmlFor="wo-contractor-name">
                 <TextInput
                   id="wo-contractor-name"
                   name="contractorName"
-                  defaultValue={record.contractor?.name}
-                  required
+                  defaultValue={record.contractor?.company ? undefined : record.contractor?.name}
+                  required={!chosen}
                   maxLength={120}
                 />
               </Field>
-              <Field label="Contractor email" htmlFor="wo-contractor-email">
+              <Field label={chosen ? 'Send to (optional)' : 'Contractor email'} htmlFor="wo-contractor-email">
                 <TextInput
                   id="wo-contractor-email"
                   name="contractorEmail"
                   type="email"
-                  defaultValue={record.contractor?.email}
-                  required
+                  defaultValue={record.contractor?.company ? undefined : record.contractor?.email}
+                  required={!chosen}
                   maxLength={254}
                 />
               </Field>

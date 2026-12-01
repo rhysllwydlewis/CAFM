@@ -157,7 +157,7 @@ export const NAV: NavSection[] = [
         'contractor',
         '2A',
         'Contractor companies, their people and their insurances.',
-        'work_orders.read',
+        'contractors.read',
         'contractors',
       ),
       m(

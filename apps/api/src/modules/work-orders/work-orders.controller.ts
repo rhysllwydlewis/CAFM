@@ -669,6 +669,8 @@ export class WorkOrdersController {
         include: workOrderRelations,
         data: {
           assigneeId: input.assigneeId,
+          // The job is no longer with the contractor company it was sent to.
+          ...(input.assigneeId && before.contractors[0] ? { contractorId: null } : {}),
           status,
           firstResponseAt: before.firstResponseAt ?? now,
           version: { increment: 1 },

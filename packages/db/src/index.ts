@@ -11,6 +11,8 @@ export { resetDemo, type DemoResetResult } from './demo-reset';
 export { seed, seedRoles } from './seed';
 export { seedCompliance } from './seed-compliance';
 export { seedContracts } from './seed-contracts';
+export { seedContractors } from './seed-contractors';
+export { announceContractorChanges, evaluateContractors, type ContractorStatusChange } from './contractor-compliance';
 export { nextNumber } from './numbering';
 export { eligibleTechnician, JOB_LICENCES } from './eligibility';
 export { generateComplianceJobs, type ComplianceGenerateResult } from './compliance-generator';

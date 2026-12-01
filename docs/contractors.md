@@ -1,0 +1,52 @@
+# Contractors
+
+The directory of outside companies an organisation uses to do work, their insurance and accreditations, and the checks that keep a contractor who is out of date from being given jobs. This guide covers contractor companies, their documents, approval and suspension, and sending a job to a company from the directory. The contractor portal, quotes, site sign-in and scorecards are separate parts of P2A-03 and aren't built yet.
+
+## Who can see them
+
+- `contractors.read` (FM Manager, Finance, Executive, Auditor, and the Administrator and Super User roles) sees contractors. `contractors.manage` (FM Manager, Administrator, Super User) adds and changes them, approves and suspends them, manages their documents and people.
+- `contractors.banking` (Finance, Administrator, Super User) sees and changes bank details. Nobody else is sent them, and the contractor's own record only says whether details are held. The profile doesn't load them until someone chooses "Show bank details". Every view and every change is written to the audit log, and the details themselves never are. They are encrypted with `MFA_ENCRYPTION_KEY` (the same key as two-step secrets), so changing that key means entering them again; a set that can no longer be read says so.
+- The plan needs the `contractors` feature (Professional and above). A lower plan gets a refusal that names the feature.
+- Contractors belong to the organisation, so one organisation never sees another's.
+
+## The directory
+
+A contractor has a number (`CTR-0001`), a name (each name once, ignoring case), trades and areas covered, a contact (name, email, phone), an address, company and VAT numbers, hourly rates (ordinary and out of hours, in whole minor units of its currency), payment terms in days, a preferred-supplier flag and notes. `GET /api/contractors` lists them with filters for words in the name, the number or a trade (any part of it, ignoring case), status, trade, area and preferred, with the trades and areas in use so the filters can offer them, and the number of contractors in each status.
+
+A contractor's page (`/app/contractors/:id`) shows its jobs only to people who may see jobs (`work_orders.read`), and only the ones at sites they may see; the Auditor and Executive roles see none, and the job counts follow the same rule. It shows its standing, its recent jobs, the company details, its documents, its people and, for people who may see them, its bank details.
+
+## Approval, suspension and retirement
+
+A contractor is **onboarding**, **approved**, **suspended** or **inactive**. Only an approved contractor can be given a new job.
+
+- **Approve** (`POST /api/contractors/:id/approve`): from onboarding or inactive. It needs a current copy of every document the contractor must hold (below).
+- **Suspend**: from approved, by a person. It stays suspended until a person reinstates it.
+- **Reinstate**: from suspended. It also needs the documents to be current.
+- **Retire**: from any other status. The contractor stays on record with its jobs.
+
+Each change says why, is checked against the contractor's version, and is written to the audit log.
+
+## Insurance and accreditation
+
+A contractor holds **documents**: insurance (public liability, employer's liability, professional indemnity) and accreditation (CHAS, SafeContractor, Constructionline, Gas Safe, NICEIC, NAPIT, REFCOM, LEIA, BAFE, or one of your own named "other"). Each has a reference, an issue date, a date it runs out (or none, for one that doesn't), the cover for an insurance, notes and the scan of the certificate (`/api/contractor-documents/:id/attachments`). Whether a document is current, expiring (within 30 days) or expired is worked out from its date.
+
+Each contractor has a list of the kinds of document it **must hold**, in date. It starts as public liability and employer's liability, and is changed on the contractor's details.
+
+- A contractor can't be approved or reinstated while a required kind is missing or has only expired documents. The refusal says which.
+- **Auto-suspension.** When an approved contractor has no current copy of a required kind, it is suspended at once (when a document is removed or its date changes) or at the daily check (about 06:50 UK time), for "insurance" if an insurance is missing and otherwise for "accreditation". Its open jobs carry on. New jobs can't be sent to it.
+- **Reinstatement.** When a contractor suspended this way has a current copy of everything it must hold, it is approved again. A contractor suspended by a person is never reinstated by a new document.
+- The latest document of a kind counts, so an old expired certificate doesn't matter once a renewal is on file.
+- The people who manage contractors are told when a contractor is suspended or reinstated (whether by a document change or by the daily check), and when a required document will run out in 30, 14 and 7 days, and once it has. One notice per person, document and stage.
+- A **request for a document** (`POST /api/contractors/:id/requests`) emails the contractor's contact and stays open until a document of that kind is added. It needs a contact email.
+
+## People
+
+The people who work for a contractor are members of the organisation with the contractor role, and each is with one company (`PUT /api/contractors/:id/users`). They are invited from People like anyone else. The contractor portal that they will use is a later part of this item.
+
+## Sending a job to a contractor
+
+The job page's contractor section offers the approved contractors from the directory. Choosing one needs the contractors feature and `contractors.read`. It uses its contact email (another address can be given) and links the job to the company, which then shows on the job and counts in the contractor's open jobs. A contractor who isn't approved is refused. Sending a job to a name and email address, with no company, works as before. Taking the job back, or giving it to a person, clears the link.
+
+## The demo
+
+The demo organisation has ten contractors: eight approved with their insurance and accreditations (Liftcare's public liability runs out in six days), Valley Plumbing suspended for expired insurance, and Northgate Lighting still onboarding. Cara Lloyd, the contractor persona, works for Sparks Electrical. Bank details aren't seeded, because they are kept encrypted by the API.

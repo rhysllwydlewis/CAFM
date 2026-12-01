@@ -20,7 +20,14 @@ import {
   type WorkOrderStatus,
 } from '@fmstead/shared';
 import { audit } from '../../core/audit';
-import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
+import {
+  assertAccess,
+  PermissionGuard,
+  RequireFeature,
+  RequirePermission,
+  SessionGuard,
+  TenantGuard,
+} from '../../core/auth.guards';
 import { appUrl, queueTenantEmail } from '../../core/mail';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
@@ -53,19 +60,41 @@ export class WorkOrderContractorsController {
       if (!WORK_ORDER_REASSIGNABLE.includes(current)) {
         throw new UnprocessableEntityException('This work order can’t be given to a contractor now.');
       }
+      // A company from the directory has to be approved, and brings its contact with it.
+      let name = input.name;
+      let email = input.email;
+      let company: { id: string } | null = null;
+      if (input.contractorId) {
+        // The directory is part of the contractors feature, which the plan may no longer include.
+        assertAccess(auth.access, 'contractors', 'contractors.read');
+        const found = await tx.contractor.findFirst({ where: { tenantId, id: input.contractorId } });
+        if (!found) throw new NotFoundException('Contractor not found.');
+        if (found.status !== 'approved') {
+          throw new UnprocessableEntityException(`${found.name} is ${found.status}, so it can’t be given new jobs.`);
+        }
+        // A job link keeps names to 120 characters, a directory name can be longer.
+        name = input.name ?? found.name.slice(0, 120);
+        email = input.email ?? found.contactEmail ?? undefined;
+        if (!email) {
+          throw new UnprocessableEntityException(`${found.name} has no contact email. Add one, or give an address.`);
+        }
+        company = { id: found.id };
+      }
+      if (!name || !email) throw new UnprocessableEntityException('Give the contractor a name and an email address.');
       const now = new Date();
       const { token, tokenHash } = newToken();
       const expiresAt = new Date(now.getTime() + CONTRACTOR_LINK_DAYS * DAY_MS);
       const existing = before.contractors[0];
       // The same contractor again is a new link to the same job. Anyone else replaces them.
-      const same = existing?.email === input.email && existing.name === input.name;
+      const same = existing?.email === email && existing.name === name;
       if (existing) await tx.workOrderContractor.update({ where: { id: existing.id }, data: { revokedAt: now } });
       await tx.workOrderContractor.create({
         data: {
           tenantId,
           workOrderId: id,
-          name: input.name,
-          email: input.email,
+          contractorId: company?.id ?? null,
+          name,
+          email,
           tokenHash,
           expiresAt,
           createdById: auth.membership!.id,
@@ -78,6 +107,7 @@ export class WorkOrderContractorsController {
         include: workOrderRelations,
         data: {
           assigneeId: null,
+          contractorId: company?.id ?? null,
           status,
           firstResponseAt: before.firstResponseAt ?? now,
           version: { increment: 1 },
@@ -89,14 +119,14 @@ export class WorkOrderContractorsController {
           workOrderId: id,
           authorId: auth.membership!.id,
           kind: 'assignment',
-          body: same ? 'Link sent again to ' + input.name : 'Sent to ' + input.name + ' (contractor)',
+          body: same ? 'Link sent again to ' + name : 'Sent to ' + name + ' (contractor)',
         },
       });
       await queueTenantEmail(tx, tenantId, {
-        to: input.email,
+        to: email,
         subject: 'Job ' + next.number + ': ' + next.title,
         text: [
-          `${auth.membership!.tenant.name} has asked ${input.name} to carry out this job.`,
+          `${auth.membership!.tenant.name} has asked ${name} to carry out this job.`,
           '',
           `${next.number} · ${next.title}`,
           `Where: ${next.location.name} (${next.location.code})`,
@@ -105,7 +135,7 @@ export class WorkOrderContractorsController {
           next.description,
           '',
           `Open the job to accept it, update its progress and add notes: ${appUrl()}/job/${token}`,
-          `The link works for ${CONTRACTOR_LINK_DAYS} days and is only for ${input.name}. Please don’t forward it.`,
+          `The link works for ${CONTRACTOR_LINK_DAYS} days and is only for ${name}. Please don’t forward it.`,
         ].join('\n'),
         capture: auth.membership!.tenant.demo,
       });
@@ -116,7 +146,7 @@ export class WorkOrderContractorsController {
           action: 'work_order.contractor_send',
           entityType: 'work_order',
           entityId: id,
-          changes: { contractor: input.name, again: same, status },
+          changes: { contractor: name, contractorId: company?.id ?? null, again: same, status },
         },
         req.ip,
       );
@@ -144,7 +174,7 @@ export class WorkOrderContractorsController {
       const next = await tx.workOrder.update({
         where: { id },
         include: workOrderRelations,
-        data: { status, version: { increment: 1 } },
+        data: { status, contractorId: null, version: { increment: 1 } },
       });
       await tx.workOrderEntry.create({
         data: {

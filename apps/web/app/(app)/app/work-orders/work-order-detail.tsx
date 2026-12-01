@@ -35,6 +35,7 @@ export function WorkOrderDetail({
   ratesEnabled = false,
   forms,
   memberId,
+  companies = [],
 }: {
   record: WorkOrderRecord<FieldDefinition>;
   canEdit: boolean;
@@ -48,6 +49,8 @@ export function WorkOrderDetail({
   ratesEnabled?: boolean;
   /** The signed-in person, to know whether the job is theirs. */
   memberId: string;
+  /** Approved companies from the contractor directory the job can be sent to. */
+  companies?: { id: string; name: string; hasEmail: boolean }[];
   forms: {
     checklists: Checklist[];
     photos: WorkOrderPhoto[];
@@ -223,6 +226,7 @@ export function WorkOrderDetail({
             canEdit={canEdit}
             canAssign={canAssign}
             canNote={canNote}
+            companies={companies}
           />
         </section>
       </div>

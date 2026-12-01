@@ -281,9 +281,22 @@ export const workOrderCommentSchema = z
 /** How long a link sent to a contractor works. Sending it again starts the time afresh. */
 export const CONTRACTOR_LINK_DAYS = 30;
 
+/**
+ * Sending a job to a contractor: a company from the directory (its contact is used unless another email is given), or
+ * just a name and an email address.
+ */
 export const assignContractorSchema = z
-  .object({ version, name: shortText(120), email: z.string().trim().email().max(254).toLowerCase() })
-  .strict();
+  .object({
+    version,
+    contractorId: uuid.optional(),
+    name: shortText(120).optional(),
+    email: z.string().trim().email().max(254).toLowerCase().optional(),
+  })
+  .strict()
+  .refine((value) => value.contractorId || (value.name && value.email), {
+    message: 'Choose a contractor, or give a name and an email address.',
+    path: ['contractorId'],
+  });
 export const withdrawContractorSchema = z.object({ version }).strict();
 export const contractorStatusSchema = z
   .object({
@@ -298,7 +311,14 @@ export const contractorStatusSchema = z
   });
 export const contractorNoteSchema = z.object({ body: shortText(6000) }).strict();
 
-export type WorkOrderContractorInfo = { name: string; email: string; expiresAt: string; lastUsedAt: string | null };
+export type WorkOrderContractorInfo = {
+  name: string;
+  email: string;
+  expiresAt: string;
+  lastUsedAt: string | null;
+  /** The directory company it was sent to, when it was. */
+  company: { id: string; number: string } | null;
+};
 
 /** What a contractor sees on their link: the job, and only the notes meant for them. */
 export type ContractorJob = {
