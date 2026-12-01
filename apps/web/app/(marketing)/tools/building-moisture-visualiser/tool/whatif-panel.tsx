@@ -16,25 +16,22 @@ import styles from '../tool.module.css';
 const signed = (n: number, digits = 1) => `${n >= 0 ? '+' : '−'}${fixed(Math.abs(n), digits)}`;
 
 /** One plain sentence per change the surveyor has made, to read out. */
-export function scenarioSentences(
-  inv: Investigation,
-  derived: Derived,
-  scenario: Scenario,
-  result: ScenarioResult | null,
-): string[] {
+export function scenarioSentences(derived: Derived, scenario: Scenario, result: ScenarioResult | null): string[] {
   if (!result || result.air.status !== 'ok' || derived.inside.status !== 'ok') return [];
   const before = derived.inside.value;
   const after = result.air.value;
   const out: string[] = [];
-  if (scenario.heatingDelta !== 0 || scenario.ventilationShare > 0 || scenario.moistureChange !== 0) {
+  // Only changes that were really worked through are described. One that could not be calculated is left out here and
+  // explained in the notes beside the results.
+  if (result.applied.heating || result.applied.ventilation || result.applied.moisture) {
     const parts: string[] = [];
-    if (scenario.ventilationShare > 0)
+    if (result.applied.ventilation)
       parts.push(`${Math.round(scenario.ventilationShare * 100)} % of the air were replaced with outside air`);
-    if (scenario.heatingDelta !== 0)
+    if (result.applied.heating)
       parts.push(
         `the room air were ${fixed(Math.abs(scenario.heatingDelta), 1)} K ${scenario.heatingDelta > 0 ? 'warmer' : 'cooler'}`,
       );
-    if (scenario.moistureChange !== 0)
+    if (result.applied.moisture)
       parts.push(
         `${fixed(Math.abs(scenario.moistureChange), 1)} g/kg of water were ${scenario.moistureChange < 0 ? 'removed from' : 'added to'} the air`,
       );
@@ -81,7 +78,7 @@ export function WhatIfPanel({
   const outside = derived.outside.status === 'ok' ? derived.outside.value : null;
   const measured = derived.surfaces.filter((s) => s.analysis.status === 'ok');
   const unchanged = isUnchanged(scenario);
-  const sentences = scenarioSentences(investigation, derived, scenario, result);
+  const sentences = scenarioSentences(derived, scenario, result);
 
   const airRows: Array<[string, string, string, string]> = [
     [
@@ -291,7 +288,7 @@ export function WhatIfPanel({
                 .map((s) => {
                   const b = s.before!;
                   const a = s.after!;
-                  const rh = (n: number) => (n > 100 ? `${fixed(n, 0)} %` : `${fixed(n, 0)} %`);
+                  const rh = (n: number) => `${fixed(n, 0)} %`;
                   const yn = (v: boolean) => (v ? 'Yes' : 'No');
                   return (
                     <tr key={s.id}>

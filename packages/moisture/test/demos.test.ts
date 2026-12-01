@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { DEMOS, derive, interpret, noScenario, runScenario, type Derived } from '../src';
+import {
+  MAX_SURFACES,
+  DEMOS,
+  derive,
+  interpret,
+  noScenario,
+  parseInvestigation,
+  readingsToCsv,
+  serialiseInvestigation,
+  runScenario,
+  type Derived,
+} from '../src';
 
 const byId = (id: string) => {
   const demo = DEMOS.find((d) => d.id === id)!;
@@ -163,6 +174,11 @@ describe('interpretation', () => {
   it('says there is insufficient evidence for condensation when no surfaces are measured', () => {
     expect(find('warm-vs-cold-air', 'surfaceCondensation').status).toBe('insufficient');
   });
+  it('says condensation is not demonstrated, rather than unknown, when surfaces were measured and none is below the dew point', () => {
+    const a = find('external-corner', 'surfaceCondensation');
+    expect(a.status).toBe('notDemonstrated');
+    expect(a.summary).toMatch(/None of the 5 measured surfaces/);
+  });
   it('treats a colder corner as a possible mechanism, never as a confirmed thermal bridge', () => {
     const a = find('external-corner', 'thermalBridging');
     expect(a.status).toBe('possible');
@@ -174,5 +190,79 @@ describe('interpretation', () => {
       expect(text).not.toMatch(/lifestyle|occupant behaviour|drying clothes|%\s+(certain|likely|confidence)/i);
       expect(text).not.toMatch(/\d+\s?%\s+(certain|likely|probable|chance)/i);
     }
+  });
+});
+
+describe('exported readings', () => {
+  it('keeps text from running as a spreadsheet formula, but leaves negative numbers as numbers', () => {
+    const { inv } = byId('cold-bedroom');
+    const csv = readingsToCsv({
+      ...inv,
+      outside: { ...inv.outside, temperature: -3 },
+      surfaces: [{ id: 'x', label: '=HYPERLINK("http://example.test")', kind: 'custom', temperature: -1.5, note: '' }],
+    });
+    expect(csv).toContain(`"'=HYPERLINK(""http://example.test"")"`);
+    expect(csv).toContain('Outside air,Air temperature,-3,°C');
+    expect(csv).toContain(',-1.5,°C');
+  });
+  it('gives repeated surface ids from an imported file their own ids', () => {
+    const { inv } = byId('cold-bedroom');
+    const s = inv.surfaces[0]!;
+    const parsed = parseInvestigation(JSON.stringify({ ...inv, surfaces: [s, s, s] }));
+    expect(parsed.ok && new Set(parsed.value.surfaces.map((x) => x.id)).size).toBe(3);
+  });
+});
+
+describe('review fixes', () => {
+  it('records which scenario changes were really applied, and keeps refused ones out', () => {
+    const { inv, d } = byId('cold-bedroom');
+    // 17.5 °C and 68 % RH cannot take another 6 g/kg without passing saturation.
+    const refused = runScenario(inv, d, { ...noScenario(), moistureChange: 6 });
+    expect(refused.applied.moisture).toBe(false);
+    expect(refused.notes.join(' ')).toMatch(/not applied/);
+    const noOutside = {
+      ...inv,
+      outside: { temperature: null, humidityKind: 'relativeHumidity' as const, humidity: null },
+    };
+    expect(
+      runScenario(noOutside, derive(noOutside), { ...noScenario(), ventilationShare: 0.3 }).applied.ventilation,
+    ).toBe(false);
+    const ok = runScenario(inv, d, { ...noScenario(), heatingDelta: 2, moistureChange: -1 });
+    expect(ok.applied).toEqual({ ventilation: false, heating: true, moisture: true });
+  });
+  it('reports a surface temperature outside the supported range, with or without the air, and does not use it', () => {
+    const { inv } = byId('external-corner');
+    const hot = {
+      ...inv,
+      surfaces: inv.surfaces.map((s) => (s.kind === 'externalWall' ? { ...s, temperature: 180 } : s)),
+    };
+    const d = derive(hot);
+    expect(d.problems.join(' ')).toMatch(/Main external wall: surface temperature must be between/);
+    expect(d.surfaces.find((s) => s.surface.kind === 'externalWall')!.analysis.status).toBe('invalid');
+    const bridging = interpret(hot, d).find((a) => a.id === 'thermalBridging')!;
+    expect(bridging.status).toBe('insufficient');
+    // Even with no air readings, the bad temperature is still reported.
+    const noAir = derive({ ...hot, inside: { temperature: null, humidityKind: 'relativeHumidity', humidity: null } });
+    expect(noAir.problems.join(' ')).toMatch(/Main external wall/);
+  });
+  it('compares temperatures for thermal bridging even when no humidity was entered', () => {
+    const { inv } = byId('external-corner');
+    const tempsOnly = {
+      ...inv,
+      inside: { temperature: 21, humidityKind: 'relativeHumidity' as const, humidity: null },
+    };
+    const bridging = interpret(tempsOnly, derive(tempsOnly)).find((a) => a.id === 'thermalBridging')!;
+    expect(bridging.status).toBe('possible');
+  });
+  it('round-trips an investigation with the most surfaces the page allows', () => {
+    const { inv } = byId('cold-bedroom');
+    const many = Array.from({ length: MAX_SURFACES }, (_, i) => ({
+      ...inv.surfaces[0]!,
+      id: `s${i}`,
+      label: `Surface ${i}`,
+    }));
+    const parsed = parseInvestigation(serialiseInvestigation({ ...inv, surfaces: many }));
+    expect(parsed.ok && parsed.value.surfaces.length).toBe(MAX_SURFACES);
+    expect(parseInvestigation(serialiseInvestigation({ ...inv, surfaces: [...many, many[0]!] })).ok).toBe(false);
   });
 });

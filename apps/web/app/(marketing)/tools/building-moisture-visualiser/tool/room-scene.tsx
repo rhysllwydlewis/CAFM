@@ -210,7 +210,7 @@ export function RoomScene({
   const fillFor = (s: SceneSurface | undefined) => {
     if (!s || s.temperature === null) return 'var(--graphite-500)';
     if (mode === 'humidity')
-      return s.analysis ? humidityColour(s.analysis.surfaceRelativeHumidity) : 'var(--graphite-500)';
+      return s.analysis ? humidityColour(s.analysis.surfaceRelativeHumidity, threshold) : 'var(--graphite-500)';
     return temperatureColour(s.temperature);
   };
   const onKey = (id: string) => (e: KeyboardEvent) => {
@@ -409,7 +409,8 @@ export function RoomScene({
 
           {/* Condensation: shown wherever a surface is at or below the dew point. Number and speed are illustrative. */}
           {surfaces.map((s) =>
-            s.analysis?.belowDewPoint
+            // Only the surface that is drawn and labelled for its kind: others are in the list below the room.
+            first(s.kind) === s && s.analysis?.belowDewPoint
               ? (DROPS[s.kind] ?? []).map(([x, y], i) => (
                   <path
                     key={`${s.id}-${i}`}
@@ -466,8 +467,8 @@ export function RoomScene({
             </>
           ) : (
             <>
-              <i className={styles.scaleRh} aria-hidden="true" /> Surface humidity: calm green under 60 %, amber toward{' '}
-              {fixed(threshold, 0)} %, red at saturation
+              <i className={styles.scaleRh} aria-hidden="true" /> Surface humidity: green well below{' '}
+              {fixed(threshold, 0)} %, amber approaching it, red from {fixed(threshold, 0)} % up to saturation
             </>
           )}
         </span>

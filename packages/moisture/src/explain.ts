@@ -100,7 +100,7 @@ export function explanations(inv: Investigation, d: Derived): Explanation[] {
       id: 'moistureExcess',
       title: 'Internal moisture excess',
       value: `${fixed(e, 1)} g/m³`,
-      technical: `Absolute humidity inside (${fixed(d.inside.value.absoluteHumidity, 1)} g/m³) minus outside (${fixed(d.outside.value.absoluteHumidity, 1)} g/m³) at the time of the readings. It is a snapshot, not the long-term average that BS 5250 uses to place a building in a humidity class.`,
+      technical: `Absolute humidity inside (${fixed(d.inside.value.absoluteHumidity, 1)} g/m³) minus outside (${fixed(d.outside.value.absoluteHumidity, 1)} g/m³) at the time of the readings. It is a snapshot. Humidity classes in BS EN ISO 13788 (and the BS 5250 guidance that builds on it) use monthly mean values, which a single reading cannot give.`,
       practical:
         e > 0
           ? `The room air holds more water than the outside air. Water has to be getting into the room air (or is not leaving as fast) for that to be so. The reading does not say where from: activities, building moisture, drying of materials and ventilation rate can all contribute. Readings over a day or more are far more telling.`

@@ -12,10 +12,14 @@ export function temperatureColour(t: number, min = 5, max = 24): string {
   return p < 0.5 ? mix('--petrol-400', '--amber-500', p * 2) : mix('--amber-500', '--red-500', (p - 0.5) * 2);
 }
 
-/** Surface relative humidity to colour: calm green below 60 %, amber toward the 80 % screening level, red at saturation. */
-export function humidityColour(rh: number): string {
-  if (rh <= 60) return 'var(--green-500)';
-  if (rh <= 80) return mix('--green-500', '--amber-500', (rh - 60) / 20);
-  if (rh <= 100) return mix('--amber-500', '--red-500', (rh - 80) / 20);
+/**
+ * Surface relative humidity to colour, following the screening level the user has chosen: calm green well below it, amber
+ * as it is approached, red from the level up to saturation. 20 points below the level is where amber begins.
+ */
+export function humidityColour(rh: number, threshold = 80): string {
+  const lo = Math.max(0, threshold - 20);
+  if (rh <= lo) return 'var(--green-500)';
+  if (rh <= threshold) return mix('--green-500', '--amber-500', (rh - lo) / Math.max(1, threshold - lo));
+  if (rh < 100) return mix('--amber-500', '--red-500', (rh - threshold) / Math.max(1, 100 - threshold));
   return 'var(--red-500)';
 }

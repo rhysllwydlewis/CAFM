@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   analyseSurface,
   fixed,
@@ -38,6 +39,7 @@ export function Presentation({
   const [selected, setSelected] = useState<string | null>(null);
   const [showScenario, setShowScenario] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const [host] = useState(() => document.createElement('div'));
   const inside = derived.inside.status === 'ok' ? derived.inside.value : null;
   const outside = derived.outside.status === 'ok' ? derived.outside.value : null;
   const explain = (id: string) => explanations.find((e) => e.id === id);
@@ -66,6 +68,8 @@ export function Presentation({
 
   const needed: string[] = [];
   for (const a of assessments) for (const n of a.next) if (!needed.includes(n)) needed.push(n);
+  if (!outside) needed.push('Record the outside air temperature and humidity at the same time as the room readings.');
+  if (!inside) needed.push('Record the room air temperature and humidity.');
 
   const slides: Array<{ title: string; body: ReactNode }> = [
     {
@@ -171,7 +175,9 @@ export function Presentation({
                     ? 'A possible explanation'
                     : a.status === 'supporting'
                       ? 'Some evidence for this'
-                      : 'Not enough evidence yet'}
+                      : a.status === 'notDemonstrated'
+                        ? 'The readings do not show this'
+                        : 'Not enough evidence yet'}
               </small>
               <p>{a.summary}</p>
             </div>
@@ -271,13 +277,22 @@ export function Presentation({
     return () => window.removeEventListener('keydown', onKey);
   }, [go, onExit]);
 
+  // The presentation sits on top of the page, so the page behind it is made inert: it cannot be tabbed into or read out
+  // while the presentation is open. Focus goes back to where it was when the presentation closes.
   useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    document.body.appendChild(host);
+    const others = Array.from(document.body.children).filter((el) => el !== host && !el.hasAttribute('inert'));
+    for (const el of others) el.setAttribute('inert', '');
     root.current?.focus();
     document.body.style.overflow = 'hidden';
     return () => {
+      for (const el of others) el.removeAttribute('inert');
+      host.remove();
       document.body.style.overflow = '';
+      before?.focus?.();
     };
-  }, []);
+  }, [host]);
 
   const fullscreen = async () => {
     try {
@@ -293,7 +308,7 @@ export function Presentation({
   };
 
   const slide = slides[step]!;
-  return (
+  return createPortal(
     <div
       ref={root}
       className={styles.presentation}
@@ -340,6 +355,7 @@ export function Presentation({
           Next
         </button>
       </footer>
-    </div>
+    </div>,
+    host,
   );
 }

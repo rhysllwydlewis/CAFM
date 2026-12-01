@@ -3,7 +3,13 @@
  * (and what is needed), never filled in with a guess.
  */
 import type { AirReading, Investigation, SurfaceReading } from './investigation';
-import { STANDARD_PRESSURE_PA, airState, type AirProperties, type HumiditySpec } from './psychrometrics';
+import {
+  STANDARD_PRESSURE_PA,
+  TEMPERATURE_LIMITS,
+  airState,
+  type AirProperties,
+  type HumiditySpec,
+} from './psychrometrics';
 import {
   analyseSurface,
   moistureExcess,
@@ -77,7 +83,18 @@ export function derive(inv: Investigation): Derived {
 
   const surfaces: SurfaceDerived[] = inv.surfaces.map((surface) => {
     let analysis: Slot<SurfaceAnalysis>;
-    if (surface.temperature === null) analysis = missing(`${surface.label} temperature`);
+    // A temperature outside what the calculations accept is reported whether or not the air is known.
+    const badTemperature =
+      surface.temperature !== null &&
+      (!Number.isFinite(surface.temperature) ||
+        surface.temperature < TEMPERATURE_LIMITS.min ||
+        surface.temperature > TEMPERATURE_LIMITS.max);
+    if (badTemperature)
+      analysis = {
+        status: 'invalid',
+        error: `${surface.label}: surface temperature must be between ${TEMPERATURE_LIMITS.min} °C and ${TEMPERATURE_LIMITS.max} °C.`,
+      };
+    else if (surface.temperature === null) analysis = missing(`${surface.label} temperature`);
     else if (inside.status !== 'ok')
       analysis = inside.status === 'invalid' ? { status: 'invalid', error: inside.error } : missing(...inside.needs);
     else {
@@ -87,7 +104,8 @@ export function derive(inv: Investigation): Derived {
     if (analysis.status === 'invalid') problems.push(analysis.error);
 
     let factor: Slot<TemperatureFactor>;
-    if (surface.temperature === null || inv.inside.temperature === null || inv.outside.temperature === null) {
+    if (badTemperature) factor = { status: 'invalid', error: analysis.status === 'invalid' ? analysis.error : '' };
+    else if (surface.temperature === null || inv.inside.temperature === null || inv.outside.temperature === null) {
       const needs: string[] = [];
       if (surface.temperature === null) needs.push(`${surface.label} temperature`);
       if (inv.inside.temperature === null) needs.push('inside air temperature');
@@ -106,12 +124,16 @@ export function derive(inv: Investigation): Derived {
   });
 
   const bothAir = inside.status === 'ok' && outside.status === 'ok';
+  const airNeeds = [
+    ...(inside.status === 'ok' ? [] : ['inside air readings']),
+    ...(outside.status === 'ok' ? [] : ['outside air readings']),
+  ];
   const excess: Slot<number> = bothAir
     ? { status: 'ok', value: moistureExcess(inside.value, outside.value) }
-    : missing('inside air readings', 'outside air readings');
+    : missing(...airNeeds);
   const ventilation: Slot<VentilationEffect> = bothAir
     ? { status: 'ok', value: ventilationEffect(inside.value, outside.value) }
-    : missing('inside air readings', 'outside air readings');
+    : missing(...airNeeds);
 
   return {
     pressure: { pascals, assumed },
@@ -120,7 +142,7 @@ export function derive(inv: Investigation): Derived {
     surfaces,
     excess,
     ventilation,
-    problems,
+    problems: [...new Set(problems)],
     hasAnyResult: inside.status === 'ok' || outside.status === 'ok',
   };
 }

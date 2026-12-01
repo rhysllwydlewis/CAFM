@@ -223,6 +223,9 @@ export function airState(
   }
   if (pw > pws * (1 + 1e-9))
     return fail('That much water vapour cannot exist as vapour at this air temperature: it is more than saturation.');
+  // Air with no water vapour at all has no dew point, and no real reading is that dry.
+  if (!(pw > 0))
+    return fail('The air must hold some water vapour: a reading of zero humidity is not a real measurement.');
   pw = Math.min(pw, pws);
   return { ok: true, value: describeAir(dryBulb, pw, pressure) };
 }
@@ -232,15 +235,15 @@ function describeAir(t: number, pw: number, pressure: number): AirProperties {
   const T = t + 273.15;
   const pws = saturationPressureWater(t);
   const w = humidityRatioFromVapourPressure(pw, pressure);
-  const dewPoint = pw > 0 ? Math.min(t, dewPointFromVapourPressure(pw)) : Number.NEGATIVE_INFINITY;
-  const frost = pw > 0 ? frostPointFromVapourPressure(pw) : Number.NaN;
+  const dewPoint = Math.min(t, dewPointFromVapourPressure(pw));
+  const frost = frostPointFromVapourPressure(pw);
   const specificVolume = (R_DRY_AIR * T * (1 + 1.607858 * w)) / pressure;
   return {
     dryBulb: t,
     relativeHumidity: (pw / pws) * 100,
-    dewPoint: Number.isFinite(dewPoint) ? dewPoint : TEMPERATURE_LIMITS.min,
+    dewPoint,
     frostPoint: Number.isFinite(frost) && dewPoint < 0 ? frost : null,
-    wetBulb: pw > 0 ? wetBulbFromHumidityRatio(t, w, pressure) : t,
+    wetBulb: wetBulbFromHumidityRatio(t, w, pressure),
     vapourPressure: pw,
     saturationPressure: pws,
     vapourPressureDeficit: pws - pw,
@@ -268,7 +271,8 @@ export function atTemperature(air: AirProperties, t: number): Result<AirProperti
 
 /** The air after adding (positive) or removing (negative) water at constant temperature, by a change in humidity ratio. */
 export function withHumidityRatioChange(air: AirProperties, deltaW: number): Result<AirProperties> {
-  const w = Math.max(0, air.humidityRatio + deltaW);
+  const w = air.humidityRatio + deltaW;
+  if (w < 0.0002) return fail('That would take almost all the water out of the air, which no building reaches.');
   const pw = vapourPressureFromHumidityRatio(w, air.pressure);
   if (pw > air.saturationPressure) return fail('That would take the air past saturation.');
   return { ok: true, value: describeAir(air.dryBulb, pw, air.pressure) };
@@ -286,6 +290,3 @@ export function mixAir(a: AirProperties, b: AirProperties, fraction: number): Re
   // Mixing two unsaturated streams can leave a mixture past saturation (fog). Report the saturated state.
   return { ok: true, value: describeAir(t, Math.min(pw, pws), pressure) };
 }
-
-/** Temperature at which the saturation pressure over liquid water equals `p`. Alias for readability in surface checks. */
-export const temperatureAtSaturationPressure = dewPointFromVapourPressure;

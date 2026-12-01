@@ -110,8 +110,9 @@ export default function BuildingMoistureVisualiserPage() {
               <li>
                 Saturation vapour pressure, humidity ratio, wet-bulb temperature, enthalpy and specific volume follow
                 the ASHRAE Handbook, Fundamentals, chapter 1 (Psychrometrics), which uses the Hyland and Wexler
-                equations. The method is the one behind the open-source PsychroLib. The tool treats moist air as an
-                ideal gas mixture and leaves out the small enhancement factor.
+                equations. They use the same equations as the open-source PsychroLib, and the results were checked
+                against it. The tool treats moist air as an ideal gas mixture, leaves out the small enhancement factor,
+                and always gives relative humidity against liquid water, as hygrometers read it.
               </li>
               <li>
                 Surface relative humidity is the room air’s vapour pressure divided by the saturation pressure at the
@@ -119,9 +120,9 @@ export default function BuildingMoistureVisualiserPage() {
                 temperature factor at the internal surface (fRsi).
               </li>
               <li>
-                Internal moisture excess is the difference in water vapour content between inside and outside air. BS
-                5250 (management of moisture in buildings) uses a long-term version of it to place buildings in humidity
-                classes; a single reading is only a snapshot.
+                Internal moisture excess is the difference in water vapour content between inside and outside air. BS EN
+                ISO 13788 uses monthly mean values of it to set humidity classes, and BS 5250 (management of moisture in
+                buildings) builds on that; a single reading is only a snapshot.
               </li>
               <li>
                 Atmospheric pressure is taken as standard (1,013.25 hPa) unless you enter one, and the page says which

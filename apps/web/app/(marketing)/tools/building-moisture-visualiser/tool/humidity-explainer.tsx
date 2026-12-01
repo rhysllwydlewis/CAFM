@@ -129,17 +129,24 @@ export function HumidityExplainer({ derived }: { derived: Derived }) {
             step={0.5}
             onChange={setTarget}
           />
-          {warmed && (
+          {warmed && warmed.humidityRatio < source.humidityRatio - 1e-7 ? (
             <p aria-live="polite">
-              With no water added, the humidity ratio stays at{' '}
-              <strong>{fixed(source.humidityRatio * 1000, 1)} g/kg</strong>, but the relative humidity changes from{' '}
-              <strong>{fixed(source.relativeHumidity, 0)} %</strong> to{' '}
-              <strong>{fixed(warmed.relativeHumidity, 0)} %</strong>. The jar gets bigger; the water in it does not
-              change.
-              {warmed.relativeHumidity >= 99.5 && warmTo < source.dryBulb
-                ? ' Cooled this far the air is saturated, so any more cooling would leave water behind as condensation.'
-                : ''}
+              Cooled to {fixed(warmTo, 1)} °C, below its dew point of {fixed(source.dewPoint, 1)} °C, the air cannot
+              keep all its water. It is saturated (<strong>100 %</strong>) and the surplus has left as condensation, so
+              the humidity ratio falls from <strong>{fixed(source.humidityRatio * 1000, 1)} g/kg</strong> to{' '}
+              <strong>{fixed(warmed.humidityRatio * 1000, 1)} g/kg</strong>. The amount that would condense is not shown
+              here.
             </p>
+          ) : (
+            warmed && (
+              <p aria-live="polite">
+                With no water added, the humidity ratio stays at{' '}
+                <strong>{fixed(source.humidityRatio * 1000, 1)} g/kg</strong>, but the relative humidity changes from{' '}
+                <strong>{fixed(source.relativeHumidity, 0)} %</strong> to{' '}
+                <strong>{fixed(warmed.relativeHumidity, 0)} %</strong>. The jar gets bigger or smaller; the water in it
+                does not change.
+              </p>
+            )
           )}
         </div>
       )}
@@ -151,7 +158,7 @@ export function HumidityExplainer({ derived }: { derived: Derived }) {
         tabIndex={0}
       >
         <table className={styles.table}>
-          <caption>The same air described five ways. Each is calculated from your readings.</caption>
+          <caption>The same air described several ways. Each is calculated from your readings.</caption>
           <thead>
             <tr>
               <th scope="col">Quantity</th>

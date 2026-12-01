@@ -59,6 +59,11 @@ describe('surface analysis', () => {
     const check = analyseSurface(screening, 14);
     expect(check.ok && check.value.surfaceRelativeHumidity).toBeCloseTo(80, 3);
   });
+  it('never gives a room humidity limit above 100 % for a surface warmer than the air', () => {
+    const r = analyseSurface(room, 27);
+    expect(r.ok && r.value.maximumRoomRHToAvoidCondensation).toBe(100);
+    expect(r.ok && r.value.maximumRoomRHForThreshold).toBe(100);
+  });
   it('uses the threshold the user sets', () => {
     const r = analyseSurface(room, 17, 70);
     expect(r.ok && r.value.threshold).toBe(70);
@@ -94,6 +99,9 @@ describe('surface temperature factor', () => {
   it('is flagged unreliable when the temperature difference is small', () => {
     const r = temperatureFactor(16, 18, 14);
     expect(r.ok && r.value.reliable).toBe(false);
+  });
+  it('has no meaning when the outside is warmer than the inside', () => {
+    expect(temperatureFactor(24, 20, 28).ok).toBe(false);
   });
   it('refuses to divide by a zero temperature difference', () => {
     expect(temperatureFactor(14, 20, 20).ok).toBe(false);

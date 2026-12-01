@@ -32,12 +32,12 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
   const reduced = useReducedMotion();
   const start = useMemo(() => seed(investigation, derived), [investigation, derived]);
   const [t, setT] = useState(start.t);
-  const [rh, setRh] = useState(Math.round(start.rh));
+  const [rh, setRh] = useState(Math.round(start.rh * 10) / 10);
   const [ts, setTs] = useState(start.ts);
   // Follow the readings when they change, so the lab starts from the investigation. Moving a slider then departs from it.
   useEffect(() => {
     setT(Math.round(start.t * 10) / 10);
-    setRh(Math.round(start.rh));
+    setRh(Math.round(start.rh * 10) / 10);
     setTs(Math.round(start.ts * 10) / 10);
   }, [start.t, start.rh, start.ts]);
 
@@ -86,7 +86,7 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
             className={styles.linkButton}
             onClick={() => {
               setT(Math.round(start.t * 10) / 10);
-              setRh(Math.round(start.rh));
+              setRh(Math.round(start.rh * 10) / 10);
               setTs(Math.round(start.ts * 10) / 10);
             }}
           >
@@ -101,17 +101,25 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
 
       <div className={styles.labGrid}>
         <div className={styles.labControls}>
-          <SliderField label="Room air temperature" unit="°C" value={t} min={5} max={30} step={0.5} onChange={setT} />
+          <SliderField label="Room air temperature" unit="°C" value={t} min={-10} max={40} step={0.1} onChange={setT} />
           <SliderField
             label="Room relative humidity"
             unit="%"
             value={rh}
-            min={20}
+            min={5}
             max={100}
-            step={1}
+            step={0.1}
             onChange={setRh}
           />
-          <SliderField label="Surface temperature" unit="°C" value={ts} min={0} max={30} step={0.5} onChange={setTs} />
+          <SliderField
+            label="Surface temperature"
+            unit="°C"
+            value={ts}
+            min={-10}
+            max={40}
+            step={0.1}
+            onChange={setTs}
+          />
         </div>
 
         <div className={styles.labStage}>

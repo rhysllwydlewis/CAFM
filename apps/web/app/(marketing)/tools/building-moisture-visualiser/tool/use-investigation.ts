@@ -22,6 +22,7 @@ export function useInvestigation() {
       if (saved) {
         const parsed = parseInvestigation(saved);
         if (parsed.ok) setInvestigationState(parsed.value);
+        else window.localStorage.setItem(`${KEY}-unreadable`, saved); // keep it rather than overwrite it with a blank one
       }
     } catch {
       setStorageOk(false);
@@ -43,8 +44,14 @@ export function useInvestigation() {
     return () => window.clearTimeout(timer.current);
   }, [investigation, restored]);
 
+  // An example stops being an example once its readings are changed: from then on they are the user's own.
   const update = useCallback(
-    (change: (inv: Investigation) => Investigation) => setInvestigationState((inv) => change(inv)),
+    (change: (inv: Investigation) => Investigation) =>
+      setInvestigationState((inv) => {
+        const next = change(inv);
+        const readings = (i: Investigation) => JSON.stringify([i.inside, i.outside, i.surfaces, i.pressureHpa]);
+        return inv.example && readings(inv) !== readings(next) ? { ...next, example: false } : next;
+      }),
     [],
   );
   const replace = useCallback((inv: Investigation) => setInvestigationState(inv), []);

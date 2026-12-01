@@ -1050,5 +1050,68 @@
     "viewport": "desktop",
     "theme": "light",
     "file": "14-shell.js"
+  },
+  {
+    "id": "tools-01-moisture-room",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Room and surfaces",
+    "desc": "The room cross-section with every surface coloured by its calculated surface humidity, the readings on the left, and the selected surface explained: surface humidity, margin to the dew point, the coldest it can be, the most humid the room can be, and the temperature factor.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-02-moisture-condensation",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Condensation lab",
+    "desc": "Air cooling towards a cold surface in bands, each with its relative humidity, beside the saturation curve with the air, its dew point and the surface marked. Three sliders; the readout says what the calculation shows.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-03-moisture-humidity",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Relative humidity against the water in the air",
+    "desc": "Jars for outside air, inside air and outside air warmed, drawn on one scale: the outline is the most the air could hold, the fill is the water it holds. Warming the outside air with no water added lowers its relative humidity and keeps its humidity ratio.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-04-moisture-whatif",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "What if conditions changed",
+    "desc": "The measured conditions stay as the baseline. Sliders change the room air and, separately, each surface; tables compare measured and scenario air and each surface, and sentences are written for a client. Marked as a scenario, not a prediction.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-05-moisture-chart",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Psychrometric chart",
+    "desc": "Relative humidity curves with the saturation curve, the inside and outside air as selectable points with their dew points, and the properties of the selected point. A simple view and an engineering view with wet-bulb and enthalpy lines.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-06-moisture-evidence",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "What the evidence shows",
+    "desc": "Each possible explanation with its status, what supports it, what weighs against it, what cannot be concluded and what would help. No percentages.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-07-moisture-presentation",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Client presentation",
+    "desc": "The full-screen presentation for a client, on a landscape tablet: what is happening at the surfaces, with the room coloured by surface humidity and each surface in plain words. Six steps built from the readings.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
   }
 ]

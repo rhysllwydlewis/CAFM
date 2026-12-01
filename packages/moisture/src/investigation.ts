@@ -105,6 +105,9 @@ export const blankInvestigation = (): Investigation => ({
   example: false,
 });
 
+/** The most surfaces one investigation holds. The page stops adding at this number, and the parser accepts as many. */
+export const MAX_SURFACES = 40;
+
 const isNumberOrNull = (v: unknown): v is number | null => v === null || (typeof v === 'number' && Number.isFinite(v));
 const isString = (v: unknown): v is string => typeof v === 'string';
 
@@ -130,7 +133,7 @@ export function parseInvestigation(json: string): { ok: true; value: Investigati
   const inside = parseAir(r.inside);
   const outside = parseAir(r.outside);
   if (!inside || !outside) return { ok: false, error: 'The air readings in that file are not valid.' };
-  if (!Array.isArray(r.surfaces) || r.surfaces.length > 40)
+  if (!Array.isArray(r.surfaces) || r.surfaces.length > MAX_SURFACES)
     return { ok: false, error: 'The surfaces in that file are not valid.' };
   const surfaces: SurfaceReading[] = [];
   for (const s of r.surfaces) {
@@ -140,8 +143,11 @@ export function parseInvestigation(json: string): { ok: true; value: Investigati
       return { ok: false, error: 'The surfaces in that file are not valid.' };
     if (!SURFACE_KINDS.some((k) => k.kind === o.kind))
       return { ok: false, error: 'The surfaces in that file are not valid.' };
+    // Two surfaces with the same id would collide on screen, so a repeat gets a suffix.
+    let id = o.id.slice(0, 60);
+    for (let n = 2; surfaces.some((x) => x.id === id); n++) id = `${o.id.slice(0, 54)}-${n}`;
     surfaces.push({
-      id: o.id.slice(0, 60),
+      id,
       label: o.label.slice(0, 80),
       kind: o.kind as SurfaceKind,
       temperature: o.temperature,
@@ -177,7 +183,9 @@ export const serialiseInvestigation = (inv: Investigation): string => JSON.strin
 export function readingsToCsv(inv: Investigation): string {
   const cell = (v: string | number | null) => {
     if (v === null) return '';
-    const s = String(v);
+    let s = String(v);
+    // A text cell that starts like a formula could run in a spreadsheet, so it is marked as text. Numbers are left alone.
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const kind = (k: HumidityKind) => HUMIDITY_KINDS.find((x) => x.kind === k)!;

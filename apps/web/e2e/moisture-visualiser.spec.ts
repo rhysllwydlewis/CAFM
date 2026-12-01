@@ -112,7 +112,10 @@ test('the examples show what they say they show', async ({ page }) => {
     page.getByRole('article').filter({ hasText: 'Thermal bridging' }).getByText('Possible mechanism'),
   ).toBeVisible();
   await expect(
-    page.getByRole('article').filter({ hasText: 'Surface condensation' }).getByText('Insufficient evidence'),
+    page
+      .getByRole('article')
+      .filter({ hasText: 'Surface condensation' })
+      .getByText('Not demonstrated by these measurements'),
   ).toBeVisible();
 });
 
@@ -122,7 +125,7 @@ test('what if: warming a surface by 3 K removes condensation conditions, and the
   await open(page);
   await loadExample(page, 'A cold window reveal');
   await page.getByRole('tab', { name: 'What if' }).click();
-  await page.getByRole('slider', { name: 'Window reveal' }).fill('3');
+  await page.getByRole('slider', { name: 'Window reveal', exact: true }).fill('3');
   const row = page.getByRole('row', { name: /Window reveal/ });
   await expect(row).toContainText('11.8 → 14.8 °C');
   await expect(row).toContainText('Yes → No');
@@ -247,4 +250,76 @@ test('printing shows only the summary, built from the readings', async ({ page }
   await expect(summary).toContainText('Window reveal');
   await expect(summary).toContainText('Limits of this summary');
   await expect(page.getByRole('tablist')).toBeHidden();
+});
+
+test('an example stops being an example once its readings are changed', async ({ page }) => {
+  await open(page);
+  await loadExample(page, 'A cold bedroom with high humidity');
+  await inside(page).getByRole('spinbutton', { name: 'Air temperature' }).fill('18');
+  await expect(page.getByRole('note').filter({ hasText: 'Illustrative example' })).toBeHidden();
+});
+
+test('the presentation makes the page behind it inert and gives focus back', async ({ page }) => {
+  await open(page);
+  await loadExample(page, 'A cold bedroom with high humidity');
+  const present = page.getByRole('button', { name: 'Present to a client' });
+  await present.click();
+  await expect(page.getByRole('dialog', { name: 'Client presentation' })).toBeVisible();
+  expect(await page.evaluate(() => document.querySelectorAll('body > [inert]').length)).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(await page.evaluate(() => document.querySelectorAll('body [inert]').length)).toBe(0);
+  await expect(present).toBeFocused();
+});
+
+test('a reading beyond the edge of the chart is held at the edge and says so', async ({ page }) => {
+  await open(page);
+  await inside(page).getByRole('spinbutton', { name: 'Air temperature' }).fill('20');
+  await inside(page).getByRole('spinbutton', { name: 'Relative humidity' }).fill('50');
+  const out = page.getByRole('group', { name: 'Outside air' });
+  await out.getByRole('spinbutton', { name: 'Air temperature' }).fill('-20');
+  await out.getByRole('spinbutton', { name: 'Relative humidity' }).fill('80');
+  await page.getByRole('tab', { name: 'Chart' }).click();
+  await expect(page.getByText('Outside air (off the chart)')).toBeVisible();
+});
+
+test('zero humidity is refused', async ({ page }) => {
+  await open(page);
+  await inside(page).getByRole('spinbutton', { name: 'Air temperature' }).fill('20');
+  await inside(page).getByRole('spinbutton', { name: 'Relative humidity' }).fill('0');
+  await expect(page.getByText(/zero humidity is not a real measurement/).first()).toBeVisible();
+});
+
+test('cooling air below its dew point says water has been lost, not that it is unchanged', async ({ page }) => {
+  await open(page);
+  await inside(page).getByRole('spinbutton', { name: 'Air temperature' }).fill('20');
+  await inside(page).getByRole('spinbutton', { name: 'Relative humidity' }).fill('75');
+  await page.getByRole('tab', { name: 'Humidity' }).click();
+  await page.getByRole('slider', { name: 'Change the inside air temperature to' }).fill('10');
+  await expect(page.getByText(/cannot keep all its water/)).toBeVisible();
+  await expect(page.getByText(/humidity ratio stays at/)).toBeHidden();
+});
+
+test('a what-if change that cannot be worked out is refused and never described to the client', async ({ page }) => {
+  await open(page);
+  await inside(page).getByRole('spinbutton', { name: 'Air temperature' }).fill('20');
+  await inside(page).getByRole('spinbutton', { name: 'Relative humidity' }).fill('75');
+  await page.getByRole('tab', { name: 'What if' }).click();
+  await page.getByRole('slider', { name: 'Add or remove water from the air' }).fill('4');
+  await expect(page.getByText(/The moisture change was not applied/)).toBeVisible();
+  await expect(page.getByText(/g\/kg of water were added/)).toBeHidden();
+});
+
+test('the page stops adding surfaces at the limit the file format accepts', async ({ page }) => {
+  await open(page);
+  const add = page.getByRole('button', { name: 'Add surface' });
+  for (let i = 0; i < 35; i++) await add.click();
+  await expect(add).toBeDisabled();
+  await expect(page.getByText(/most surfaces one investigation holds \(40\)/)).toBeVisible();
+  // What the page can create can be exported and imported again.
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export investigation' }).click();
+  const path = await (await download).path();
+  await page.locator('input[type="file"]').setInputFiles(path!);
+  await expect(page.getByText('Investigation loaded.')).toBeVisible();
 });

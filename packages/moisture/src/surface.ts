@@ -76,8 +76,8 @@ export function analyseSurface(
       threshold,
       minimumTemperatureToAvoidCondensation: air.dewPoint,
       minimumTemperatureForThreshold: dewPointFromVapourPressure(air.vapourPressure / (threshold / 100)),
-      maximumRoomRHToAvoidCondensation: (pwsSurface / pwsRoom) * 100,
-      maximumRoomRHForThreshold: (((threshold / 100) * pwsSurface) / pwsRoom) * 100,
+      maximumRoomRHToAvoidCondensation: Math.min(100, (pwsSurface / pwsRoom) * 100),
+      maximumRoomRHForThreshold: Math.min(100, (((threshold / 100) * pwsSurface) / pwsRoom) * 100),
     },
   };
 }
@@ -111,6 +111,8 @@ export function temperatureFactor(
   const delta = insideTemperature - outsideTemperature;
   if (![surfaceTemperature, insideTemperature, outsideTemperature].every(Number.isFinite))
     return { ok: false, error: 'The temperature factor needs three temperatures.' };
+  if (delta < 0)
+    return { ok: false, error: 'The temperature factor applies when the inside is warmer than the outside.' };
   if (Math.abs(delta) < 0.5)
     return { ok: false, error: 'Inside and outside temperatures are the same, so there is no temperature factor.' };
   let criticalFactor: number | null = null;

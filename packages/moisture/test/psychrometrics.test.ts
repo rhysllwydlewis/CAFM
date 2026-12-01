@@ -179,6 +179,10 @@ describe('invalid and impossible inputs are refused, never silently fixed', () =
     expect(airState(Number.NaN, { kind: 'relativeHumidity', value: 50 }).ok).toBe(false);
     expect(airState(20, { kind: 'relativeHumidity', value: Number.NaN }).ok).toBe(false);
   });
+  it('zero humidity, which no real air has and which has no dew point', () => {
+    expect(airState(20, { kind: 'relativeHumidity', value: 0 }).ok).toBe(false);
+    expect(airState(20, { kind: 'vapourPressure', value: 0 }).ok).toBe(false);
+  });
   it('a pressure no building is at', () => {
     expect(airState(20, { kind: 'relativeHumidity', value: 50 }, 20000).ok).toBe(false);
   });
@@ -207,6 +211,9 @@ describe('processes', () => {
     const drier = withHumidityRatioChange(room, -0.002);
     expect(wetter.ok && wetter.value.relativeHumidity).toBeGreaterThan(60);
     expect(drier.ok && drier.value.relativeHumidity).toBeLessThan(60);
+  });
+  it('refuses to take all the water out of the air', () => {
+    expect(withHumidityRatioChange(rh(20, 40), -0.02).ok).toBe(false);
   });
   it('refuses to add so much water the air passes saturation', () => {
     expect(withHumidityRatioChange(rh(20, 95), 0.01).ok).toBe(false);

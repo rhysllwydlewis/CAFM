@@ -5,6 +5,7 @@
  */
 import type { Derived } from './derive';
 import { fixed, temp } from './format';
+import { TEMPERATURE_LIMITS } from './psychrometrics';
 import type { Investigation } from './investigation';
 
 export type EvidenceStatus =
@@ -12,6 +13,7 @@ export type EvidenceStatus =
   | 'supporting' // Supporting evidence present
   | 'possible' // Possible mechanism
   | 'further' // Further investigation required
+  | 'notDemonstrated' // Measured, and the measurements do not show it
   | 'insufficient'; // Insufficient evidence
 
 export const STATUS_LABELS: Record<EvidenceStatus, string> = {
@@ -19,6 +21,7 @@ export const STATUS_LABELS: Record<EvidenceStatus, string> = {
   supporting: 'Supporting evidence present',
   possible: 'Possible mechanism',
   further: 'Further investigation required',
+  notDemonstrated: 'Not demonstrated by these measurements',
   insufficient: 'Insufficient evidence',
 };
 
@@ -60,7 +63,7 @@ export function interpret(inv: Investigation, d: Derived): Assessment[] {
     out.push({
       id: 'surfaceCondensation',
       title: 'Surface condensation',
-      status: below.length ? 'demonstrated' : 'insufficient',
+      status: below.length ? 'demonstrated' : 'notDemonstrated',
       summary: below.length
         ? `At the time of the readings ${below.map((s) => s.surface.label).join(', ')} ${below.length === 1 ? 'was' : 'were'} at or below the room air's dew point of ${temp(air.dewPoint)}, so condensation is possible on ${below.length === 1 ? 'it' : 'them'}.`
         : `None of the ${measured.length} measured surface${measured.length === 1 ? '' : 's'} is at or below the room air's dew point of ${temp(air.dewPoint)} at the time of the readings.`,
@@ -98,7 +101,7 @@ export function interpret(inv: Investigation, d: Derived): Assessment[] {
     out.push({
       id: 'elevatedSurfaceHumidity',
       title: `Elevated surface humidity (screening at ${fixed(inv.threshold, 0)} %)`,
-      status: elevated.length ? 'demonstrated' : 'insufficient',
+      status: elevated.length ? 'demonstrated' : 'notDemonstrated',
       summary: elevated.length
         ? `${elevated.map((s) => s.surface.label).join(', ')} ${elevated.length === 1 ? 'reaches' : 'reach'} a calculated surface humidity of ${fixed(inv.threshold, 0)} % or more at the time of the readings.`
         : `No measured surface reaches a calculated surface humidity of ${fixed(inv.threshold, 0)} %.`,
@@ -123,9 +126,13 @@ export function interpret(inv: Investigation, d: Derived): Assessment[] {
   }
 
   // Thermal bridging
-  const wall = d.surfaces.find((s) => s.surface.kind === 'externalWall' && s.surface.temperature !== null);
+  // Only temperatures that are real readings count as evidence; one outside the supported range is reported as a problem
+  // elsewhere and is not compared here. Temperatures alone are enough: humidity is not needed for this comparison.
+  const usable = (t: number | null) =>
+    t !== null && Number.isFinite(t) && t >= TEMPERATURE_LIMITS.min && t <= TEMPERATURE_LIMITS.max;
+  const wall = d.surfaces.find((s) => s.surface.kind === 'externalWall' && usable(s.surface.temperature));
   const local = d.surfaces.filter(
-    (s) => (s.surface.kind === 'externalCorner' || s.surface.kind === 'windowReveal') && s.surface.temperature !== null,
+    (s) => (s.surface.kind === 'externalCorner' || s.surface.kind === 'windowReveal') && usable(s.surface.temperature),
   );
   if (!wall || local.length === 0) {
     out.push({
@@ -148,7 +155,7 @@ export function interpret(inv: Investigation, d: Derived): Assessment[] {
     out.push({
       id: 'thermalBridging',
       title: 'Thermal bridging',
-      status: colder.length ? 'possible' : 'insufficient',
+      status: colder.length ? 'possible' : 'notDemonstrated',
       summary: colder.length
         ? `${colder.map((s) => `${s.surface.label} (${temp(s.surface.temperature!)})`).join(', ')} ${colder.length === 1 ? 'is' : 'are'} colder than the main external wall (${temp(wall.surface.temperature!)}) in the same air.`
         : `No measured corner or reveal is colder than the main external wall.`,

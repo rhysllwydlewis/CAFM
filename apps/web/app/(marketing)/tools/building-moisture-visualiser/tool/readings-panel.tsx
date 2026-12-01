@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import {
   HUMIDITY_KINDS,
+  MAX_SURFACES,
   SURFACE_KINDS,
   type AirReading,
   type Derived,
@@ -25,6 +26,7 @@ function AirFields({
   slot: Derived['inside'];
 }) {
   const kind = HUMIDITY_KINDS.find((k) => k.kind === air.humidityKind)!;
+  const kindId = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-humidity-kind`;
   return (
     <fieldset className={styles.group}>
       <legend>{title}</legend>
@@ -41,9 +43,9 @@ function AirFields({
         onChange={(temperature) => onChange({ ...air, temperature })}
       />
       <div className={styles.field}>
-        <label htmlFor={`${title}-kind`}>Humidity reading</label>
+        <label htmlFor={`${kindId}`}>Humidity reading</label>
         <select
-          id={`${title}-kind`}
+          id={kindId}
           value={air.humidityKind}
           onChange={(e) => {
             // A reading in one unit means nothing in another, so changing the kind clears the value.
@@ -67,11 +69,7 @@ function AirFields({
         slider={air.humidityKind === 'relativeHumidity'}
         onChange={(humidity) => onChange({ ...air, humidity })}
       />
-      {slot.status === 'invalid' && (
-        <p className={styles.fieldError} role="alert">
-          {slot.error}
-        </p>
-      )}
+      {slot.status === 'invalid' && <p className={styles.fieldError}>{slot.error}</p>}
     </fieldset>
   );
 }
@@ -113,28 +111,28 @@ export function ReadingsPanel({
         {investigation.surfaces.map((s) => (
           <div key={s.id} className={`${styles.surfaceRow} ${selectedSurface === s.id ? styles.surfaceRowActive : ''}`}>
             <NumField
-              label={
-                <button
-                  type="button"
-                  className={styles.linkButton}
-                  onClick={() => onSelectSurface(s.id)}
-                  aria-pressed={selectedSurface === s.id}
-                >
-                  {s.label}
-                </button>
-              }
+              label={s.label}
               unit="°C"
               value={s.temperature}
               min={-40}
               max={60}
               step={0.1}
               slider
-              sliderMin={0}
-              sliderMax={30}
+              sliderMin={-10}
+              sliderMax={40}
               onChange={(temperature) =>
                 update((i) => ({ ...i, surfaces: i.surfaces.map((x) => (x.id === s.id ? { ...x, temperature } : x)) }))
               }
             />
+            <button
+              type="button"
+              className={`btn ${styles.small}`}
+              onClick={() => onSelectSurface(s.id)}
+              aria-pressed={selectedSurface === s.id}
+              aria-label={`Explain ${s.label}`}
+            >
+              Explain
+            </button>
             {!['externalWall', 'externalCorner', 'windowReveal', 'internalWall', 'ceiling'].includes(s.id) && (
               <button
                 type="button"
@@ -161,8 +159,10 @@ export function ReadingsPanel({
           <button
             type="button"
             className="btn"
+            disabled={investigation.surfaces.length >= MAX_SURFACES}
             onClick={() =>
               update((i) => {
+                if (i.surfaces.length >= MAX_SURFACES) return i;
                 const label = SURFACE_KINDS.find((k) => k.kind === adding)!.label;
                 const count = i.surfaces.filter((x) => x.kind === adding).length;
                 return {
@@ -184,6 +184,9 @@ export function ReadingsPanel({
             Add surface
           </button>
         </div>
+        {investigation.surfaces.length >= MAX_SURFACES && (
+          <p className={styles.fieldHint}>That is the most surfaces one investigation holds ({MAX_SURFACES}).</p>
+        )}
       </fieldset>
 
       <details className={styles.group} open={false}>

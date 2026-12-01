@@ -27,6 +27,11 @@ const Y0 = 30; // top
 const Y1 = 560; // bottom
 const px = (t: number) => X0 + ((t - T_MIN) / (T_MAX - T_MIN)) * (X1 - X0);
 const py = (w: number) => Y1 - (Math.min(w, W_MAX * 1.2) / W_MAX) * (Y1 - Y0);
+/** Where a reading is drawn. A reading beyond the edges of the chart is held at the edge and marked as off the chart. */
+const markX = (t: number) => px(Math.min(T_MAX, Math.max(T_MIN, t)));
+const markY = (w: number) => py(Math.min(W_MAX, Math.max(0, w)));
+const offChart = (a: { dryBulb: number; humidityRatio: number }) =>
+  a.dryBulb < T_MIN || a.dryBulb > T_MAX || a.humidityRatio * 1000 > W_MAX;
 const line = (pts: ChartPoint[]) =>
   pts.map((p, i) => `${i ? 'L' : 'M'}${px(p.t).toFixed(1)} ${py(p.w).toFixed(1)}`).join(' ');
 
@@ -248,9 +253,14 @@ export function PsychroChart({ derived, scenario }: { derived: Derived; scenario
               const td = dewPointFromVapourPressure(current.air.vapourPressure);
               return (
                 <g className={styles.dewGuide}>
-                  <line x1={px(current.air.dryBulb)} y1={py(w)} x2={px(td)} y2={py(w)} />
-                  <line x1={px(td)} y1={py(w)} x2={px(td)} y2={Y1} />
-                  <text x={px(td)} y={Y1 - 8} textAnchor="middle" className={styles.dewLabel}>
+                  <line x1={markX(current.air.dryBulb)} y1={markY(w)} x2={markX(td)} y2={markY(w)} />
+                  <line x1={markX(td)} y1={markY(w)} x2={markX(td)} y2={Y1} />
+                  <text
+                    x={Math.min(X1 - 50, Math.max(X0 + 50, markX(td)))}
+                    y={Y1 - 8}
+                    textAnchor="middle"
+                    className={styles.dewLabel}
+                  >
                     Dew point {fixed(td, 1)}°
                   </text>
                 </g>
@@ -261,16 +271,16 @@ export function PsychroChart({ derived, scenario }: { derived: Derived; scenario
           {baseAir && scenarioAir && scenarioDiffers && (
             <g aria-hidden="true">
               <line
-                x1={px(baseAir.dryBulb)}
-                y1={py(baseAir.humidityRatio * 1000)}
-                x2={px(scenarioAir.dryBulb)}
-                y2={py(scenarioAir.humidityRatio * 1000)}
+                x1={markX(baseAir.dryBulb)}
+                y1={markY(baseAir.humidityRatio * 1000)}
+                x2={markX(scenarioAir.dryBulb)}
+                y2={markY(scenarioAir.humidityRatio * 1000)}
                 className={styles.processLine}
                 markerEnd="url(#chart-arrow)"
               />
               <text
-                x={(px(baseAir.dryBulb) + px(scenarioAir.dryBulb)) / 2}
-                y={(py(baseAir.humidityRatio * 1000) + py(scenarioAir.humidityRatio * 1000)) / 2 - 12}
+                x={(markX(baseAir.dryBulb) + markX(scenarioAir.dryBulb)) / 2}
+                y={(markY(baseAir.humidityRatio * 1000) + markY(scenarioAir.humidityRatio * 1000)) / 2 - 12}
                 textAnchor="middle"
                 className={styles.processLabel}
               >
@@ -298,7 +308,7 @@ export function PsychroChart({ derived, scenario }: { derived: Derived; scenario
               key={p.id}
               className={styles.move}
               data-reduced={reduced}
-              style={{ transform: `translate(${px(p.air.dryBulb)}px, ${py(p.air.humidityRatio * 1000)}px)` }}
+              style={{ transform: `translate(${markX(p.air.dryBulb)}px, ${markY(p.air.humidityRatio * 1000)}px)` }}
             >
               <g
                 role="button"
@@ -317,6 +327,7 @@ export function PsychroChart({ derived, scenario }: { derived: Derived; scenario
                 )}
                 <text y="-14" textAnchor="middle" className={styles.pointLabel}>
                   {p.label}
+                  {offChart(p.air) ? ' (off the chart)' : ''}
                 </text>
               </g>
             </g>

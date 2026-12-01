@@ -44,16 +44,20 @@ export interface ScenarioSurface {
 export interface ScenarioResult {
   air: Slot<AirProperties>;
   surfaces: ScenarioSurface[];
-  /** Plain statements of what was assumed, shown beside the results. */
+  /** Which of the requested air changes were actually worked through. A change that could not be calculated is not applied. */
+  applied: { ventilation: boolean; heating: boolean; moisture: boolean };
+  /** Plain statements of what was assumed or refused, shown beside the results. */
   notes: string[];
 }
 
 export function runScenario(inv: Investigation, derived: Derived, scenario: Scenario): ScenarioResult {
   const notes: string[] = [];
+  const applied = { ventilation: false, heating: false, moisture: false };
   if (derived.inside.status !== 'ok') {
     return {
       air: derived.inside.status === 'invalid' ? derived.inside : { status: 'missing', needs: derived.inside.needs },
       surfaces: [],
+      applied,
       notes,
     };
   }
@@ -65,6 +69,7 @@ export function runScenario(inv: Investigation, derived: Derived, scenario: Scen
       const mixed = mixAir(air, derived.outside.value, scenario.ventilationShare);
       if (mixed.ok) {
         air = mixed.value;
+        applied.ventilation = true;
         notes.push(
           `${Math.round(scenario.ventilationShare * 100)} % of the room air replaced by outside air, mixed by mass of dry air, with no heating.`,
         );
@@ -75,6 +80,7 @@ export function runScenario(inv: Investigation, derived: Derived, scenario: Scen
     const heated = atTemperature(air, air.dryBulb + scenario.heatingDelta);
     if (heated.ok) {
       air = heated.value;
+      applied.heating = true;
       notes.push('Air temperature changed at constant water content (sensible heating or cooling).');
     } else notes.push(`Heating was not applied: ${heated.error}`);
   }
@@ -82,6 +88,7 @@ export function runScenario(inv: Investigation, derived: Derived, scenario: Scen
     const changed = withHumidityRatioChange(air, scenario.moistureChange / 1000);
     if (changed.ok) {
       air = changed.value;
+      applied.moisture = true;
       notes.push(
         scenario.moistureChange < 0
           ? 'Water removed from the air at constant temperature (dehumidification).'
@@ -89,7 +96,7 @@ export function runScenario(inv: Investigation, derived: Derived, scenario: Scen
       );
     } else notes.push(`The moisture change was not applied: ${changed.error}`);
   }
-  if (scenario.heatingDelta !== 0 && Object.values(scenario.surfaceDeltas).every((d) => d === 0)) {
+  if (applied.heating && Object.values(scenario.surfaceDeltas).every((d) => d === 0)) {
     notes.push(
       'Surface temperatures are unchanged: warming the air does not by itself warm the surfaces by the same amount.',
     );
@@ -105,5 +112,5 @@ export function runScenario(inv: Investigation, derived: Derived, scenario: Scen
     }
     return { id: d.surface.id, label: d.surface.label, before: base, after, deltaTemperature: delta };
   });
-  return { air: { status: 'ok', value: air }, surfaces, notes };
+  return { air: { status: 'ok', value: air }, surfaces, applied, notes };
 }

@@ -23,10 +23,10 @@ The engine has no dependencies and no React, so the browser and the tests run th
 ## The calculations
 
 - **Saturation vapour pressure** over water and over ice: the Hyland and Wexler equations as in the ASHRAE Handbook, Fundamentals (2017), chapter 1. Relative humidity is always against water, as hygrometers read it; the frost point is given separately, against ice.
-- **Dew point, wet-bulb, humidity ratio, specific humidity, absolute humidity, enthalpy, specific volume, density, vapour pressure deficit**: ASHRAE chapter 1 relations for an ideal mixture of ideal gases, with no enhancement factor. This is the same method as PsychroLib.
+- **Dew point, wet-bulb, humidity ratio, specific humidity, absolute humidity, enthalpy, specific volume, density, vapour pressure deficit**: ASHRAE chapter 1 relations for an ideal mixture of ideal gases, with no enhancement factor. These are the same equations as PsychroLib. The engine was checked against PsychroLib 1.1.1 over 0 to 45 °C and 10 to 100 % RH: wet bulb within 0.001 K, humidity ratio and vapour pressure within 0.01 %, enthalpy within 0.001 kJ/kg, and the frost point equal to PsychroLib's below-freezing dew point to 1e-8 K. Dew point itself differs below 0 °C only because PsychroLib takes saturation over ice there. A fixed sample of its values is in `packages/moisture/test/reference.test.ts`.
 - **Surface relative humidity**: room vapour pressure over the saturation pressure at the surface temperature, the screening approach of BS EN ISO 13788. It is not a measurement of humidity at the surface, and not a model of heat or moisture flow.
 - **Temperature factor (fRsi)**: (surface − outside) ÷ (inside − outside), reported as unreliable when inside and outside are less than 5 K apart.
-- **Internal moisture excess**: absolute humidity inside minus outside, a snapshot (BS 5250 uses a long-term version to set humidity classes).
+- **Internal moisture excess**: absolute humidity inside minus outside, a snapshot (BS EN ISO 13788 uses monthly mean values to set humidity classes, and BS 5250 builds on that).
 - Standard atmospheric pressure (1,013.25 hPa) is used when none is entered, and the page says so.
 
 Check the current edition and scope of each standard before relying on it in a report.
