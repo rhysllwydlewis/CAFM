@@ -37,13 +37,7 @@ import { audit } from '../../core/audit';
 import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
-import {
-  buildScorecard,
-  measureKpi,
-  toDeductionView,
-  toDefinition,
-  type PerformanceContract,
-} from './contract-performance';
+import { buildScorecard, toDeductionView, toDefinition } from './contract-performance';
 import { assertOrganisationWide, missingContract, staleContract, withContractWrite } from './contract-scope';
 
 const today = () => localDate(new Date(), UK_TIME_ZONE);
