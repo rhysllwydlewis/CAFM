@@ -32,6 +32,8 @@ const stageOf = (daysLeft: number): string | null => {
  * about to run out (30, 14 and 7 days before, then once they have). One notice per person, document and stage.
  */
 async function scanOne(tx: Tx, tenantId: string, today: string) {
+  // The same lock the API takes for contractor changes, so a manager's change and this check never cross.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'contractors:' + tenantId}))`;
   const changes = await evaluateContractors(tx, tenantId, today);
 
   const roles = await tx.role.findMany({
