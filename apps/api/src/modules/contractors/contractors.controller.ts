@@ -164,6 +164,15 @@ export class ContractorsController {
       const before = await loadContractor(tx, tenantId, id);
       if (before.version !== version) throw staleContractor();
       await this.assertNameFree(tx, tenantId, input.name, id);
+      // The cover on an insurance is in minor units of the contractor's currency, so it can't be reread in another.
+      if (
+        input.currency !== before.currency &&
+        (await tx.contractorDocument.count({ where: { tenantId, contractorId: id, coverMinor: { not: null } } })) > 0
+      ) {
+        throw new UnprocessableEntityException(
+          'The currency can’t change while an insurance has its cover recorded. Remove the cover first.',
+        );
+      }
       await tx.contractor.update({ where: { id }, data: { ...input, version: { increment: 1 } } });
       // A change to the documents it must hold can suspend it, or bring it back.
       await announceContractorChanges(tx, tenantId, await evaluateContractors(tx, tenantId, today(), id));

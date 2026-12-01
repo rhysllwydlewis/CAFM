@@ -757,6 +757,24 @@ describe('insurance and accreditation', () => {
     }
   });
 
+  it('keeps the currency while an insurance has its cover recorded', async () => {
+    const f = await fixture();
+    try {
+      const made = await make(f);
+      const detail = await addDoc(f, made.id);
+      const change = (version: number) =>
+        f.manager.put(`${url}/${made.id}`).send({ ...company({ currency: 'JPY', requiredDocuments: [] }), version });
+      await change(detail.version).expect(422);
+      await f.manager
+        .put(`${url}/${made.id}/documents/${detail.documents[0].id}`)
+        .send(doc({ coverMinor: null }))
+        .expect(200);
+      await change(detail.version).expect(200);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('keeps the scan of a certificate with the document, for the people who may see it', async () => {
     const f = await fixture();
     try {
