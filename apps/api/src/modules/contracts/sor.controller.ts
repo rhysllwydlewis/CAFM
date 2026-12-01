@@ -119,7 +119,12 @@ export class SorController {
     const input = parse(sorLibrarySchema, body);
     return withContractWrite(this.db, req.auth!, 'contracts.manage', async (tx, auth) => {
       const { tenantId } = auth.membership!;
-      if (await tx.sorLibrary.findFirst({ where: { tenantId, name: input.name }, select: { id: true } })) {
+      if (
+        await tx.sorLibrary.findFirst({
+          where: { tenantId, name: { equals: input.name, mode: 'insensitive' } },
+          select: { id: true },
+        })
+      ) {
         throw new ConflictException('A schedule of rates with that name already exists.');
       }
       const row = await tx.sorLibrary.create({
@@ -165,8 +170,9 @@ export class SorController {
         throw new UnprocessableEntityException('The currency can’t change once the schedule has rates.');
       }
       if (
-        input.name !== before.name &&
-        (await tx.sorLibrary.findFirst({ where: { tenantId, name: input.name, NOT: { id } } }))
+        await tx.sorLibrary.findFirst({
+          where: { tenantId, name: { equals: input.name, mode: 'insensitive' }, NOT: { id } },
+        })
       ) {
         throw new ConflictException('A schedule of rates with that name already exists.');
       }
@@ -218,23 +224,34 @@ export class SorController {
     return withTenant(this.db, tenantId, async (tx) => {
       const library = await loadLibrary(tx, tenantId, id);
       const itemCount = await tx.sorItem.count({ where: { tenantId, libraryId: id } });
+      // Rates are listed by code, then by id for the same code, and a page carries on after the last one shown.
+      const cursor = input.after
+        ? await tx.sorItem.findFirst({
+            where: { tenantId, libraryId: id, id: input.after },
+            select: { id: true, code: true },
+          })
+        : null;
       const rows = await tx.sorItem.findMany({
         where: {
           tenantId,
           libraryId: id,
           ...(input.retired ? {} : { active: true }),
-          ...(input.q
-            ? {
-                OR: [
-                  { code: { contains: input.q, mode: 'insensitive' } },
-                  { description: { contains: input.q, mode: 'insensitive' } },
-                ],
-              }
-            : {}),
-          ...(input.after ? { id: { gt: input.after } } : {}),
+          AND: [
+            ...(input.q
+              ? [
+                  {
+                    OR: [
+                      { code: { contains: input.q, mode: 'insensitive' as const } },
+                      { description: { contains: input.q, mode: 'insensitive' as const } },
+                    ],
+                  },
+                ]
+              : []),
+            ...(cursor ? [{ OR: [{ code: { gt: cursor.code } }, { code: cursor.code, id: { gt: cursor.id } }] }] : []),
+          ],
         },
         include: withLibrary,
-        orderBy: [{ id: 'asc' }],
+        orderBy: [{ code: 'asc' }, { id: 'asc' }],
         take: input.limit + 1,
       });
       const page = rows.slice(0, input.limit);
@@ -419,19 +436,30 @@ export class SorController {
           })),
         });
       }
-      for (const { row, item } of toUpdate) {
-        await tx.sorItem.update({
-          where: { id: row.id },
-          data: {
-            description: item.description,
-            unit: item.unit,
-            rateMinor: item.rateMinor,
-            trade: item.trade,
-            category: item.category,
-            costKind: item.costKind,
-            active: true,
-          },
-        });
+      // Updated a thousand at a time in one statement each, so a file that changes every rate still finishes
+      // well inside the transaction's time.
+      for (let from = 0; from < toUpdate.length; from += 1000) {
+        const chunk = toUpdate.slice(from, from + 1000);
+        await tx.$executeRaw`
+          UPDATE "sor_item" AS s SET
+            "description" = v."description",
+            "unit" = v."unit",
+            "rate_minor" = v."rate_minor",
+            "trade" = v."trade",
+            "category" = v."category",
+            "cost_kind" = v."cost_kind",
+            "active" = true,
+            "updated_at" = CURRENT_TIMESTAMP
+          FROM unnest(
+            ${chunk.map(({ row }) => row.id)}::uuid[],
+            ${chunk.map(({ item }) => item.description)}::text[],
+            ${chunk.map(({ item }) => item.unit)}::text[],
+            ${chunk.map(({ item }) => item.rateMinor)}::int[],
+            ${chunk.map(({ item }) => item.trade)}::text[],
+            ${chunk.map(({ item }) => item.category)}::text[],
+            ${chunk.map(({ item }) => item.costKind)}::text[]
+          ) AS v("id", "description", "unit", "rate_minor", "trade", "category", "cost_kind")
+          WHERE s."id" = v."id" AND s."tenant_id" = ${tenantId}::uuid`;
       }
       await audit(
         tx,

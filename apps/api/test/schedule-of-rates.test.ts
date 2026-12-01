@@ -722,3 +722,60 @@ describe('imports and codes in detail', () => {
     }
   });
 });
+
+describe('rates in order, and a contract’s currency', () => {
+  it('lists rates by code and pages on from the last one shown', async () => {
+    const f = await fixture();
+    try {
+      const made = (await f.manager.post(`${sor}/libraries`).send(library()).expect(201)).body;
+      const url = `${sor}/libraries/${made.id}/items`;
+      // Added out of order: the list is by code, not by when each was added.
+      for (const code of ['C3', 'A1', 'B2', 'A2']) {
+        await f.manager.post(url).send(item({ code })).expect(201);
+      }
+      const first = (await f.manager.get(`${url}?limit=3`).expect(200)).body;
+      expect(first.items.map(({ code }: { code: string }) => code)).toEqual(['A1', 'A2', 'B2']);
+      expect(first.nextCursor).not.toBeNull();
+      const next = (await f.manager.get(`${url}?limit=3&after=${first.nextCursor}`).expect(200)).body;
+      expect(next.items.map(({ code }: { code: string }) => code)).toEqual(['C3']);
+      expect(next.nextCursor).toBeNull();
+      // A schedule's name is matched without regard to case too.
+      await f.manager
+        .post(`${sor}/libraries`)
+        .send(library({ name: 'nhf 2026' }))
+        .expect(409);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('keeps a contract that prices from a schedule in that schedule’s currency', async () => {
+    const f = await fixture();
+    try {
+      const { libraryId } = await stocked(f);
+      const contract = await priced(f, libraryId);
+      const current = (await f.manager.get(`${contracts}/${contract.id}`).expect(200)).body;
+      const edit = (overrides: Record<string, unknown>) => ({
+        name: current.name,
+        kind: current.kind,
+        counterparty: current.counterparty,
+        startsOn: current.startsOn,
+        endsOn: current.endsOn,
+        annualValueMinor: current.annualValueMinor,
+        version: current.version,
+        status: current.status,
+        ...overrides,
+      });
+      await f.manager
+        .put(`${contracts}/${contract.id}`)
+        .send(edit({ currency: 'EUR' }))
+        .expect(422);
+      await f.manager
+        .put(`${contracts}/${contract.id}`)
+        .send(edit({ currency: 'GBP' }))
+        .expect(200);
+    } finally {
+      await f.cleanup();
+    }
+  });
+});

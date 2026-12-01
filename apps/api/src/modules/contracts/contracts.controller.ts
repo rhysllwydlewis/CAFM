@@ -250,6 +250,12 @@ export class ContractsController {
       if (before.status !== 'draft' && input.kind !== before.kind) {
         throw new UnprocessableEntityException('The kind of a contract can’t change once it is active.');
       }
+      // Rates are in the schedule's currency, so the contract can't move to another one while it prices from it.
+      if (before.sorLibraryId && input.currency !== before.currency) {
+        throw new UnprocessableEntityException(
+          'The currency can’t change while the contract prices from a schedule of rates. Clear the schedule first.',
+        );
+      }
       await assertOwner(tx, tenantId, input.ownerId, before.ownerId);
       await tx.contract.update({
         where: { id },
