@@ -765,3 +765,187 @@ describe('insurance and accreditation', () => {
     }
   });
 });
+
+describe('what review found', () => {
+  const raise = async (f: Fixture) =>
+    (
+      await f.manager
+        .post(jobs)
+        .send({
+          submissionId: randomUUID(),
+          title: 'Replace pump seal',
+          description: 'Pump in the plant room is weeping.',
+          locationId: f.site.id,
+          impact: 1,
+          urgency: 1,
+        })
+        .expect(201)
+    ).body as { id: string; version: number };
+
+  it('shows a contractor’s jobs only to people who may see jobs', async () => {
+    const f = await fixture();
+    try {
+      const made = await make(f);
+      await approve(f, made);
+      const job = await raise(f);
+      await f.manager
+        .post(`${jobs}/${job.id}/contractor`)
+        .send({ version: job.version, contractorId: made.id })
+        .expect(201);
+      const seen = (await f.manager.get(`${url}/${made.id}`).expect(200)).body;
+      expect(seen).toMatchObject({ openJobs: 1, totalJobs: 1 });
+      expect(seen.jobs).toHaveLength(1);
+      // The auditor reads contractors but not jobs.
+      const audited = (await f.auditor.get(`${url}/${made.id}`).expect(200)).body;
+      expect(audited).toMatchObject({ openJobs: 0, totalJobs: 0, jobs: [] });
+      const listed = (await f.auditor.get(url).expect(200)).body.items[0];
+      expect(listed.openJobs).toBe(0);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('refuses a directory contractor once the plan no longer includes contractors', async () => {
+    const f = await fixture('starter');
+    try {
+      const row = await owner.contractor.create({
+        data: {
+          tenantId: f.tenant.id,
+          number: 'CTR-0001',
+          name: 'Sparks Electrical Ltd',
+          status: 'approved',
+          contactEmail: 'service@sparks.example',
+          trades: [],
+          coverage: [],
+        },
+      });
+      const job = await raise(f);
+      const res = await f.manager
+        .post(`${jobs}/${job.id}/contractor`)
+        .send({ version: job.version, contractorId: row.id });
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({ code: 'feature_locked', feature: 'contractors' });
+      // A name and address still work.
+      await f.manager
+        .post(`${jobs}/${job.id}/contractor`)
+        .send({ version: job.version, name: 'A. Sparks', email: 'a@sparks.example' })
+        .expect(201);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('clears the company link when the job is given to a person', async () => {
+    const f = await fixture();
+    try {
+      const made = await make(f);
+      await approve(f, made);
+      const job = await raise(f);
+      const sent = (
+        await f.manager
+          .post(`${jobs}/${job.id}/contractor`)
+          .send({ version: job.version, contractorId: made.id })
+          .expect(201)
+      ).body;
+      expect((await f.manager.get(`${url}/${made.id}`).expect(200)).body.openJobs).toBe(1);
+      await f.manager
+        .post(`${jobs}/${job.id}/assign`)
+        .send({ version: sent.version, assigneeId: f.managerMembership })
+        .expect(201);
+      expect((await owner.workOrder.findUniqueOrThrow({ where: { id: job.id } })).contractorId).toBeNull();
+      expect((await f.manager.get(`${url}/${made.id}`).expect(200)).body.openJobs).toBe(0);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('tells the managers when a document change suspends or reinstates a contractor', async () => {
+    const f = await fixture();
+    try {
+      const made = await make(f, { requiredDocuments: ['public_liability'] });
+      const pl = (
+        await f.manager
+          .post(`${url}/${made.id}/documents`)
+          .send({ typeKey: 'public_liability', expiresOn: addDays(today, 90) })
+          .expect(201)
+      ).body;
+      const approved = await approve(f, { id: made.id, version: pl.version });
+      void approved;
+      const notices = () =>
+        owner.notification.findMany({
+          where: { tenantId: f.tenant.id },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        });
+      const gone = (await f.manager.delete(`${url}/${made.id}/documents/${pl.documents[0].id}`).expect(200)).body;
+      expect(gone.status).toBe('suspended');
+      // The manager and the administrator both manage contractors.
+      const first = await notices();
+      expect(first.filter(({ title }) => title === 'Contractor suspended')).toHaveLength(2);
+      await f.manager
+        .post(`${url}/${made.id}/documents`)
+        .send({ typeKey: 'public_liability', expiresOn: addDays(today, 200) })
+        .expect(201);
+      const later = await notices();
+      expect(later.filter(({ title }) => title === 'Contractor reinstated')).toHaveLength(2);
+      expect(await owner.outboxMessage.count({ where: { tenantId: f.tenant.id, topic: 'notification.deliver' } })).toBe(
+        4,
+      );
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('sends a job to a contractor with a long name', async () => {
+    const f = await fixture();
+    try {
+      const name = 'Long and Distinguished Electrical ' + 'Services '.repeat(15);
+      expect(name.length).toBeGreaterThan(120);
+      const made = await make(f, { name: name.trim().slice(0, 160) });
+      await approve(f, made);
+      const job = await raise(f);
+      await f.manager
+        .post(`${jobs}/${job.id}/contractor`)
+        .send({ version: job.version, contractorId: made.id })
+        .expect(201);
+      const link = await owner.workOrderContractor.findFirstOrThrow({ where: { workOrderId: job.id } });
+      expect(link.name).toHaveLength(120);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('keeps people already with a contractor when others are added, even if they have since been deactivated', async () => {
+    const f = await fixture();
+    try {
+      const [one, two] = f.spare;
+      const made = await make(f);
+      await f.manager
+        .put(`${url}/${made.id}/users`)
+        .send({ membershipIds: [one!.memberships[0]] })
+        .expect(200);
+      await owner.membership.update({ where: { id: one!.memberships[0]! }, data: { status: 'inactive' } });
+      const both = (
+        await f.manager
+          .put(`${url}/${made.id}/users`)
+          .send({ membershipIds: [one!.memberships[0], two!.memberships[0]] })
+          .expect(200)
+      ).body;
+      expect(both.users).toHaveLength(2);
+      // And the deactivated one can be removed while the other stays.
+      const left = (
+        await f.manager
+          .put(`${url}/${made.id}/users`)
+          .send({ membershipIds: [two!.memberships[0]] })
+          .expect(200)
+      ).body;
+      expect(left.users).toHaveLength(1);
+      // A deactivated person can't be newly added.
+      await f.manager
+        .put(`${url}/${made.id}/users`)
+        .send({ membershipIds: [two!.memberships[0], one!.memberships[0]] })
+        .expect(422);
+    } finally {
+      await f.cleanup();
+    }
+  });
+});

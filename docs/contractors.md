@@ -13,7 +13,7 @@ The directory of outside companies an organisation uses to do work, their insura
 
 A contractor has a number (`CTR-0001`), a name (each name once, ignoring case), trades and areas covered, a contact (name, email, phone), an address, company and VAT numbers, hourly rates (ordinary and out of hours, in whole minor units of its currency), payment terms in days, a preferred-supplier flag and notes. `GET /api/contractors` lists them with filters for words in the name or number, status, trade, area and preferred, with the trades and areas in use so the filters can offer them, and the number of contractors in each status.
 
-A contractor's page (`/app/contractors/:id`) shows its standing, its recent jobs, the company details, its documents, its people and, for people who may see them, its bank details.
+A contractor's page (`/app/contractors/:id`) shows its jobs only to people who may see jobs (`work_orders.read`), and only the ones at sites they may see; the Auditor and Executive roles see none, and the job counts follow the same rule. It shows its standing, its recent jobs, the company details, its documents, its people and, for people who may see them, its bank details.
 
 ## Approval, suspension and retirement
 
@@ -36,7 +36,7 @@ Each contractor has a list of the kinds of document it **must hold**, in date. I
 - **Auto-suspension.** When an approved contractor has no current copy of a required kind, it is suspended at once (when a document is removed or its date changes) or at the daily check (about 06:50 UK time), for "insurance" if an insurance is missing and otherwise for "accreditation". Its open jobs carry on. New jobs can't be sent to it.
 - **Reinstatement.** When a contractor suspended this way has a current copy of everything it must hold, it is approved again. A contractor suspended by a person is never reinstated by a new document.
 - The latest document of a kind counts, so an old expired certificate doesn't matter once a renewal is on file.
-- The people who manage contractors are told when a contractor is suspended or reinstated, and when a required document will run out in 30, 14 and 7 days, and once it has. One notice per person, document and stage.
+- The people who manage contractors are told when a contractor is suspended or reinstated (whether by a document change or by the daily check), and when a required document will run out in 30, 14 and 7 days, and once it has. One notice per person, document and stage.
 - A **request for a document** (`POST /api/contractors/:id/requests`) emails the contractor's contact and stays open until a document of that kind is added. It needs a contact email.
 
 ## People
@@ -45,7 +45,7 @@ The people who work for a contractor are members of the organisation with the co
 
 ## Sending a job to a contractor
 
-The job page's contractor section offers the approved contractors from the directory. Choosing one uses its contact email (another address can be given) and links the job to the company, which then shows on the job and counts in the contractor's open jobs. A contractor who isn't approved is refused. Sending a job to a name and email address, with no company, works as before. Taking the job back clears the link.
+The job page's contractor section offers the approved contractors from the directory. Choosing one needs the contractors feature and `contractors.read`. It uses its contact email (another address can be given) and links the job to the company, which then shows on the job and counts in the contractor's open jobs. A contractor who isn't approved is refused. Sending a job to a name and email address, with no company, works as before. Taking the job back, or giving it to a person, clears the link.
 
 ## The demo
 

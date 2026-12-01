@@ -1,5 +1,5 @@
 import type { Queue } from 'bullmq';
-import { evaluateContractors, withTenant, type PrismaClient, type Tx } from '@fmstead/db';
+import { announceContractorChanges, evaluateContractors, withTenant, type PrismaClient, type Tx } from '@fmstead/db';
 import {
   documentStatus,
   localDate,
@@ -35,6 +35,7 @@ async function scanOne(tx: Tx, tenantId: string, today: string) {
   // The same lock the API takes for contractor changes, so a manager's change and this check never cross.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'contractors:' + tenantId}))`;
   const changes = await evaluateContractors(tx, tenantId, today);
+  await announceContractorChanges(tx, tenantId, changes);
 
   const roles = await tx.role.findMany({
     where: { tenantId, permissions: { has: 'contractors.manage' } },
@@ -47,16 +48,6 @@ async function scanOne(tx: Tx, tenantId: string, today: string) {
   if (!managers.length) return;
 
   const notices: { eventKey: string; title: string; body: string }[] = [];
-  for (const change of changes) {
-    notices.push({
-      eventKey: `contractor.status:${change.contractorId}:${change.to}:${today}`,
-      title: change.to === 'suspended' ? 'Contractor suspended' : 'Contractor reinstated',
-      body:
-        change.to === 'suspended'
-          ? `${change.name} was suspended and can’t be given new jobs: ${change.problems.join(', ')}.`
-          : `${change.name} has its documents in date again and can be given jobs.`,
-    });
-  }
 
   // Documents about to run out, among those each approved contractor must hold. The latest of each kind counts.
   const contractors = await tx.contractor.findMany({

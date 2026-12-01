@@ -9,6 +9,8 @@ export interface ContractorStatusChange {
   reason: 'insurance' | 'accreditation' | null;
   /** The documents that are missing or have run out, as words. */
   problems: string[];
+  /** The contractor's version after the change, which makes each notice unique to its change. */
+  version: number;
 }
 
 const dayOf = (value: Date) => value.toISOString().slice(0, 10);
@@ -52,9 +54,10 @@ export async function evaluateContractors(
       )
         ? 'insurance'
         : 'accreditation';
-      await tx.contractor.update({
+      const updated = await tx.contractor.update({
         where: { id: row.id },
         data: { status: 'suspended', suspendedReason: reason, suspendedAt: new Date(), version: { increment: 1 } },
+        select: { version: true },
       });
       changes.push({
         contractorId: row.id,
@@ -62,13 +65,22 @@ export async function evaluateContractors(
         to: 'suspended',
         reason,
         problems: problems.map(({ label, problem }) => `${label} (${problem})`),
+        version: updated.version,
       });
     } else if (row.status === 'suspended' && problems.length === 0) {
-      await tx.contractor.update({
+      const updated = await tx.contractor.update({
         where: { id: row.id },
         data: { status: 'approved', suspendedReason: null, suspendedAt: null, version: { increment: 1 } },
+        select: { version: true },
       });
-      changes.push({ contractorId: row.id, name: row.name, to: 'approved', reason: null, problems: [] });
+      changes.push({
+        contractorId: row.id,
+        name: row.name,
+        to: 'approved',
+        reason: null,
+        problems: [],
+        version: updated.version,
+      });
     }
   }
   for (const change of changes) {
@@ -83,4 +95,44 @@ export async function evaluateContractors(
     });
   }
   return changes;
+}
+
+/** Tells the people who manage contractors about each change, once each. A no-op when nothing changed. */
+export async function announceContractorChanges(
+  tx: Tx,
+  tenantId: string,
+  changes: readonly ContractorStatusChange[],
+): Promise<void> {
+  if (changes.length === 0) return;
+  const roles = await tx.role.findMany({
+    where: { tenantId, permissions: { has: 'contractors.manage' } },
+    select: { key: true },
+  });
+  const managers = await tx.membership.findMany({
+    where: { tenantId, status: 'active', role: { in: roles.map(({ key }) => key) } },
+    select: { id: true, account: { select: { email: true } } },
+  });
+  if (!managers.length) return;
+  for (const change of changes) {
+    const created = await tx.notification.createManyAndReturn({
+      data: managers.map((member) => ({
+        tenantId,
+        recipientId: member.id,
+        recipientEmail: member.account.email,
+        eventKey: `contractor.status:${change.contractorId}:${change.version}:${member.id}`,
+        title: change.to === 'suspended' ? 'Contractor suspended' : 'Contractor reinstated',
+        body:
+          change.to === 'suspended'
+            ? `${change.name} was suspended and can’t be given new jobs: ${change.problems.join(', ')}.`
+            : `${change.name} has its documents in date again and can be given jobs.`,
+      })),
+      skipDuplicates: true,
+      select: { id: true },
+    });
+    if (created.length) {
+      await tx.outboxMessage.createMany({
+        data: created.map(({ id }) => ({ tenantId, topic: 'notification.deliver', payload: { notificationId: id } })),
+      });
+    }
+  }
 }

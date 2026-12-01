@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { evaluateContractors } from '@fmstead/db';
+import { announceContractorChanges, evaluateContractors } from '@fmstead/db';
 import {
   CONTRACTOR_DOCUMENT_TYPES,
   contractorDocumentSchema,
@@ -95,8 +95,8 @@ export class ContractorDocumentsController {
         },
         req.ip,
       );
-      await evaluateContractors(tx, tenantId, today(), id);
-      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
+      await announceContractorChanges(tx, tenantId, await evaluateContractors(tx, tenantId, today(), id));
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth);
     });
   }
 
@@ -141,8 +141,8 @@ export class ContractorDocumentsController {
         },
         req.ip,
       );
-      await evaluateContractors(tx, tenantId, today(), id);
-      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
+      await announceContractorChanges(tx, tenantId, await evaluateContractors(tx, tenantId, today(), id));
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth);
     });
   }
 
@@ -170,8 +170,8 @@ export class ContractorDocumentsController {
         },
         req.ip,
       );
-      await evaluateContractors(tx, tenantId, today(), id);
-      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
+      await announceContractorChanges(tx, tenantId, await evaluateContractors(tx, tenantId, today(), id));
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth);
     });
   }
 
@@ -221,7 +221,7 @@ export class ContractorDocumentsController {
         },
         req.ip,
       );
-      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth);
     });
   }
 
@@ -250,7 +250,7 @@ export class ContractorDocumentsController {
         },
         req.ip,
       );
-      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth);
     });
   }
 }

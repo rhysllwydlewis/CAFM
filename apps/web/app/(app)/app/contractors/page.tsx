@@ -29,6 +29,7 @@ export default async function ContractorsPage({
   const trade = one(input.trade)?.slice(0, 60);
   const area = one(input.area)?.slice(0, 80);
   const preferred = one(input.preferred) === '1';
+  const seesJobs = can(user, 'work_orders.read');
 
   const [everything, found] = await Promise.all([
     contractorList(),
@@ -185,7 +186,7 @@ export default async function ContractorsPage({
                         </div>
                       )}
                     </td>
-                    <td>{item.openJobs}</td>
+                    <td>{seesJobs ? item.openJobs : '—'}</td>
                   </tr>
                 ))}
               </tbody>

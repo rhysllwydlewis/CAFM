@@ -20,7 +20,14 @@ import {
   type WorkOrderStatus,
 } from '@fmstead/shared';
 import { audit } from '../../core/audit';
-import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
+import {
+  assertAccess,
+  PermissionGuard,
+  RequireFeature,
+  RequirePermission,
+  SessionGuard,
+  TenantGuard,
+} from '../../core/auth.guards';
 import { appUrl, queueTenantEmail } from '../../core/mail';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
@@ -58,12 +65,15 @@ export class WorkOrderContractorsController {
       let email = input.email;
       let company: { id: string } | null = null;
       if (input.contractorId) {
+        // The directory is part of the contractors feature, which the plan may no longer include.
+        assertAccess(auth.access, 'contractors', 'contractors.read');
         const found = await tx.contractor.findFirst({ where: { tenantId, id: input.contractorId } });
         if (!found) throw new NotFoundException('Contractor not found.');
         if (found.status !== 'approved') {
           throw new UnprocessableEntityException(`${found.name} is ${found.status}, so it can’t be given new jobs.`);
         }
-        name = input.name ?? found.name;
+        // A job link keeps names to 120 characters, a directory name can be longer.
+        name = input.name ?? found.name.slice(0, 120);
         email = input.email ?? found.contactEmail ?? undefined;
         if (!email) {
           throw new UnprocessableEntityException(`${found.name} has no contact email. Add one, or give an address.`);

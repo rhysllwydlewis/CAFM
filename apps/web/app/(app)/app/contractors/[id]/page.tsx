@@ -35,6 +35,8 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
   const contractor = await contractorDetail(id);
   if (!contractor) notFound();
   const manage = can(user, 'contractors.manage');
+  // Jobs are shown only to people who may see jobs, and only the ones at the sites they may see.
+  const seesJobs = can(user, 'work_orders.read');
   const [banking, options] = await Promise.all([
     can(user, 'contractors.banking') ? contractorBanking(id) : Promise.resolve(null),
     manage ? contractorUserOptions() : Promise.resolve([]),
@@ -114,43 +116,45 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
       )}
 
       <div className={styles.split}>
-        <section className="card">
-          <div className="card-h">
-            <h2 className="h3">Jobs</h2>
-            <span className="sm muted">
-              {contractor.openJobs} open · {contractor.totalJobs} in all
-            </span>
-          </div>
-          {contractor.jobs.length === 0 ? (
-            <p className="card-b muted">No jobs have been sent to this contractor yet.</p>
-          ) : (
-            <div className={styles.tableWrap} role="region" aria-label="Jobs" tabIndex={0}>
-              <table className="tbl">
-                <caption className="sr-only">Jobs sent to this contractor</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Ref</th>
-                    <th scope="col">Job</th>
-                    <th scope="col">Site</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {contractor.jobs.map((job) => (
-                    <tr key={job.id}>
-                      <td>
-                        <Link href={`/app/work-orders/${job.id}`}>{job.number}</Link>
-                      </td>
-                      <td>{job.title}</td>
-                      <td>{job.location}</td>
-                      <td>{WORK_ORDER_STATUS_LABELS[job.status as WorkOrderStatus] ?? job.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        {seesJobs && (
+          <section className="card">
+            <div className="card-h">
+              <h2 className="h3">Jobs</h2>
+              <span className="sm muted">
+                {contractor.openJobs} open · {contractor.totalJobs} in all
+              </span>
             </div>
-          )}
-        </section>
+            {contractor.jobs.length === 0 ? (
+              <p className="card-b muted">No jobs have been sent to this contractor yet.</p>
+            ) : (
+              <div className={styles.tableWrap} role="region" aria-label="Jobs" tabIndex={0}>
+                <table className="tbl">
+                  <caption className="sr-only">Jobs sent to this contractor</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Ref</th>
+                      <th scope="col">Job</th>
+                      <th scope="col">Site</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {contractor.jobs.map((job) => (
+                      <tr key={job.id}>
+                        <td>
+                          <Link href={`/app/work-orders/${job.id}`}>{job.number}</Link>
+                        </td>
+                        <td>{job.title}</td>
+                        <td>{job.location}</td>
+                        <td>{WORK_ORDER_STATUS_LABELS[job.status as WorkOrderStatus] ?? job.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
 
         <section className="card">
           <div className="card-h">

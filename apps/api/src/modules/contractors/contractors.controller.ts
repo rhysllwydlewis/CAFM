@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { evaluateContractors, withTenant, type Tx } from '@fmstead/db';
+import { announceContractorChanges, evaluateContractors, withTenant, type Tx } from '@fmstead/db';
 import {
   bankingSchema,
   contractorSchema,
@@ -76,7 +76,7 @@ export class ContractorsController {
       });
       const open = await openJobCounts(
         tx,
-        tenantId,
+        req.auth!,
         rows.map((row) => row.id),
       );
       // The trades and areas in use, so the directory can offer them as filters.
@@ -115,7 +115,9 @@ export class ContractorsController {
   @RequirePermission('contractors.read')
   detail(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
     const { tenantId } = req.auth!.membership!;
-    return withTenant(this.db, tenantId, async (tx) => toDetail(tx, await loadContractor(tx, tenantId, id), today()));
+    return withTenant(this.db, tenantId, async (tx) =>
+      toDetail(tx, await loadContractor(tx, tenantId, id), today(), req.auth!),
+    );
   }
 
   @Post()
@@ -140,7 +142,7 @@ export class ContractorsController {
         },
         req.ip,
       );
-      return toDetail(tx, await loadContractor(tx, tenantId, row.id), today());
+      return toDetail(tx, await loadContractor(tx, tenantId, row.id), today(), auth);
     });
   }
 
@@ -155,7 +157,7 @@ export class ContractorsController {
       await this.assertNameFree(tx, tenantId, input.name, id);
       await tx.contractor.update({ where: { id }, data: { ...input, version: { increment: 1 } } });
       // A change to the documents it must hold can suspend it, or bring it back.
-      await evaluateContractors(tx, tenantId, today(), id);
+      await announceContractorChanges(tx, tenantId, await evaluateContractors(tx, tenantId, today(), id));
       await audit(
         tx,
         auth,
@@ -170,7 +172,7 @@ export class ContractorsController {
         },
         req.ip,
       );
-      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth);
     });
   }
 
@@ -292,21 +294,23 @@ export class ContractorsController {
       if (before.status === 'inactive') {
         throw new UnprocessableEntityException('An inactive contractor can’t be given people.');
       }
+      const current = await tx.contractorUser.findMany({ where: { tenantId, contractorId: id } });
+      const have = new Set(current.map((link) => link.membershipId));
+      // People already with the contractor stay as they are, even if they have since been deactivated or changed
+      // role. Only a person being added has to be an active member with the contractor role, and free.
+      const added = input.membershipIds.filter((membershipId) => !have.has(membershipId));
       const members = await tx.membership.findMany({
-        where: { tenantId, id: { in: input.membershipIds }, status: 'active', role: 'contractor' },
+        where: { tenantId, id: { in: added }, status: 'active', role: 'contractor' },
         select: { id: true, contractorUser: { select: { contractorId: true } } },
       });
-      if (members.length !== input.membershipIds.length) {
+      if (members.length !== added.length) {
         throw new UnprocessableEntityException('Choose people in the organisation who have the contractor role.');
       }
       if (members.some(({ contractorUser }) => contractorUser && contractorUser.contractorId !== id)) {
         throw new ConflictException('One of those people already works for another contractor.');
       }
-      const current = await tx.contractorUser.findMany({ where: { tenantId, contractorId: id } });
       const keep = new Set(input.membershipIds);
       const removed = current.filter((link) => !keep.has(link.membershipId));
-      const have = new Set(current.map((link) => link.membershipId));
-      const added = input.membershipIds.filter((membershipId) => !have.has(membershipId));
       if (removed.length) {
         await tx.contractorUser.deleteMany({ where: { tenantId, id: { in: removed.map((link) => link.id) } } });
       }
@@ -326,7 +330,7 @@ export class ContractorsController {
         },
         req.ip,
       );
-      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth);
     });
   }
 
@@ -380,7 +384,7 @@ export class ContractorsController {
         },
         req.ip,
       );
-      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth);
     });
   }
 }

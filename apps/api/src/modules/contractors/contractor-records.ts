@@ -15,6 +15,8 @@ import {
   type DocumentRequestView,
   type SuspensionReason,
 } from '@fmstead/shared';
+import type { AuthContext } from '../../core/session';
+import { workOrderScope } from '../work-orders/work-order-scope';
 import { missingContractor } from './contractor-scope';
 
 const iso = (value: Date | null) => value?.toISOString() ?? null;
@@ -27,12 +29,22 @@ export const contractorInclude = {
 } satisfies Prisma.ContractorInclude;
 export type ContractorRow = Prisma.ContractorGetPayload<{ include: typeof contractorInclude }>;
 
-/** How many open jobs each contractor has, in one query. */
-export async function openJobCounts(tx: Tx, tenantId: string, ids: string[]): Promise<Map<string, number>> {
-  if (ids.length === 0) return new Map();
+/**
+ * The jobs this person may see, for the contractor's job list and counts: those their work order permission and
+ * sites allow. Null for someone who may not see jobs at all (the Auditor and Executive roles), who then see none.
+ */
+export function visibleJobs(auth: AuthContext): Prisma.WorkOrderWhereInput | null {
+  return auth.access?.permissions.has('work_orders.read') ? workOrderScope(auth) : null;
+}
+
+/** How many open jobs each contractor has, among the jobs the person may see, in one query. */
+export async function openJobCounts(tx: Tx, auth: AuthContext, ids: string[]): Promise<Map<string, number>> {
+  const scope = visibleJobs(auth);
+  if (ids.length === 0 || !scope) return new Map();
+  const tenantId = auth.membership!.tenantId;
   const rows = await tx.workOrder.groupBy({
     by: ['contractorId'],
-    where: { tenantId, contractorId: { in: ids }, status: { notIn: [...WORK_ORDER_FINISHED] } },
+    where: { AND: [scope, { tenantId, contractorId: { in: ids }, status: { notIn: [...WORK_ORDER_FINISHED] } }] },
     _count: { _all: true },
   });
   return new Map(rows.map((row) => [row.contractorId!, row._count._all]));
@@ -103,11 +115,17 @@ export async function loadContractor(tx: Tx, tenantId: string, id: string): Prom
   return row;
 }
 
-export async function toDetail(tx: Tx, row: ContractorRow, today: string): Promise<ContractorDetail> {
+export async function toDetail(
+  tx: Tx,
+  row: ContractorRow,
+  today: string,
+  auth: AuthContext,
+): Promise<ContractorDetail> {
   const tenantId = row.tenantId;
+  const scope = visibleJobs(auth);
   const [open, total, links, documents, files, requests, jobs] = await Promise.all([
-    openJobCounts(tx, tenantId, [row.id]),
-    tx.workOrder.count({ where: { tenantId, contractorId: row.id } }),
+    openJobCounts(tx, auth, [row.id]),
+    scope ? tx.workOrder.count({ where: { AND: [scope, { tenantId, contractorId: row.id }] } }) : Promise.resolve(0),
     tx.contractorUser.findMany({
       where: { tenantId, contractorId: row.id },
       select: { membership: { select: { id: true, status: true, account: { select: { name: true, email: true } } } } },
@@ -128,7 +146,7 @@ export async function toDetail(tx: Tx, row: ContractorRow, today: string): Promi
       take: 50,
     }),
     tx.workOrder.findMany({
-      where: { tenantId, contractorId: row.id },
+      where: scope ? { AND: [scope, { tenantId, contractorId: row.id }] } : { id: { in: [] } },
       select: {
         id: true,
         number: true,
