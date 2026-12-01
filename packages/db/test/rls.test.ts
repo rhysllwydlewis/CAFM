@@ -1650,3 +1650,174 @@ it('isolates contracts, their places, service levels and dates, and refuses rows
   }
   expect(await withTenant(db, demo, (tx) => tx.contractSla.count({ where: { contractId: made.id } }))).toBe(0);
 });
+
+it('isolates contract performance records and refuses rows the API never produces', async () => {
+  const tables = () => [
+    db.contractKpi.count(),
+    db.contractKpiResult.count(),
+    db.contractScorecard.count(),
+    db.contractDeduction.count(),
+    db.contractExclusion.count(),
+  ];
+  for (const count of tables()) expect(await count).toBe(0);
+  const contract = await withTenant(db, demo, (tx) =>
+    tx.contract.create({
+      data: {
+        tenantId: demo,
+        number: 'CON-' + randomUUID(),
+        name: 'Total FM',
+        kind: 'client',
+        counterparty: 'Riverside Academy Trust',
+        startsOn: new Date('2026-04-01'),
+      },
+    }),
+  );
+  const period = new Date('2026-10-01');
+  try {
+    const kpiOf = (data: object = {}) =>
+      withTenant(db, demo, (tx) =>
+        tx.contractKpi.create({
+          data: {
+            tenantId: demo,
+            contractId: contract.id,
+            name: 'Fix',
+            measure: 'sla_fix',
+            target: 90,
+            ...data,
+          } as never,
+        }),
+      );
+    const kpi = await kpiOf();
+    const scorecard = await withTenant(db, demo, (tx) =>
+      tx.contractScorecard.create({ data: { tenantId: demo, contractId: contract.id, period } }),
+    );
+    await withTenant(db, demo, async (tx) => {
+      await tx.contractKpiResult.create({
+        data: { tenantId: demo, contractId: contract.id, kpiId: kpi.id, period, actual: 80, source: 'computed' },
+      });
+      await tx.contractDeduction.create({
+        data: {
+          tenantId: demo,
+          contractId: contract.id,
+          scorecardId: scorecard.id,
+          kpiId: kpi.id,
+          period,
+          amountMinor: 100,
+          reason: 'Missed',
+          disputeUntil: new Date('2026-11-14'),
+        },
+      });
+    });
+    // Another organisation sees none of it and can change none of it.
+    expect(
+      await withTenant(db, starter, async (tx) => [
+        await tx.contractKpi.count(),
+        await tx.contractKpiResult.count(),
+        await tx.contractScorecard.count(),
+        await tx.contractDeduction.count(),
+        await tx.contractExclusion.count(),
+      ]),
+    ).toEqual([0, 0, 0, 0, 0]);
+    expect(
+      await withTenant(db, starter, (tx) => tx.contractKpi.updateMany({ where: { id: kpi.id }, data: { name: 'x' } })),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.contractDeduction.deleteMany({}))).toEqual({ count: 0 });
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.contractKpi.create({
+          data: { tenantId: starter, contractId: contract.id, name: 'x', measure: 'manual', target: 1 },
+        }),
+      ),
+    ).rejects.toThrow(/Foreign key constraint/);
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.contractExclusion.create({
+          data: {
+            tenantId: demo,
+            contractId: contract.id,
+            kind: 'other',
+            reason: 'x',
+            startsOn: period,
+            endsOn: period,
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+
+    // The database refuses what the API never produces.
+    await expect(kpiOf({ measure: 'magic' })).rejects.toThrow(/contract_kpi_measure_valid/);
+    await expect(kpiOf({ comparison: 'sideways' })).rejects.toThrow(/contract_kpi_comparison_valid/);
+    await expect(kpiOf({ unit: 'litres' })).rejects.toThrow(/contract_kpi_unit_valid/);
+    await expect(kpiOf({ name: '' })).rejects.toThrow(/contract_kpi_name_valid/);
+    await expect(kpiOf({ creditBps: 10_001 })).rejects.toThrow(/contract_kpi_credit_valid/);
+    await expect(kpiOf({ target: -1 })).rejects.toThrow(/contract_kpi_target_valid/);
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.contractKpiResult.create({
+          data: {
+            tenantId: demo,
+            contractId: contract.id,
+            kpiId: kpi.id,
+            period: new Date('2026-09-15'),
+            source: 'manual',
+          },
+        }),
+      ),
+    ).rejects.toThrow(/contract_kpi_result_period_valid/);
+    // A KPI has one result a month.
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.contractKpiResult.create({
+          data: { tenantId: demo, contractId: contract.id, kpiId: kpi.id, period, source: 'manual' },
+        }),
+      ),
+    ).rejects.toThrow();
+    // A month is finalised once.
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.contractScorecard.create({ data: { tenantId: demo, contractId: contract.id, period } }),
+      ),
+    ).rejects.toThrow();
+    const deduction = (data: object) =>
+      withTenant(db, demo, (tx) =>
+        tx.contractDeduction.updateMany({ where: { scorecardId: scorecard.id }, data: data as never }),
+      );
+    await expect(deduction({ status: 'argued' })).rejects.toThrow(/contract_deduction_status_valid/);
+    await expect(deduction({ finalAmountMinor: 101 })).rejects.toThrow(/contract_deduction_amount_valid/);
+    await expect(deduction({ amountMinor: -1 })).rejects.toThrow(/contract_deduction_amount_valid/);
+    await expect(deduction({ status: 'disputed' })).rejects.toThrow(/contract_deduction_dispute_needs_note/);
+    const exclusion = (data: object) =>
+      withTenant(db, demo, (tx) =>
+        tx.contractExclusion.create({
+          data: { tenantId: demo, contractId: contract.id, kind: 'other', reason: 'x', ...data } as never,
+        }),
+      );
+    await expect(exclusion({ kind: 'bad', startsOn: period, endsOn: period })).rejects.toThrow(
+      /contract_exclusion_kind_valid/,
+    );
+    await expect(exclusion({ reason: '', startsOn: period, endsOn: period })).rejects.toThrow(
+      /contract_exclusion_reason_valid/,
+    );
+    // One job, or a run of days, and never both or neither.
+    await expect(exclusion({})).rejects.toThrow(/contract_exclusion_shape_valid/);
+    await expect(exclusion({ startsOn: period })).rejects.toThrow(/contract_exclusion_shape_valid/);
+    await expect(exclusion({ startsOn: new Date('2026-10-05'), endsOn: new Date('2026-10-01') })).rejects.toThrow(
+      /contract_exclusion_shape_valid/,
+    );
+    await expect(
+      withTenant(db, demo, (tx) => tx.contract.updateMany({ where: { id: contract.id }, data: { capBps: 10_001 } })),
+    ).rejects.toThrow(/contract_cap_valid/);
+    await expect(
+      withTenant(db, demo, (tx) => tx.contract.updateMany({ where: { id: contract.id }, data: { disputeDays: 61 } })),
+    ).rejects.toThrow(/contract_dispute_days_valid/);
+  } finally {
+    await withTenant(db, demo, (tx) => tx.contract.deleteMany({ where: { id: contract.id } }));
+  }
+  // Deleting the contract takes everything under it.
+  expect(await withTenant(db, demo, (tx) => tx.contractKpiResult.count({ where: { contractId: contract.id } }))).toBe(
+    0,
+  );
+  expect(await withTenant(db, demo, (tx) => tx.contractDeduction.count({ where: { contractId: contract.id } }))).toBe(
+    0,
+  );
+});
