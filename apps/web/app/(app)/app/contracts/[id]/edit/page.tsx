@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { can, feature, type ContractStatus } from '@fmstead/shared';
 import { contractDetail, contractOwnerOptions } from '@/lib/contracts';
 import { currentUser } from '@/lib/session';
-import { ContractForm, formValues } from '../../contract-form';
+import { ContractForm } from '../../contract-form';
+import { formValues } from '../../contract-form-values';
 
 export const metadata: Metadata = { title: 'Edit a contract' };
 

@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { can, feature } from '@fmstead/shared';
 import { contractOwnerOptions } from '@/lib/contracts';
 import { currentUser } from '@/lib/session';
-import { BLANK_CONTRACT, ContractForm } from '../contract-form';
+import { ContractForm } from '../contract-form';
+import { BLANK_CONTRACT } from '../contract-form-values';
 
 export const metadata: Metadata = { title: 'Add a contract' };
 

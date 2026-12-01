@@ -58,7 +58,7 @@ test('a QR report reaches Helpdesk, stays private and can be rated after complet
     await page.getByText('Classification and priority', { exact: true }).click();
     await page.getByLabel('Urgency', { exact: true }).selectOption('2');
     await page.getByRole('button', { name: 'Save classification' }).click();
-    await expect(page.getByText('P2', { exact: true })).toBeVisible();
+    await expect(page.getByText('P2 Urgent', { exact: true })).toBeVisible();
     await page.getByLabel('Add a comment').fill('Internal test note');
     await page.getByLabel('Internal note').check();
     await page.getByRole('button', { name: 'Send comment' }).click();
