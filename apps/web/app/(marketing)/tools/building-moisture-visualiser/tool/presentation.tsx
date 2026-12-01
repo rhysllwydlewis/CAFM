@@ -282,7 +282,11 @@ export function Presentation({
   const fullscreen = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
-      else await root.current?.requestFullscreen();
+      else if (root.current?.requestFullscreen) await root.current.requestFullscreen();
+      else
+        await (
+          root.current as (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> }) | null
+        )?.webkitRequestFullscreen?.();
     } catch {
       /* Some tablets do not allow it; the presentation already fills the window. */
     }

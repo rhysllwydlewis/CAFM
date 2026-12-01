@@ -124,6 +124,9 @@ function Vapour({ count, animate }: { count: number; animate: boolean }) {
     if (list.length > wanted) list.length = wanted;
   }, [count]);
 
+  const draw = useRef<(move: boolean) => void>(() => undefined);
+
+  // Set the canvas up once, and describe how to draw a frame.
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
@@ -133,8 +136,7 @@ function Vapour({ count, animate }: { count: number; animate: boolean }) {
     el.width = 920 * ratio;
     el.height = 540 * ratio;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    let frame = 0;
-    const draw = (move: boolean) => {
+    draw.current = (move: boolean) => {
       ctx.clearRect(0, 0, 920, 540);
       ctx.fillStyle = colour.current;
       for (const p of particles.current) {
@@ -143,10 +145,8 @@ function Vapour({ count, animate }: { count: number; animate: boolean }) {
           p.y += p.vy;
           if (p.x < 176 || p.x > 824) p.vx *= -1;
           if (p.y < 116 || p.y > 424) p.vy *= -1;
-          p.vx += (Math.random() - 0.5) * 0.06;
-          p.vy += (Math.random() - 0.5) * 0.06;
-          p.vx = Math.max(-1, Math.min(1, p.vx));
-          p.vy = Math.max(-1, Math.min(1, p.vy));
+          p.vx = Math.max(-1, Math.min(1, p.vx + (Math.random() - 0.5) * 0.06));
+          p.vy = Math.max(-1, Math.min(1, p.vy + (Math.random() - 0.5) * 0.06));
         }
         ctx.globalAlpha = 0.65;
         ctx.beginPath();
@@ -154,16 +154,24 @@ function Vapour({ count, animate }: { count: number; animate: boolean }) {
         ctx.fill();
       }
     };
-    if (!animate || !inView) {
-      draw(false);
-      return;
-    }
+    draw.current(false);
+  }, []);
+
+  // Move the particles only while the room is on screen and motion is allowed.
+  useEffect(() => {
+    if (!animate || !inView) return;
+    let frame = 0;
     const loop = () => {
-      draw(true);
+      draw.current(true);
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
+  }, [animate, inView]);
+
+  // A still picture whenever the count changes and nothing is moving.
+  useEffect(() => {
+    if (!animate || !inView) draw.current(false);
   }, [animate, inView, count]);
 
   return <canvas ref={canvas} className={styles.vapour} aria-hidden="true" />;

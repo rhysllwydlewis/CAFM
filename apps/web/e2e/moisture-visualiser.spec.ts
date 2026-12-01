@@ -236,3 +236,15 @@ test('the print summary is hidden on screen', async ({ page }) => {
   await open(page);
   await expect(page.locator('[class*="printRoot"]')).toBeHidden();
 });
+
+test('printing shows only the summary, built from the readings', async ({ page }) => {
+  await open(page);
+  await loadExample(page, 'A cold bedroom with high humidity');
+  await page.emulateMedia({ media: 'print' });
+  const summary = page.locator('[class*="printRoot"]');
+  await expect(summary).toBeVisible();
+  await expect(summary).toContainText('Illustrative example');
+  await expect(summary).toContainText('Window reveal');
+  await expect(summary).toContainText('Limits of this summary');
+  await expect(page.getByRole('tablist')).toBeHidden();
+});
