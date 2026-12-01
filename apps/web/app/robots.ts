@@ -9,7 +9,22 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/app/', '/api/', '/m/', '/portal/', '/job/', '/asset-qr/', '/location-qr/'],
+      disallow: [
+        '/app/',
+        '/api/',
+        '/m/',
+        '/portal/',
+        '/job/',
+        '/asset-qr/',
+        '/location-qr/',
+        '/t/',
+        '/accept-invite/',
+        '/reset-password',
+        '/forgot-password',
+        '/mfa-setup',
+        '/password-change',
+        '/select-organisation',
+      ],
     },
     ...(base ? { sitemap: `${base}/sitemap.xml` } : {}),
   };

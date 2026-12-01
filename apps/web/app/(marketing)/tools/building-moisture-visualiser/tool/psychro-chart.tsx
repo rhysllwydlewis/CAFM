@@ -49,7 +49,15 @@ function processName(from: AirProperties, to: AirProperties): string {
   return 'No change';
 }
 
-export function PsychroChart({ derived, scenario }: { derived: Derived; scenario: ScenarioResult | null }) {
+export function PsychroChart({
+  derived,
+  scenario,
+  threshold,
+}: {
+  derived: Derived;
+  scenario: ScenarioResult | null;
+  threshold: number;
+}) {
   const reduced = useReducedMotion();
   const [simple, setSimple] = useState(true);
   const [showCooling, setShowCooling] = useState(false);
@@ -59,14 +67,14 @@ export function PsychroChart({ derived, scenario }: { derived: Derived; scenario
     const p = derived.pressure.pascals;
     const rh = [10, 20, 30, 40, 50, 60, 70, 80, 90].map((h) => ({ h, pts: relativeHumidityCurve(h, T_MIN, T_MAX, p) }));
     const sat = relativeHumidityCurve(100, T_MIN, T_MAX, p);
-    const eighty = relativeHumidityCurve(80, T_MIN, T_MAX, p);
+    const screen = relativeHumidityCurve(Math.min(99.5, threshold), T_MIN, T_MAX, p);
     const wet = [-10, -5, 0, 5, 10, 15, 20, 25, 30, 35].map((tw) => ({ tw, pts: wetBulbLine(tw, T_MAX, p) }));
     const enth = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((h) => ({
       h,
       pts: enthalpyLine(h, T_MIN, T_MAX, p),
     }));
-    return { rh, sat, eighty, wet, enth };
-  }, [derived.pressure.pascals]);
+    return { rh, sat, screen, wet, enth };
+  }, [derived.pressure.pascals, threshold]);
 
   const points: Plotted[] = [];
   if (derived.outside.status === 'ok')
@@ -121,7 +129,8 @@ export function PsychroChart({ derived, scenario }: { derived: Derived; scenario
         <p>
           Across is the air temperature; up is the water in the air. The curved lines are relative humidity: the top
           one, 100 %, is saturation. An air point is a pair of readings; moving up means more water, moving right means
-          warmer.
+          warmer. The shaded band is air at {fixed(threshold, 0)} % relative humidity or more (your screening level), up
+          to saturation.
         </p>
         <div className={styles.buttonRow}>
           <div className={styles.segment} role="group" aria-label="Chart view">
@@ -153,9 +162,9 @@ export function PsychroChart({ derived, scenario }: { derived: Derived; scenario
           </defs>
           <rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} className={styles.chartBg} />
           <g clipPath="url(#chart-clip)">
-            {/* Close to saturation: between 80 % and 100 % */}
+            {/* Air at or above the screening level, up to saturation */}
             <path
-              d={`${line(base.sat)} ${[...base.eighty]
+              d={`${line(base.sat)} ${[...base.screen]
                 .reverse()
                 .map((p) => `L${px(p.t).toFixed(1)} ${py(p.w).toFixed(1)}`)
                 .join(' ')} Z`}

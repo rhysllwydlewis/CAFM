@@ -80,11 +80,12 @@ export function HumidityExplainer({ derived }: { derived: Derived }) {
       </section>
     );
   }
-  const jars: Array<{ title: string; air: AirProperties; note?: string }> = [];
-  if (outside) jars.push({ title: 'Outside air, as measured', air: outside });
-  if (inside) jars.push({ title: 'Inside air, as measured', air: inside });
+  const jars: Array<{ id: string; title: string; air: AirProperties; note?: string }> = [];
+  if (outside) jars.push({ id: 'outside', title: 'Outside air, as measured', air: outside });
+  if (inside) jars.push({ id: 'inside', title: 'Inside air, as measured', air: inside });
   if (warmed && source) {
     jars.push({
+      id: 'warmed',
       title: outside ? `Outside air warmed to ${fixed(warmTo, 1)} °C` : `Inside air at ${fixed(warmTo, 1)} °C`,
       air: warmed,
       note: 'Heated or cooled with no water added or taken away.',
@@ -114,7 +115,7 @@ export function HumidityExplainer({ derived }: { derived: Derived }) {
 
       <div className={styles.jars}>
         {jars.map((j) => (
-          <Jar key={j.title} title={j.title} air={j.air} scaleMax={scaleMax} note={j.note} />
+          <Jar key={j.id} title={j.title} air={j.air} scaleMax={scaleMax} note={j.note} />
         ))}
       </div>
 
@@ -124,8 +125,8 @@ export function HumidityExplainer({ derived }: { derived: Derived }) {
             label={outside ? 'Warm the outside air to' : 'Change the inside air temperature to'}
             unit="°C"
             value={warmTo}
-            min={-5}
-            max={35}
+            min={-20}
+            max={45}
             step={0.5}
             onChange={setTarget}
           />
@@ -163,7 +164,7 @@ export function HumidityExplainer({ derived }: { derived: Derived }) {
             <tr>
               <th scope="col">Quantity</th>
               {jars.map((j) => (
-                <th key={j.title} scope="col">
+                <th key={j.id} scope="col">
                   {j.title}
                 </th>
               ))}
@@ -174,7 +175,7 @@ export function HumidityExplainer({ derived }: { derived: Derived }) {
               <tr key={name}>
                 <th scope="row">{name}</th>
                 {jars.map((j) => (
-                  <td key={j.title}>{fn(j.air)}</td>
+                  <td key={j.id}>{fn(j.air)}</td>
                 ))}
               </tr>
             ))}

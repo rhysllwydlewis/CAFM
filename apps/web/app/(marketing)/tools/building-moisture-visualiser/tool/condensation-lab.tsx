@@ -16,10 +16,12 @@ import styles from '../tool.module.css';
 
 const BANDS = 8;
 
-/** Starting values for the lab: the inside air, and the coldest measured surface that is not the glass, if there are readings. */
+/** Starting values for the lab: the inside air and the coldest surface measured (a reading in range), if there are readings. */
 function seed(inv: Investigation, d: Derived) {
   const air = d.inside.status === 'ok' ? d.inside.value : null;
-  const surfaceTemps = inv.surfaces.map((s) => s.temperature).filter((t): t is number => t !== null);
+  const surfaceTemps = inv.surfaces
+    .map((s) => s.temperature)
+    .filter((t): t is number => t !== null && Number.isFinite(t) && t >= -10 && t <= 40);
   return {
     t: air ? air.dryBulb : 20,
     rh: air ? air.relativeHumidity : 65,
@@ -80,7 +82,7 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
           Watch what happens to warm, humid air as it meets a colder surface. Move the sliders.{' '}
           {start.fromReadings
             ? 'They start from your readings.'
-            : 'They start from an example: enter readings to use your own.'}{' '}
+            : 'They start from a typical case: enter readings to use your own.'}{' '}
           <button
             type="button"
             className={styles.linkButton}

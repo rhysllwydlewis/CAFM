@@ -8,6 +8,12 @@ async function open(page: Page) {
   await expect(page.locator('#tool[data-ready="true"]')).toBeAttached();
 }
 
+/** On a narrow screen the readings fold away after something is loaded; open them to type in them. */
+async function showReadings(page: Page) {
+  const details = page.locator('details', { has: page.getByRole('heading', { name: 'Readings', exact: true }) });
+  if ((await details.getAttribute('open')) === null) await details.locator(':scope > summary').click();
+}
+
 const inside = (page: Page) => page.getByRole('group', { name: 'Inside air' });
 
 async function loadExample(page: Page, title: string) {
@@ -58,8 +64,8 @@ test('20 °C and 75 % RH gives a dew point near 15.4 °C, and a 14 °C surface i
   await expect(page.getByText('15.4 °C').first()).toBeVisible();
   await page.getByRole('tab', { name: 'Room' }).click();
   await page
+    .getByRole('list', { name: 'Surfaces' })
     .getByRole('button', { name: /Main external wall/ })
-    .first()
     .click();
   const callout = page.locator('[class*="callout"]');
   await expect(callout).toContainText('above 100 %');
@@ -102,8 +108,8 @@ test('the examples show what they say they show', async ({ page }) => {
   await open(page);
   await loadExample(page, 'A cold bedroom with high humidity');
   await page
+    .getByRole('list', { name: 'Surfaces' })
     .getByRole('button', { name: /Window reveal/ })
-    .first()
     .click();
   await expect(page.locator('[class*="callout"]')).toContainText('condensation is possible');
   await loadExample(page, 'An external corner with elevated surface humidity');
@@ -203,6 +209,7 @@ test('readings are kept in this browser, exported, imported and cleared', async 
   await expect(inside(page).getByRole('spinbutton', { name: 'Air temperature' })).toHaveValue('');
 
   await page.locator('input[type="file"]').setInputFiles(path!);
+  await showReadings(page);
   await expect(inside(page).getByRole('spinbutton', { name: 'Air temperature' })).toHaveValue('19');
 
   await page
@@ -255,6 +262,7 @@ test('printing shows only the summary, built from the readings', async ({ page }
 test('an example stops being an example once its readings are changed', async ({ page }) => {
   await open(page);
   await loadExample(page, 'A cold bedroom with high humidity');
+  await showReadings(page);
   await inside(page).getByRole('spinbutton', { name: 'Air temperature' }).fill('18');
   await expect(page.getByRole('note').filter({ hasText: 'Illustrative example' })).toBeHidden();
 });
@@ -266,6 +274,8 @@ test('the presentation makes the page behind it inert and gives focus back', asy
   await present.click();
   await expect(page.getByRole('dialog', { name: 'Client presentation' })).toBeVisible();
   expect(await page.evaluate(() => document.querySelectorAll('body > [inert]').length)).toBeGreaterThan(0);
+  // The tool is out of sight (and its animation stops) while the presentation is open.
+  await expect(page.locator('#tool')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   expect(await page.evaluate(() => document.querySelectorAll('body [inert]').length)).toBe(0);
@@ -322,4 +332,37 @@ test('the page stops adding surfaces at the limit the file format accepts', asyn
   const path = await (await download).path();
   await page.locator('input[type="file"]').setInputFiles(path!);
   await expect(page.getByText('Investigation loaded.')).toBeVisible();
+});
+
+test('printing gives only the summary pages, with no blank pages after it', async ({ page }) => {
+  await open(page);
+  await loadExample(page, 'A cold bedroom with high humidity');
+  await page.emulateMedia({ media: 'print' });
+  const pdf = await page.pdf({ format: 'A4' });
+  const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  expect(pages).toBeGreaterThanOrEqual(1);
+  expect(pages).toBeLessThanOrEqual(3);
+});
+
+test('loading an example does not replace the readings someone has entered until they say so', async ({ page }) => {
+  await open(page);
+  await inside(page).getByRole('spinbutton', { name: 'Air temperature' }).fill('19');
+  await page.getByLabel('Load an example').selectOption({ label: 'A cold bedroom with high humidity' });
+  const warning = page.getByRole('alert').filter({ hasText: 'replaces the readings you have entered' });
+  await expect(warning).toBeVisible();
+  await page.getByRole('button', { name: 'Keep my readings' }).click();
+  await expect(inside(page).getByRole('spinbutton', { name: 'Air temperature' })).toHaveValue('19');
+  await page.getByLabel('Load an example').selectOption({ label: 'A cold bedroom with high humidity' });
+  await page.getByRole('button', { name: 'Replace my readings' }).click();
+  await showReadings(page);
+  await expect(inside(page).getByRole('spinbutton', { name: 'Air temperature' })).toHaveValue('17.5');
+});
+
+test('the presentation shows what was measured even when too little was entered to calculate', async ({ page }) => {
+  await open(page);
+  await inside(page).getByRole('spinbutton', { name: 'Air temperature' }).fill('19');
+  await page.getByRole('button', { name: 'Present to a client' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Client presentation' });
+  await expect(dialog.getByText('19.0 °C')).toBeVisible();
+  await expect(dialog.getByText('no humidity reading')).toBeVisible();
 });

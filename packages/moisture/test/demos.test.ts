@@ -266,3 +266,28 @@ describe('review fixes', () => {
     expect(parseInvestigation(serialiseInvestigation({ ...inv, surfaces: [...many, many[0]!] })).ok).toBe(false);
   });
 });
+
+describe('second review pass', () => {
+  it('does not call a corner colder than the wall when the difference is inside reading tolerance', () => {
+    const { inv } = byId('external-corner');
+    const close = {
+      ...inv,
+      surfaces: inv.surfaces.map((s) =>
+        s.kind === 'externalCorner' || s.kind === 'windowReveal' ? { ...s, temperature: 18.5 } : s,
+      ),
+    };
+    const a = interpret(close, derive(close)).find((x) => x.id === 'thermalBridging')!;
+    expect(a.status).toBe('notDemonstrated');
+  });
+  it('asks for further investigation, not a possible mechanism, when inside and outside are close together', () => {
+    const { inv } = byId('external-corner');
+    const mild = { ...inv, outside: { temperature: 18, humidityKind: 'relativeHumidity' as const, humidity: 60 } };
+    expect(interpret(mild, derive(mild)).find((x) => x.id === 'thermalBridging')!.status).toBe('further');
+  });
+  it('words a negative moisture excess as less than outside', () => {
+    const { inv } = byId('warm-vs-cold-air');
+    const dry = { ...inv, inside: { temperature: 20, humidityKind: 'relativeHumidity' as const, humidity: 20 } };
+    const a = interpret(dry, derive(dry)).find((x) => x.id === 'moistureInAir')!;
+    expect(a.summary).toMatch(/less than outside, by/);
+  });
+});

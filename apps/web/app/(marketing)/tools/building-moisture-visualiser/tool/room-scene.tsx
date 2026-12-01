@@ -113,7 +113,7 @@ function Vapour({ count, animate }: { count: number; animate: boolean }) {
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     };
-    while (list.length < count)
+    while (list.length < wanted)
       list.push({
         x: 180 + rand() * 640,
         y: 120 + rand() * 300,

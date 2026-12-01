@@ -36,6 +36,9 @@ export interface Assessment {
   next: string[];
 }
 
+/** Two surface readings can differ by about this much through instrument tolerance alone, so a smaller difference is not evidence. */
+const READING_TOLERANCE_K = 1;
+
 export function interpret(inv: Investigation, d: Derived): Assessment[] {
   const out: Assessment[] = [];
   const measured = d.surfaces.filter((s) => s.analysis.status === 'ok');
@@ -149,16 +152,19 @@ export function interpret(inv: Investigation, d: Derived): Assessment[] {
       ],
     });
   } else {
-    const colder = local.filter((s) => s.surface.temperature! < wall.surface.temperature!);
+    // A difference smaller than the combined tolerance of two surface readings (typically about ±0.5 K each) is not a
+    // finding, so it is not counted as colder.
+    const colder = local.filter((s) => wall.surface.temperature! - s.surface.temperature! > READING_TOLERANCE_K);
     const warm =
       d.inside.status === 'ok' && d.outside.status === 'ok' ? d.inside.value.dryBulb - d.outside.value.dryBulb : null;
+    const weak = warm !== null && warm < 5;
     out.push({
       id: 'thermalBridging',
       title: 'Thermal bridging',
-      status: colder.length ? 'possible' : 'notDemonstrated',
+      status: colder.length ? (weak ? 'further' : 'possible') : 'notDemonstrated',
       summary: colder.length
         ? `${colder.map((s) => `${s.surface.label} (${temp(s.surface.temperature!)})`).join(', ')} ${colder.length === 1 ? 'is' : 'are'} colder than the main external wall (${temp(wall.surface.temperature!)}) in the same air.`
-        : `No measured corner or reveal is colder than the main external wall.`,
+        : `No measured corner or reveal is more than ${fixed(READING_TOLERANCE_K, 0)} K colder than the main external wall, which is within what two surface readings can differ by.`,
       supports: colder.map(
         (s) =>
           `${s.surface.label} is ${fixed(wall.surface.temperature! - s.surface.temperature!, 1)} K colder than the main wall.`,
@@ -169,7 +175,10 @@ export function interpret(inv: Investigation, d: Derived): Assessment[] {
               `The inside and outside temperatures are only ${fixed(warm, 1)} K apart, so differences between surfaces are small and unreliable.`,
             ]
           : []),
-        ...(colder.length === 0 ? ['The measured local surfaces are not colder than the main wall.'] : []),
+        ...(warm === null
+          ? ['The outside temperature was not entered, so the comparison cannot be judged against it.']
+          : []),
+        ...(colder.length === 0 ? ['The measured local surfaces are not clearly colder than the main wall.'] : []),
       ],
       cannotConclude: [
         'That a thermal bridge exists: a cold spot can also come from air movement, furniture, a cold draught, or the thermal mass of the surface.',
@@ -190,7 +199,10 @@ export function interpret(inv: Investigation, d: Derived): Assessment[] {
       id: 'moistureInAir',
       title: 'Water in the room air compared with outside',
       status: 'demonstrated',
-      summary: `The room air holds ${fixed(d.inside.value.absoluteHumidity, 1)} g/m³ and the outside air ${fixed(d.outside.value.absoluteHumidity, 1)} g/m³: an excess of ${fixed(e, 1)} g/m³ at the time of the readings.`,
+      summary:
+        e >= 0
+          ? `The room air holds ${fixed(d.inside.value.absoluteHumidity, 1)} g/m³ and the outside air ${fixed(d.outside.value.absoluteHumidity, 1)} g/m³: an excess of ${fixed(e, 1)} g/m³ at the time of the readings.`
+          : `The room air holds ${fixed(d.inside.value.absoluteHumidity, 1)} g/m³ and the outside air ${fixed(d.outside.value.absoluteHumidity, 1)} g/m³: less than outside, by ${fixed(-e, 1)} g/m³, at the time of the readings.`,
       supports: [],
       against: [],
       cannotConclude: [

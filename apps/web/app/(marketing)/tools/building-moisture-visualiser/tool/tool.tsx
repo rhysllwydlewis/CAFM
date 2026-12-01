@@ -61,15 +61,33 @@ export function MoistureTool() {
   const [presenting, setPresenting] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ label: string; apply: () => void } | null>(null);
   const [ready, setReady] = useState(false);
+  const [readingsOpen, setReadingsOpen] = useState(true);
   const fileInput = useRef<HTMLInputElement>(null);
   // Marks that the page's scripts are running, so nothing typed before then is lost (and so tests know when to start).
   useEffect(() => setReady(true), []);
 
+  // A status message fades after a few seconds rather than staying on screen until something replaces it.
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
+  // Scenario changes for a surface that has since been removed are dropped, so they cannot keep "a change" alive.
+  const scenarioNow = useMemo(() => {
+    const ids = new Set(investigation.surfaces.map((s) => s.id));
+    return {
+      ...scenario,
+      surfaceDeltas: Object.fromEntries(Object.entries(scenario.surfaceDeltas).filter(([id]) => ids.has(id))),
+    };
+  }, [scenario, investigation.surfaces]);
+
   const derived = useMemo(() => derive(investigation), [investigation]);
   const result = useMemo(
-    () => (derived.inside.status === 'ok' ? runScenario(investigation, derived, scenario) : null),
-    [investigation, derived, scenario],
+    () => (derived.inside.status === 'ok' ? runScenario(investigation, derived, scenarioNow) : null),
+    [investigation, derived, scenarioNow],
   );
   const explanations = useMemo(() => buildExplanations(investigation, derived), [investigation, derived]);
   const assessments = useMemo(() => interpret(investigation, derived), [investigation, derived]);
@@ -103,15 +121,38 @@ export function MoistureTool() {
   const selected = selectedSurface ? derived.surfaces.find((s) => s.surface.id === selectedSurface) : null;
   const selectedScene = selectedSurface ? sceneSurfaces.find((s) => s.id === selectedSurface) : null;
 
+  // Readings the user has entered themselves (an example does not count). Loading something else would replace them,
+  // and they are saved as they type, so that is asked about first.
+  const hasOwnReadings =
+    !investigation.example &&
+    [
+      investigation.inside.temperature,
+      investigation.inside.humidity,
+      investigation.outside.temperature,
+      investigation.outside.humidity,
+      investigation.pressureHpa,
+      ...investigation.surfaces.map((s) => s.temperature),
+    ].some((v) => v !== null);
+  const replaceWith = (label: string, apply: () => void) => (hasOwnReadings ? setPending({ label, apply }) : apply());
+
+  // On a phone or portrait tablet the readings would push the results a screen down, so after loading something they
+  // fold away. They stay open on wider screens, where they sit beside the results.
+  const collapseOnNarrow = () => {
+    if (window.matchMedia('(max-width: 1080px)').matches) setReadingsOpen(false);
+  };
+
   const loadDemo = (id: string) => {
     const demo = DEMOS.find((d) => d.id === id);
     if (!demo) return;
-    replace(structuredClone(demo.investigation));
-    setScenario(noScenario());
-    setView('measured');
-    setSelectedSurface(null);
-    setConfirmClear(false);
-    setMessage(`Loaded “${demo.title}”. This is illustrative example data.`);
+    replaceWith(`the example “${demo.title}”`, () => {
+      replace(structuredClone(demo.investigation));
+      setScenario(noScenario());
+      setView('measured');
+      setSelectedSurface(null);
+      setConfirmClear(false);
+      collapseOnNarrow();
+      setMessage(`Loaded “${demo.title}”. This is illustrative example data.`);
+    });
   };
 
   const importFile = async (file: File | undefined) => {
@@ -119,9 +160,13 @@ export function MoistureTool() {
     if (file.size > 2_000_000) return setMessage('That file is too large to be an investigation.');
     const parsed = parseInvestigation(await file.text());
     if (!parsed.ok) return setMessage(parsed.error);
-    replace(parsed.value);
-    setScenario(noScenario());
-    setMessage('Investigation loaded.');
+    replaceWith('the imported investigation', () => {
+      replace(parsed.value);
+      setScenario(noScenario());
+      setSelectedSurface(null);
+      collapseOnNarrow();
+      setMessage('Investigation loaded.');
+    });
   };
 
   const slug =
@@ -141,7 +186,7 @@ export function MoistureTool() {
           surfaces={baseSurfaces}
           explanations={explanations}
           assessments={assessments}
-          scenarioSurfaces={scenarioSurfaces && !isUnchanged(scenario) ? scenarioSurfaces : null}
+          scenarioSurfaces={scenarioSurfaces && !isUnchanged(scenarioNow) ? scenarioSurfaces : null}
           scenarioAir={
             scenarioAir ? { temperature: scenarioAir.dryBulb, relativeHumidity: scenarioAir.relativeHumidity } : null
           }
@@ -230,6 +275,36 @@ export function MoistureTool() {
               ? 'Everything stays in this browser. Nothing you enter is sent anywhere, and your work is saved here as you go.'
               : 'Everything stays in this browser. Saving here is switched off in this browser, so use Export to keep your work.')}
         </p>
+        {pending && (
+          <div className={styles.confirm} role="alert">
+            <p>
+              Loading {pending.label} replaces the readings you have entered here. They are kept only in this browser.
+              Export them first if you want to keep them.
+            </p>
+            <div className={styles.buttonRow}>
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() => {
+                  pending.apply();
+                  setPending(null);
+                }}
+              >
+                Replace my readings
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => download(`${slug}.json`, 'application/json', serialiseInvestigation(investigation))}
+              >
+                Export mine first
+              </button>
+              <button type="button" className="btn primary" autoFocus onClick={() => setPending(null)}>
+                Keep my readings
+              </button>
+            </div>
+          </div>
+        )}
         {investigation.example && (
           <p className={styles.exampleBanner} role="note">
             Illustrative example: these readings are made up to show what the tool can do. They are not a real building.
@@ -238,9 +313,14 @@ export function MoistureTool() {
 
         <div className={styles.workspace}>
           <aside className={styles.sidebar} aria-label="Readings">
-            <details open className={styles.sidebarDetails}>
+            <details
+              open={readingsOpen}
+              onToggle={(e) => setReadingsOpen(e.currentTarget.open)}
+              className={styles.sidebarDetails}
+            >
               <summary>
                 <h2>Readings</h2>
+                <span className={styles.summaryHint}>{readingsOpen ? '' : ' (tap to enter or change them)'}</span>
               </summary>
               <p className={styles.fieldHint}>
                 Enter any combination. Blank means no reading, and is never treated as zero. Results appear as you type.
@@ -267,7 +347,7 @@ export function MoistureTool() {
                   role="tab"
                   id={`tab-${t.id}`}
                   aria-selected={tab === t.id}
-                  aria-controls={`panel-${t.id}`}
+                  aria-controls={tab === t.id ? `panel-${t.id}` : undefined}
                   tabIndex={tab === t.id ? 0 : -1}
                   onClick={() => setTab(t.id)}
                   onKeyDown={(e) => {
@@ -372,7 +452,11 @@ export function MoistureTool() {
                     <div className={styles.callout} aria-live="polite">
                       <h3>{selected.surface.label}</h3>
                       <NumField
-                        label="Surface temperature"
+                        label={
+                          showingScenario
+                            ? 'Measured surface temperature (the scenario is shown above)'
+                            : 'Surface temperature'
+                        }
                         unit="°C"
                         value={selected.surface.temperature}
                         min={-40}
@@ -464,7 +548,7 @@ export function MoistureTool() {
                   )}
                   {showingScenario &&
                     result &&
-                    scenarioSentences(derived, scenario, result).map((s) => (
+                    scenarioSentences(derived, scenarioNow, result).map((s) => (
                       <p key={s} className={styles.scenarioLine}>
                         {s}
                       </p>
@@ -477,14 +561,16 @@ export function MoistureTool() {
                 <WhatIfPanel
                   investigation={investigation}
                   derived={derived}
-                  scenario={scenario}
+                  scenario={scenarioNow}
                   setScenario={setScenario}
                   result={result}
                   view={view}
                   setView={setView}
                 />
               )}
-              {tab === 'chart' && <PsychroChart derived={derived} scenario={result} />}
+              {tab === 'chart' && (
+                <PsychroChart derived={derived} scenario={result} threshold={investigation.threshold} />
+              )}
               {tab === 'meaning' && (
                 <section aria-labelledby="meaning-title">
                   <div className={styles.labHead}>

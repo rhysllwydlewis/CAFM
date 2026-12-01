@@ -50,7 +50,6 @@ export function NumField({
         <input
           id={id}
           type="number"
-          inputMode="decimal"
           step={step}
           value={text}
           placeholder="No reading"
@@ -122,6 +121,7 @@ export function SliderField({
         max={max}
         step={step}
         value={value}
+        aria-valuetext={`${format ? format(value) : value.toFixed(step < 1 ? 1 : 0)} ${unit}`}
         onChange={(e) => onChange(Number(e.target.value))}
       />
     </div>

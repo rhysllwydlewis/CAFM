@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  HUMIDITY_KINDS,
   analyseSurface,
   fixed,
   type Assessment,
@@ -44,20 +45,20 @@ export function Presentation({
   const outside = derived.outside.status === 'ok' ? derived.outside.value : null;
   const explain = (id: string) => explanations.find((e) => e.id === id);
 
+  // What was measured is shown as entered, whether or not it was enough to calculate anything from.
   const tiles: Array<{ label: string; value: string; sub?: string }> = [];
-  if (inside) {
+  for (const [label, air] of [
+    ['Inside air', investigation.inside],
+    ['Outside air', investigation.outside],
+  ] as const) {
+    if (air.temperature === null && air.humidity === null) continue;
+    const kind = HUMIDITY_KINDS.find((k) => k.kind === air.humidityKind)!;
     tiles.push({
-      label: 'Inside air',
-      value: `${fixed(inside.dryBulb, 1)} °C`,
-      sub: `${fixed(inside.relativeHumidity, 0)} % relative humidity`,
+      label,
+      value: air.temperature === null ? 'No temperature' : `${fixed(air.temperature, 1)} °C`,
+      sub: air.humidity === null ? 'no humidity reading' : `${air.humidity} ${kind.unit} ${kind.label.toLowerCase()}`,
     });
   }
-  if (outside)
-    tiles.push({
-      label: 'Outside air',
-      value: `${fixed(outside.dryBulb, 1)} °C`,
-      sub: `${fixed(outside.relativeHumidity, 0)} % relative humidity`,
-    });
   for (const s of investigation.surfaces)
     if (s.temperature !== null)
       tiles.push({ label: s.label, value: `${fixed(s.temperature, 1)} °C`, sub: 'surface temperature' });

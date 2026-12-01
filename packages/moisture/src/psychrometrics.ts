@@ -87,7 +87,7 @@ export const vapourPressureFromHumidityRatio = (w: number, pressure: number): nu
   (pressure * w) / (MOLAR_MASS_RATIO + w);
 
 /** Humidity ratio of air at the wet-bulb temperature `tw` and dry-bulb `t` (ASHRAE eqs. 33 and 35). */
-function humidityRatioFromWetBulb(t: number, tw: number, pressure: number): number {
+export function humidityRatioFromWetBulb(t: number, tw: number, pressure: number): number {
   const pwsStar = tw >= 0 ? saturationPressureWater(tw) : saturationPressureIce(tw);
   const wsStar = humidityRatioFromVapourPressure(pwsStar, pressure);
   return tw >= 0

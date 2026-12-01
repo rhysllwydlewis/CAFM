@@ -5,8 +5,8 @@
 import {
   STANDARD_PRESSURE_PA,
   humidityRatioFromVapourPressure,
+  humidityRatioFromWetBulb,
   saturationPressureWater,
-  wetBulbFromHumidityRatio,
 } from './psychrometrics';
 
 export interface ChartPoint {
@@ -33,22 +33,18 @@ export function relativeHumidityCurve(
   return points;
 }
 
-/** A line of constant wet-bulb temperature: from the saturation curve at that temperature down to the chart's right edge. */
+/**
+ * A line of constant wet-bulb temperature: from the saturation curve at that temperature to where the humidity ratio
+ * reaches zero or the chart's right edge. The humidity ratio at each dry bulb comes straight from the wet-bulb relation.
+ */
 export function wetBulbLine(tw: number, tMax: number, pressure = STANDARD_PRESSURE_PA): ChartPoint[] {
   const points: ChartPoint[] = [];
   for (let t = tw; t <= tMax + 1e-9; t += STEP) {
-    // Find the humidity ratio whose wet bulb is tw at this dry bulb, by bisection on W.
-    const wsAtDry = humidityRatioFromVapourPressure(saturationPressureWater(t), pressure);
-    let lo = 0;
-    let hi = wsAtDry;
-    for (let i = 0; i < 60; i++) {
-      const mid = (lo + hi) / 2;
-      if (wetBulbFromHumidityRatio(t, mid, pressure) < tw) lo = mid;
-      else hi = mid;
+    const w = humidityRatioFromWetBulb(t, tw, pressure);
+    if (!(w > 1e-9)) {
+      if (t > tw) break;
     }
-    const w = (lo + hi) / 2;
-    if (w <= 1e-9 && t > tw) break;
-    points.push({ t, w: w * 1000 });
+    points.push({ t, w: Math.max(0, w) * 1000 });
   }
   return points;
 }
