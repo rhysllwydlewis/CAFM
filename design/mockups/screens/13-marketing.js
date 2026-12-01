@@ -18,6 +18,23 @@ const masthead = `<header class="masthead"><a class="mark" href="#top">${logo}</
 
 const actions = `<div class="actions"><a class="btn primary lg big" href="/login#demo-heading">Try the demo ${chevron}</a><a class="btn lg big ghost" href="/login">Sign in</a></div>`;
 
+// The site footer: the standard company and legal links, below the closing call to action and on the public pages.
+const footerGroups = [
+  ['Product', [['Screens', '/#screens'], ['Who it is for', '/#who'], ['What sets it apart', '/#apart'], ['Sign in', '/login']]],
+  ['Company', [['About', '/about'], ['Contact', '/contact'], ['Security', '/security']]],
+  ['Legal', [['Privacy notice', '/privacy'], ['Cookies', '/cookies'], ['Terms of service', '/terms'], ['Accessibility', '/accessibility']]],
+];
+const footer = `<footer class="home siteFooter"><div class="footerGrid">
+    <div class="footerBrand"><a href="/">${logo}</a><p>Facilities management software for UK estates teams and FM service providers.</p></div>
+    ${footerGroups
+      .map(
+        ([name, links]) =>
+          `<nav class="footerGroup" aria-label="${name}"><h2>${name}</h2><ul>${links.map(([label, href]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul></nav>`,
+      )
+      .join('')}
+  </div>
+  <div class="footerBase"><span>© 2026 FM Stead</span><a href="#top">Back to the top</a></div></footer>`;
+
 const chapters = ['Street', 'Requests', 'Planned', 'Compliance', 'Estate'];
 const route = (here) =>
   `<nav class="route" aria-label="Chapters">${chapters
@@ -102,9 +119,9 @@ const product = `${css}
   <section class="section"><div class="apart"><div class="apartHead" style="position:static"><h2>What sets it apart.</h2></div>
     <ul>${strengths.map(([n, t]) => `<li><h3>${n}</h3><p>${t}</p></li>`).join('')}</ul></div>
   </section>
-  <section class="final" id="start"><h2>One login for every site you look after.</h2>${actions}
-    <footer class="footer"><span>© 2026 FM Stead · Demo data only</span><a href="#top">Back to the top</a></footer></section>
-</main>`;
+  <section class="final" id="start"><h2>One login for every site you look after.</h2>${actions}</section>
+</main>
+${footer}`;
 
 export default [
   {
@@ -125,7 +142,7 @@ export default [
     id: 'marketing-04-homepage-product',
     group: 'Marketing site (Phase 5 draft)',
     title: 'FM Stead homepage, below the film',
-    desc: 'After the film: the product screens, who it is for, what sets it apart, and the closing call to action and footer.',
+    desc: 'After the film: the product screens, who it is for, what sets it apart, and the closing call to action and the site footer with its company and legal links.',
     html: product,
   },
 ];

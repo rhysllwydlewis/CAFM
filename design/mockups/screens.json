@@ -974,7 +974,7 @@
     "id": "marketing-04-homepage-product",
     "group": "Marketing site (Phase 5 draft)",
     "title": "FM Stead homepage, below the film",
-    "desc": "After the film: the product screens, who it is for, what sets it apart, and the closing call to action and footer.",
+    "desc": "After the film: the product screens, who it is for, what sets it apart, and the closing call to action and the site footer with its company and legal links.",
     "viewport": "desktop",
     "theme": "light",
     "file": "13-marketing.js"

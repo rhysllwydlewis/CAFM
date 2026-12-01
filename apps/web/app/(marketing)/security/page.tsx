@@ -1,0 +1,12 @@
+import type { Metadata } from 'next';
+import { InfoPage } from '../info-page';
+
+export const metadata: Metadata = { title: 'Security', robots: { index: false } };
+
+export default function Page() {
+  return (
+    <InfoPage title="Security">
+      <p>This page is being written. It will be published here before FM Stead is offered to customers.</p>
+    </InfoPage>
+  );
+}

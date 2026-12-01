@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { configuredAppUrl } from '@/lib/public-url';
 import { Homepage } from './homepage';
+import { SiteFooter } from './site-footer';
 import styles from './home.module.css';
 
 const TITLE = 'FM Stead | Facilities management software';
@@ -45,12 +46,15 @@ export default function HomePage() {
   }).replace(/</g, '\\u003c');
 
   return (
-    <main id="top" className={styles.home}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
-      <a className={styles.skip} href="#start">
-        Skip to {demo ? 'the demo' : 'sign in'}
-      </a>
-      <Homepage demo={demo} />
-    </main>
+    <>
+      <main id="top" className={styles.home}>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
+        <a className={styles.skip} href="#start">
+          Skip to {demo ? 'the demo' : 'sign in'}
+        </a>
+        <Homepage demo={demo} />
+      </main>
+      <SiteFooter />
+    </>
   );
 }
