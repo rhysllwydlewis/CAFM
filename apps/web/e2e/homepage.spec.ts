@@ -191,7 +191,50 @@ test('the page ends with the demo and sign-in links', async ({ page }) => {
   await expect(final.getByRole('heading', { name: 'One login for every site you look after.' })).toBeInViewport();
   await expect(final.getByRole('link', { name: 'Try the demo' })).toHaveAttribute('href', '/login#demo-heading');
   await expect(final.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', '/login');
-  await expect(final.getByText('Demo data only')).toBeVisible();
+});
+
+test('the footer has the standard links and no demo wording', async ({ page }) => {
+  await page.goto('/');
+  const footer = page.getByRole('contentinfo');
+  await footer.scrollIntoViewIfNeeded();
+  for (const [group, links] of Object.entries({
+    Product: { Screens: '/#screens', 'Who it is for': '/#who', 'What sets it apart': '/#apart', 'Sign in': '/login' },
+    Company: { About: '/about', Contact: '/contact', Security: '/security' },
+    Legal: {
+      'Privacy notice': '/privacy',
+      Cookies: '/cookies',
+      'Terms of service': '/terms',
+      Accessibility: '/accessibility',
+    },
+  })) {
+    const nav = footer.getByRole('navigation', { name: group });
+    for (const [name, href] of Object.entries(links)) {
+      await expect(nav.getByRole('link', { name })).toHaveAttribute('href', href);
+    }
+  }
+  await expect(footer.getByText(/© \d{4} FM Stead/)).toBeVisible();
+  await expect(footer).not.toContainText(/demo/i);
+});
+
+test('every footer link opens a page, even where the words are still to come', async ({ page }) => {
+  const pages: [string, string][] = [
+    ['/about', 'About FM Stead'],
+    ['/contact', 'Contact'],
+    ['/security', 'Security'],
+    ['/privacy', 'Privacy notice'],
+    ['/cookies', 'Cookies'],
+    ['/accessibility', 'Accessibility'],
+    ['/terms', 'Terms of service'],
+  ];
+  for (const [path, heading] of pages) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(200);
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+  }
+  await page.goto('/privacy');
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Cookies' })).toBeVisible();
+  await page.getByRole('link', { name: 'FM Stead, home' }).first().click();
+  await expect(page).toHaveURL('/');
 });
 
 test('the skip link jumps past the film', async ({ page }) => {

@@ -109,7 +109,7 @@ export function Homepage({ demo }: { demo: boolean }) {
         <p className={styles.footnote}>Design screens, shown with demo data.</p>
       </section>
 
-      <section className={styles.section} aria-labelledby="who-title">
+      <section className={styles.section} id="who" aria-labelledby="who-title">
         <h2 id="who-title">Made for UK estates and FM teams.</h2>
         <ul className={styles.rows}>
           {AUDIENCES.map((audience) => (
@@ -121,7 +121,7 @@ export function Homepage({ demo }: { demo: boolean }) {
         </ul>
       </section>
 
-      <section className={styles.section} aria-labelledby="apart-title">
+      <section className={styles.section} id="apart" aria-labelledby="apart-title">
         <div className={styles.apart}>
           <div className={styles.apartHead}>
             <h2 id="apart-title">What sets it apart.</h2>
@@ -140,10 +140,6 @@ export function Homepage({ demo }: { demo: boolean }) {
       <section className={styles.final} id="start" aria-labelledby="final-title">
         <h2 id="final-title">One login for every site you look after.</h2>
         <Actions demo={demo} />
-        <footer className={styles.footer}>
-          <span>© 2026 FM Stead · {demo ? 'Demo data only' : 'Facilities management software'}</span>
-          <a href="#top">Back to the top</a>
-        </footer>
       </section>
     </>
   );
