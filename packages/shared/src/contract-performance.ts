@@ -282,7 +282,7 @@ export interface KpiResultView {
   met: boolean | null;
   source: 'computed' | 'manual';
   note: string | null;
-  /** The jobs that missed it (most recent first, at most 50), and how many were left out by exclusions. */
+  /** The jobs that missed it (at most 50), and how many were left out by exclusions. */
   failures: KpiFailure[];
   excluded: number;
   /** The previous five months and this one, oldest first, from finalised months. Null where there is none. */
@@ -324,6 +324,8 @@ export interface ScorecardView {
   deductions: DeductionView[];
   /** A month that can be finalised: it has ended and has not been finalised. */
   canFinalise: boolean;
+  /** Planned visits still inside their grace period, which can't be counted yet and hold up finalising. */
+  pendingVisits: number;
 }
 
 export interface ExclusionView {

@@ -25,7 +25,8 @@ import {
 } from '@fmstead/shared';
 
 const MAX_FAILURES = 50;
-const MAX_JOBS = 5000;
+/** Jobs are read this many at a time, so a busy month is measured whole rather than cut off. */
+export const JOB_PAGE = 1000;
 const dayOf = (value: Date) => value.toISOString().slice(0, 10);
 const ukDay = (instant: Date) => localDate(instant, UK_TIME_ZONE);
 /** The instant a UK calendar day starts. */
@@ -137,6 +138,22 @@ export interface Measured {
   denominator: number | null;
   failures: KpiFailure[];
   excluded: number;
+  /** Visits whose grace period had not run out, so they are not in the figure yet. */
+  pending?: number;
+}
+
+/** Every row a query matches, a page at a time. The query must order by id. */
+async function* inPages<T extends { id: string }>(
+  size: number,
+  page: (paging: { take: number; skip?: number; cursor?: { id: string } }) => Promise<T[]>,
+): AsyncGenerator<T> {
+  let cursor: string | undefined;
+  for (;;) {
+    const rows = await page({ take: size, ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}) });
+    yield* rows;
+    if (rows.length < size) return;
+    cursor = rows[rows.length - 1]!.id;
+  }
 }
 
 const EMPTY: Measured = { actual: null, numerator: null, denominator: null, failures: [], excluded: 0 };
@@ -171,6 +188,7 @@ export async function measureKpi(
   period: string,
   exclusions: Exclusions,
   now: Date,
+  pageSize = JOB_PAGE,
 ): Promise<Measured> {
   const { from, to } = periodRange(period);
   const range = { gte: startOfDay(from), lt: startOfDay(to) };
@@ -179,43 +197,47 @@ export async function measureKpi(
 
   if (kpi.measure === 'sla_respond' || kpi.measure === 'sla_attend' || kpi.measure === 'sla_fix') {
     const field = SLA_FIELDS[kpi.measure];
-    const jobs = await tx.workOrder.findMany({
-      where: {
-        tenantId,
-        AND: [
-          jobScope(contract),
-          { status: { not: 'cancelled' }, [field.due]: range },
-          ...(config.priorities?.length ? [{ priority: { in: config.priorities } }] : []),
-        ],
-      },
-      select: {
-        id: true,
-        number: true,
-        title: true,
-        createdAt: true,
-        firstResponseAt: true,
-        attendedAt: true,
-        completedAt: true,
-        responseDueAt: true,
-        attendDueAt: true,
-        fixDueAt: true,
-      },
-      orderBy: [{ [field.due]: 'desc' }, { id: 'asc' }],
-      take: MAX_JOBS,
-    });
+    const jobs = inPages(pageSize, (paging) =>
+      tx.workOrder.findMany({
+        where: {
+          tenantId,
+          AND: [
+            jobScope(contract),
+            { status: { not: 'cancelled' }, [field.due]: range },
+            ...(config.priorities?.length ? [{ priority: { in: config.priorities } }] : []),
+          ],
+        },
+        select: {
+          id: true,
+          slaPausedAt: true,
+          number: true,
+          title: true,
+          createdAt: true,
+          firstResponseAt: true,
+          attendedAt: true,
+          completedAt: true,
+          responseDueAt: true,
+          attendDueAt: true,
+          fixDueAt: true,
+        },
+        orderBy: { id: 'asc' },
+        ...paging,
+      }),
+    );
     let met = 0;
     let measured = 0;
     let excluded = 0;
     const failures: KpiFailure[] = [];
-    for (const job of jobs) {
+    for await (const job of jobs) {
       if (isExcluded(job, exclusions)) {
         excluded++;
         continue;
       }
       const due = job[field.due]!;
       const done = field.done(job);
-      // Not yet due and not yet done: nothing to say about it.
-      if (!done && due > now) continue;
+      // Not yet due and not yet done: nothing to say about it. Neither is a job whose clock is stopped, because its
+      // due time is only worked out again when the clock starts, so it isn't late yet.
+      if (!done && (due > now || job.slaPausedAt)) continue;
       measured++;
       if (done && done <= due) met++;
       else if (failures.length < MAX_FAILURES) {
@@ -232,37 +254,43 @@ export async function measureKpi(
 
   if (kpi.measure === 'ppm_on_time') {
     const today = ukDay(now);
-    const jobs = await tx.workOrder.findMany({
-      where: {
-        tenantId,
-        AND: [
-          jobScope(contract),
-          {
-            ppmScheduleAssetId: { not: null },
-            status: { not: 'cancelled' },
-            scheduledFor: { gte: new Date(`${from}T00:00:00Z`), lt: new Date(`${to}T00:00:00Z`) },
-          },
-          ...(config.criticality?.length
-            ? [{ ppmScheduleAsset: { schedule: { criticality: { in: config.criticality } } } }]
-            : []),
-        ],
-      },
-      select: { id: true, number: true, title: true, createdAt: true, completedAt: true, scheduledFor: true },
-      orderBy: [{ scheduledFor: 'desc' }, { id: 'asc' }],
-      take: MAX_JOBS,
-    });
+    const jobs = inPages(pageSize, (paging) =>
+      tx.workOrder.findMany({
+        where: {
+          tenantId,
+          AND: [
+            jobScope(contract),
+            {
+              ppmScheduleAssetId: { not: null },
+              status: { not: 'cancelled' },
+              scheduledFor: { gte: new Date(`${from}T00:00:00Z`), lt: new Date(`${to}T00:00:00Z`) },
+            },
+            ...(config.criticality?.length
+              ? [{ ppmScheduleAsset: { schedule: { criticality: { in: config.criticality } } } }]
+              : []),
+          ],
+        },
+        select: { id: true, number: true, title: true, createdAt: true, completedAt: true, scheduledFor: true },
+        orderBy: { id: 'asc' },
+        ...paging,
+      }),
+    );
     let met = 0;
     let measured = 0;
     let excluded = 0;
+    let pending = 0;
     const failures: KpiFailure[] = [];
-    for (const job of jobs) {
+    for await (const job of jobs) {
       if (isExcluded(job, exclusions)) {
         excluded++;
         continue;
       }
       const last = addDays(dayOf(job.scheduledFor!), config.graceDays ?? 0);
       const doneOn = job.completedAt ? ukDay(job.completedAt) : null;
-      if (!doneOn && !isAfter(today, last)) continue;
+      if (!doneOn && !isAfter(today, last)) {
+        pending++;
+        continue;
+      }
       measured++;
       if (doneOn && doneOn <= last) met++;
       else if (failures.length < MAX_FAILURES) {
@@ -274,7 +302,7 @@ export async function measureKpi(
         });
       }
     }
-    return { actual: percent(met, measured), numerator: met, denominator: measured, failures, excluded };
+    return { actual: percent(met, measured), numerator: met, denominator: measured, failures, excluded, pending };
   }
 
   if (kpi.measure === 'csat') {
@@ -294,6 +322,13 @@ export async function measureKpi(
 
 interface ScorecardContract extends PerformanceContract {
   number: string;
+}
+
+/** What a finalised result keeps besides the figure: the jobs that missed, and the KPI as it was measured. */
+export interface StoredDetails {
+  failures?: KpiFailure[];
+  excluded?: number;
+  kpi?: Pick<KpiDefinition, 'name' | 'measure' | 'unit' | 'comparison' | 'target' | 'deducts'>;
 }
 
 const periodStart = (period: string) => new Date(`${period}-01T00:00:00Z`);
@@ -343,14 +378,17 @@ export async function buildScorecard(
   ];
 
   const results: KpiResultView[] = [];
-  for (const kpi of kpis) {
-    const row = storedByKpi.get(kpi.id);
+  let pendingVisits = 0;
+  for (const current of kpis) {
+    const row = storedByKpi.get(current.id);
+    const details = (row?.details ?? {}) as StoredDetails;
+    // A finalised month keeps the KPI as it was measured, so editing the target afterwards can't change what it said.
+    const kpi: KpiDefinition = scorecard && details.kpi ? { ...current, ...details.kpi } : current;
     let measured: Measured;
     let source: 'computed' | 'manual' = kpi.measure === 'manual' ? 'manual' : 'computed';
     if (kpi.measure === 'manual') {
       measured = { ...EMPTY, actual: row?.actual === null || row?.actual === undefined ? null : Number(row.actual) };
     } else if (row && scorecard) {
-      const details = (row.details ?? {}) as { failures?: KpiFailure[]; excluded?: number };
       measured = {
         actual: row.actual === null ? null : Number(row.actual),
         numerator: row.numerator,
@@ -360,8 +398,15 @@ export async function buildScorecard(
       };
     } else {
       measured = await measureKpi(tx, contract, kpi, period, exclusions!, now);
+      pendingVisits += measured.pending ?? 0;
     }
     if (row && scorecard) source = row.source as 'computed' | 'manual';
+    const met =
+      scorecard && row?.met !== null && row?.met !== undefined
+        ? row.met
+        : measured.actual === null
+          ? null
+          : kpiMet(measured.actual, kpi.target, kpi.comparison);
     results.push({
       kpiId: kpi.id,
       name: kpi.name,
@@ -372,7 +417,7 @@ export async function buildScorecard(
       actual: measured.actual,
       numerator: measured.numerator,
       denominator: measured.denominator,
-      met: measured.actual === null ? null : kpiMet(measured.actual, kpi.target, kpi.comparison),
+      met,
       source,
       note: row?.note ?? null,
       failures: measured.failures,
@@ -435,7 +480,8 @@ export async function buildScorecard(
     met: results.filter((result) => result.met === true).length,
     credits,
     deductions,
-    canFinalise: !scorecard && !isAfter(to, today),
+    canFinalise: !scorecard && !isAfter(to, today) && pendingVisits === 0,
+    pendingVisits,
   };
 }
 

@@ -157,6 +157,7 @@ export function Scorecard({
                       <td>
                         {result.measure === 'manual' ? (
                           <ManualValue
+                            key={`${period}-${result.kpiId}`}
                             contractId={contract.id}
                             period={period}
                             kpiId={result.kpiId}

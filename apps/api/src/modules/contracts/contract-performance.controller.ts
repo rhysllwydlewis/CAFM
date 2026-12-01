@@ -37,7 +37,7 @@ import { audit } from '../../core/audit';
 import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
-import { buildScorecard, toDeductionView, toDefinition } from './contract-performance';
+import { buildScorecard, toDeductionView, toDefinition, type StoredDetails } from './contract-performance';
 import { assertOrganisationWide, missingContract, staleContract, withContractWrite } from './contract-scope';
 
 const today = () => localDate(new Date(), UK_TIME_ZONE);
@@ -414,6 +414,11 @@ export class ContractPerformanceController {
       }
       const live = await buildScorecard(tx, { ...contract, number: '' }, period);
       if (live.results.length === 0) throw new UnprocessableEntityException('Add KPIs before finalising a month.');
+      if (live.pendingVisits > 0) {
+        throw new UnprocessableEntityException(
+          `${live.pendingVisits} planned ${live.pendingVisits === 1 ? 'visit is' : 'visits are'} still inside the grace period, so the month can’t be finalised yet.`,
+        );
+      }
       const unmeasuredManual = live.results.filter((result) => result.measure === 'manual' && result.actual === null);
       if (unmeasuredManual.length) {
         throw new UnprocessableEntityException(
@@ -452,7 +457,18 @@ export class ContractPerformanceController {
           numerator: result.numerator,
           denominator: result.denominator,
           met: result.met,
-          details: { failures: result.failures, excluded: result.excluded } as unknown as Prisma.InputJsonValue,
+          details: {
+            failures: result.failures,
+            excluded: result.excluded,
+            kpi: {
+              name: result.name,
+              measure: result.measure,
+              unit: result.unit,
+              comparison: result.comparison,
+              target: result.target,
+              deducts: result.deducts,
+            },
+          } satisfies StoredDetails as unknown as Prisma.InputJsonValue,
         };
         await tx.contractKpiResult.upsert({
           where: { tenantId_kpiId_period: { tenantId, kpiId: result.kpiId, period: asDate(`${period}-01`) } },
