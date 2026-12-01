@@ -1,19 +1,28 @@
 import type { Prisma, Tx } from '@fmstead/db';
 import {
+  CONTRACTOR_DOCUMENT_TYPES,
+  daysBetween,
+  documentProblems,
+  documentStatus,
   WORK_ORDER_FINISHED,
   type ContractorDetail,
+  type ContractorDocumentType,
+  type ContractorDocumentView,
   type ContractorStatus,
   type ContractorSummary,
   type ContractorUserView,
+  type DocumentRequestView,
   type SuspensionReason,
 } from '@fmstead/shared';
 import { missingContractor } from './contractor-scope';
 
 const iso = (value: Date | null) => value?.toISOString() ?? null;
+const dayOf = (value: Date) => value.toISOString().slice(0, 10);
 
 export const contractorInclude = {
   _count: { select: { users: true } },
   banking: { select: { accountLast4: true } },
+  documents: { select: { typeKey: true, label: true, expiresOn: true } },
 } satisfies Prisma.ContractorInclude;
 export type ContractorRow = Prisma.ContractorGetPayload<{ include: typeof contractorInclude }>;
 
@@ -28,7 +37,30 @@ export async function openJobCounts(tx: Tx, tenantId: string, ids: string[]): Pr
   return new Map(rows.map((row) => [row.contractorId!, row._count._all]));
 }
 
-export function toSummary(row: ContractorRow, openJobs: number): ContractorSummary {
+const NEVER = '9999-12-31';
+
+/**
+ * The document to watch among those a contractor must hold: of each required kind the one that lasts longest (an old
+ * certificate doesn't matter once a new one is on file), then whichever of those runs out first, if it is close.
+ */
+function watchOf(row: ContractorRow, today: string): ContractorSummary['watch'] {
+  const required = new Set(row.requiredDocuments);
+  const latest = new Map<string, { label: string; on: string }>();
+  for (const document of row.documents) {
+    if (!required.has(document.typeKey)) continue;
+    const on = document.expiresOn ? dayOf(document.expiresOn) : NEVER;
+    const seen = latest.get(document.typeKey);
+    if (!seen || on > seen.on) latest.set(document.typeKey, { label: document.label, on });
+  }
+  const next = [...latest.values()].filter((item) => item.on !== NEVER).sort((a, b) => a.on.localeCompare(b.on))[0];
+  if (!next) return null;
+  const status = documentStatus(next.on, today);
+  return status === 'current'
+    ? null
+    : { label: next.label, on: next.on, daysLeft: daysBetween(today, next.on), status };
+}
+
+export function toSummary(row: ContractorRow, openJobs: number, today: string): ContractorSummary {
   return {
     id: row.id,
     number: row.number,
@@ -43,6 +75,12 @@ export function toSummary(row: ContractorRow, openJobs: number): ContractorSumma
     contactPhone: row.contactPhone,
     userCount: row._count.users,
     openJobs,
+    watch: watchOf(row, today),
+    problems: documentProblems(
+      row.requiredDocuments,
+      row.documents.map(({ typeKey, expiresOn }) => ({ typeKey, expiresOn: expiresOn ? dayOf(expiresOn) : null })),
+      today,
+    ),
   };
 }
 
@@ -52,9 +90,9 @@ export async function loadContractor(tx: Tx, tenantId: string, id: string): Prom
   return row;
 }
 
-export async function toDetail(tx: Tx, row: ContractorRow): Promise<ContractorDetail> {
+export async function toDetail(tx: Tx, row: ContractorRow, today: string): Promise<ContractorDetail> {
   const tenantId = row.tenantId;
-  const [open, total, links] = await Promise.all([
+  const [open, total, links, documents, files, requests] = await Promise.all([
     openJobCounts(tx, tenantId, [row.id]),
     tx.workOrder.count({ where: { tenantId, contractorId: row.id } }),
     tx.contractorUser.findMany({
@@ -62,15 +100,56 @@ export async function toDetail(tx: Tx, row: ContractorRow): Promise<ContractorDe
       select: { membership: { select: { id: true, status: true, account: { select: { name: true, email: true } } } } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     }),
+    tx.contractorDocument.findMany({
+      where: { tenantId, contractorId: row.id },
+      orderBy: [{ typeKey: 'asc' }, { expiresOn: 'desc' }, { id: 'asc' }],
+    }),
+    tx.recordAttachment.groupBy({
+      by: ['contractorDocumentId'],
+      where: { tenantId, contractorDocument: { contractorId: row.id } },
+      _count: { _all: true },
+    }),
+    tx.contractorDocumentRequest.findMany({
+      where: { tenantId, contractorId: row.id },
+      orderBy: [{ requestedAt: 'desc' }, { id: 'asc' }],
+      take: 50,
+    }),
   ]);
+  const fileCount = new Map(files.map((entry) => [entry.contractorDocumentId!, entry._count._all]));
   const users: ContractorUserView[] = links.map(({ membership }) => ({
     membershipId: membership.id,
     name: membership.account.name,
     email: membership.account.email,
     status: membership.status,
   }));
+  const documentViews: ContractorDocumentView[] = documents.map((document) => {
+    const expiresOn = document.expiresOn ? dayOf(document.expiresOn) : null;
+    return {
+      id: document.id,
+      typeKey: document.typeKey,
+      label: document.label,
+      group: CONTRACTOR_DOCUMENT_TYPES[document.typeKey as ContractorDocumentType]?.group ?? 'accreditation',
+      reference: document.reference,
+      coverMinor: document.coverMinor,
+      issuedOn: document.issuedOn ? dayOf(document.issuedOn) : null,
+      expiresOn,
+      notes: document.notes,
+      status: documentStatus(expiresOn, today),
+      daysLeft: expiresOn ? daysBetween(today, expiresOn) : null,
+      fileCount: fileCount.get(document.id) ?? 0,
+    };
+  });
+  const requestViews: DocumentRequestView[] = requests.map((request) => ({
+    id: request.id,
+    typeKey: request.typeKey,
+    label: request.label,
+    note: request.note,
+    dueOn: request.dueOn ? dayOf(request.dueOn) : null,
+    requestedAt: request.requestedAt.toISOString(),
+    fulfilledAt: iso(request.fulfilledAt),
+  }));
   return {
-    ...toSummary(row, open.get(row.id) ?? 0),
+    ...toSummary(row, open.get(row.id) ?? 0, today),
     address: row.address,
     companyNumber: row.companyNumber,
     vatNumber: row.vatNumber,
@@ -85,5 +164,8 @@ export async function toDetail(tx: Tx, row: ContractorRow): Promise<ContractorDe
     users,
     hasBanking: row.banking !== null,
     totalJobs: total,
+    requiredDocuments: row.requiredDocuments,
+    documents: documentViews,
+    requests: requestViews,
   };
 }

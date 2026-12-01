@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient, withTenant } from '@fmstead/db';
+import { addDays, localDate } from '@fmstead/shared';
 import { createTestAccount, createTestTenant, ownerDb, signIn, startApp } from './helpers';
 
 let app: NestExpressApplication;
@@ -9,6 +10,7 @@ const db = new PrismaClient({ datasourceUrl: process.env.APP_DATABASE_URL });
 const owner = ownerDb();
 const url = '/api/contractors';
 const jobs = '/api/work-orders';
+const today = localDate(new Date(), 'Europe/London');
 
 beforeAll(async () => {
   app = await startApp();
@@ -74,11 +76,14 @@ const company = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const make = async (f: Fixture, overrides: Record<string, unknown> = {}) =>
+const create = async (f: Fixture, overrides: Record<string, unknown> = {}) =>
   (await f.manager.post(url).send(company(overrides)).expect(201)).body as { id: string; version: number } & Record<
     string,
     unknown
   >;
+/** A contractor with no documents it must hold, so its approval and jobs are not the subject. */
+const make = (f: Fixture, overrides: Record<string, unknown> = {}) =>
+  create(f, { requiredDocuments: [], ...overrides });
 
 const approve = async (f: Fixture, made: { id: string; version: number }) =>
   (await f.manager.post(`${url}/${made.id}/approve`).send({ version: made.version, note: 'Checked' }).expect(201))
@@ -476,6 +481,285 @@ describe('sending a job to a contractor from the directory', () => {
       const send = (body: Record<string, unknown>) => f.manager.post(`${jobs}/${job.id}/contractor`).send(body);
       await send({ version: job.version, contractorId: made.id }).expect(422);
       await send({ version: job.version, contractorId: made.id, email: 'who@sparks.example' }).expect(201);
+    } finally {
+      await f.cleanup();
+    }
+  });
+});
+
+describe('insurance and accreditation', () => {
+  /** A contractor that must hold the standard insurances. */
+  const make = (f: Fixture, overrides: Record<string, unknown> = {}) => create(f, overrides);
+  const doc = (overrides: Record<string, unknown> = {}) => ({
+    typeKey: 'public_liability',
+    reference: 'PL-1',
+    coverMinor: 1_000_000_000,
+    expiresOn: addDays(today, 200),
+    ...overrides,
+  });
+  const addDoc = async (f: Fixture, id: string, overrides: Record<string, unknown> = {}) =>
+    (await f.manager.post(`${url}/${id}/documents`).send(doc(overrides)).expect(201)).body;
+  /** A contractor holding both required insurances, approved. */
+  const ready = async (f: Fixture, overrides: Record<string, unknown> = {}) => {
+    const made = await make(f, overrides);
+    await addDoc(f, made.id);
+    const detail = await addDoc(f, made.id, { typeKey: 'employers_liability', reference: 'EL-1' });
+    return { id: made.id, version: detail.version as number };
+  };
+
+  it('keeps documents with their dates, says whether each is current, and names its own kinds', async () => {
+    const f = await fixture();
+    try {
+      const made = await make(f);
+      const detail = await addDoc(f, made.id, { expiresOn: addDays(today, 10) });
+      expect(detail.documents).toHaveLength(1);
+      expect(detail.documents[0]).toMatchObject({
+        typeKey: 'public_liability',
+        label: 'Public liability insurance',
+        group: 'insurance',
+        reference: 'PL-1',
+        coverMinor: 1_000_000_000,
+        status: 'expiring',
+        daysLeft: 10,
+        fileCount: 0,
+      });
+      expect(detail.requiredDocuments).toEqual(['public_liability', 'employers_liability']);
+      const chas = await addDoc(f, made.id, { typeKey: 'chas', expiresOn: null, coverMinor: null });
+      expect(chas.documents.find(({ typeKey }: { typeKey: string }) => typeKey === 'chas')).toMatchObject({
+        group: 'accreditation',
+        status: 'current',
+        daysLeft: null,
+      });
+      const other = await addDoc(f, made.id, { typeKey: 'other', label: 'Lift competency card' });
+      expect(other.documents.some(({ label }: { label: string }) => label === 'Lift competency card')).toBe(true);
+      const old = await addDoc(f, made.id, { typeKey: 'niceic', expiresOn: addDays(today, -3) });
+      expect(old.documents.find(({ typeKey }: { typeKey: string }) => typeKey === 'niceic')).toMatchObject({
+        status: 'expired',
+        daysLeft: -3,
+      });
+      const id = old.documents[0].id as string;
+      const changed = (
+        await f.manager
+          .put(`${url}/${made.id}/documents/${id}`)
+          .send(doc({ typeKey: old.documents[0].typeKey, reference: 'NEW', expiresOn: addDays(today, 90) }))
+          .expect(200)
+      ).body;
+      expect(changed.documents.find((d: { id: string }) => d.id === id).reference).toBe('NEW');
+      const removed = (await f.manager.delete(`${url}/${made.id}/documents/${id}`).expect(200)).body;
+      expect(removed.documents.find((d: { id: string }) => d.id === id)).toBeUndefined();
+      await f.manager.delete(`${url}/${made.id}/documents/${randomUUID()}`).expect(404);
+      await f.manager.put(`${url}/${made.id}/documents/${randomUUID()}`).send(doc()).expect(404);
+      // What it refuses.
+      const refused = (body: Record<string, unknown>) =>
+        f.manager.post(`${url}/${made.id}/documents`).send(body).expect(400);
+      await refused(doc({ typeKey: 'other' }));
+      await refused(doc({ typeKey: 'unknown' }));
+      await refused(doc({ issuedOn: '2026-05-01', expiresOn: '2026-04-01' }));
+      await refused(doc({ expiresOn: '2026-02-30' }));
+      await refused(doc({ coverMinor: -1 }));
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('is not approved, or reinstated, without current copies of the documents it must hold', async () => {
+    const f = await fixture();
+    try {
+      const made = await make(f);
+      const approve = (version: number) =>
+        f.manager.post(`${url}/${made.id}/approve`).send({ version, note: 'Checked' });
+      const none = await approve(1).expect(422);
+      expect(none.body.message).toBe(
+        'Needs a current public liability insurance and a current employer’s liability insurance.',
+      );
+      const one = await addDoc(f, made.id);
+      expect((await approve(one.version).expect(422)).body.message).toBe(
+        'Needs a current employer’s liability insurance.',
+      );
+      // An expired one doesn't count.
+      const two = await addDoc(f, made.id, { typeKey: 'employers_liability', expiresOn: addDays(today, -1) });
+      expect(two.problems).toEqual([
+        { typeKey: 'employers_liability', label: 'Employer’s liability insurance', problem: 'expired' },
+      ]);
+      await approve(two.version).expect(422);
+      // What it must hold is set per contractor.
+      const relaxed = (
+        await f.manager
+          .put(`${url}/${made.id}`)
+          .send({ ...company(), requiredDocuments: ['public_liability'], version: two.version })
+          .expect(200)
+      ).body;
+      expect(relaxed.problems).toEqual([]);
+      const approved = (await approve(relaxed.version).expect(201)).body;
+      expect(approved.status).toBe('approved');
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('suspends an approved contractor the moment a required document goes, and brings it back with a new one', async () => {
+    const f = await fixture();
+    try {
+      const { id, version } = await ready(f);
+      await approve(f, { id, version });
+      const detail = (await f.manager.get(`${url}/${id}`).expect(200)).body;
+      const pl = detail.documents.find(({ typeKey }: { typeKey: string }) => typeKey === 'public_liability');
+      // Taking away the only public liability certificate suspends it, for insurance.
+      const gone = (await f.manager.delete(`${url}/${id}/documents/${pl.id}`).expect(200)).body;
+      expect(gone).toMatchObject({ status: 'suspended', suspendedReason: 'insurance' });
+      // Not for an accreditation it needn't hold.
+      const renewed = await addDoc(f, id, { reference: 'PL-2' });
+      expect(renewed).toMatchObject({ status: 'approved', suspendedReason: null });
+      // Changing a document's date to the past does the same.
+      const el = renewed.documents.find(({ typeKey }: { typeKey: string }) => typeKey === 'employers_liability');
+      const lapsed = (
+        await f.manager
+          .put(`${url}/${id}/documents/${el.id}`)
+          .send(doc({ typeKey: 'employers_liability', expiresOn: addDays(today, -1) }))
+          .expect(200)
+      ).body;
+      expect(lapsed).toMatchObject({ status: 'suspended', suspendedReason: 'insurance' });
+      // Suspended by a person, a new document does not bring it back.
+      const events = await withTenant(db, f.tenant.id, (tx) =>
+        tx.auditEvent.findMany({
+          where: { tenantId: f.tenant.id, entityId: id, action: { startsWith: 'contractor.auto' } },
+          orderBy: { createdAt: 'asc' },
+        }),
+      );
+      expect(events.map(({ action }) => action)).toEqual([
+        'contractor.auto_suspend',
+        'contractor.auto_reinstate',
+        'contractor.auto_suspend',
+      ]);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('leaves a contractor suspended by a person suspended, and will not reinstate one without its documents', async () => {
+    const f = await fixture();
+    try {
+      const { id, version } = await ready(f);
+      const approved = await approve(f, { id, version });
+      const held = (
+        await f.manager.post(`${url}/${id}/suspend`).send({ version: approved.version, note: 'Complaint' }).expect(201)
+      ).body;
+      const more = await addDoc(f, id, { typeKey: 'chas' });
+      expect(more.status).toBe('suspended');
+      const el = more.documents.find(({ typeKey }: { typeKey: string }) => typeKey === 'employers_liability');
+      const lapsed = (
+        await f.manager
+          .put(`${url}/${id}/documents/${el.id}`)
+          .send(doc({ typeKey: 'employers_liability', expiresOn: addDays(today, -1) }))
+          .expect(200)
+      ).body;
+      expect(lapsed.suspendedReason).toBe('manual');
+      const refused = await f.manager
+        .post(`${url}/${id}/reinstate`)
+        .send({ version: lapsed.version, note: 'Sorted' })
+        .expect(422);
+      expect(refused.body.message).toContain('employer’s liability');
+      void held;
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('asks for a document by email, and is answered when one is added', async () => {
+    const f = await fixture();
+    try {
+      const made = await make(f);
+      const asked = (
+        await f.manager
+          .post(`${url}/${made.id}/requests`)
+          .send({ typeKey: 'public_liability', note: 'Renewal due', dueOn: addDays(today, 14) })
+          .expect(201)
+      ).body;
+      expect(asked.requests).toHaveLength(1);
+      expect(asked.requests[0]).toMatchObject({ label: 'Public liability insurance', fulfilledAt: null });
+      const mail = await owner.outboxMessage.findMany({ where: { tenantId: f.tenant.id, topic: 'email.send' } });
+      expect(JSON.stringify(mail)).toContain('service@sparks.example');
+      expect(JSON.stringify(mail)).toContain('public liability insurance');
+      // Adding one answers it.
+      const answered = await addDoc(f, made.id);
+      expect(answered.requests[0].fulfilledAt).toEqual(expect.any(String));
+      // A request that is still open can be withdrawn; an answered one stays.
+      const second = (await f.manager.post(`${url}/${made.id}/requests`).send({ typeKey: 'chas' }).expect(201)).body;
+      const open = second.requests.find(({ fulfilledAt }: { fulfilledAt: string | null }) => !fulfilledAt);
+      expect((await f.manager.delete(`${url}/${made.id}/requests/${open.id}`).expect(200)).body.requests).toHaveLength(
+        1,
+      );
+      await f.manager.delete(`${url}/${made.id}/requests/${answered.requests[0].id}`).expect(404);
+      // Nobody to send it to.
+      const mute = await make(f, { name: 'No contact', contactEmail: null });
+      await f.manager.post(`${url}/${mute.id}/requests`).send({ typeKey: 'chas' }).expect(422);
+      await f.manager.post(`${url}/${made.id}/requests`).send({ typeKey: 'other' }).expect(400);
+      await f.finance.post(`${url}/${made.id}/requests`).send({ typeKey: 'chas' }).expect(403);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('shows the directory what to watch and what is wrong', async () => {
+    const f = await fixture();
+    try {
+      const { id, version } = await ready(f);
+      const soon = await addDoc(f, id, { expiresOn: addDays(today, 6), reference: 'PL-OLD' });
+      const row = async () =>
+        (
+          (await f.manager.get(url).expect(200)).body.items as { id: string; watch: unknown; problems: unknown[] }[]
+        ).find((item) => item.id === id)!;
+      // The longer-lasting certificate of a kind is the one that counts.
+      expect((await row()).watch).toBeNull();
+      await f.manager.delete(`${url}/${id}/documents/${soon.documents[0].id}`).expect(200);
+      const detail = (await f.manager.get(`${url}/${id}`).expect(200)).body;
+      const pl = detail.documents.find(({ typeKey }: { typeKey: string }) => typeKey === 'public_liability');
+      await f.manager
+        .put(`${url}/${id}/documents/${pl.id}`)
+        .send(doc({ expiresOn: addDays(today, 6) }))
+        .expect(200);
+      expect((await row()).watch).toMatchObject({
+        label: 'Public liability insurance',
+        daysLeft: 6,
+        status: 'expiring',
+      });
+      void version;
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('keeps the scan of a certificate with the document, for the people who may see it', async () => {
+    const f = await fixture();
+    try {
+      const made = await make(f);
+      const detail = await addDoc(f, made.id);
+      const docId = detail.documents[0].id as string;
+      const files = `/api/contractor-documents/${docId}/attachments`;
+      const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
+      const uploaded = (
+        await f.manager
+          .put(files)
+          .attach('file', pdf, { filename: 'pl.pdf', contentType: 'application/pdf' })
+          .expect(200)
+      ).body;
+      expect(uploaded).toMatchObject({ filename: 'pl.pdf' });
+      expect((await f.manager.get(`${url}/${made.id}`).expect(200)).body.documents[0].fileCount).toBe(1);
+      await f.finance.get(files).expect(200);
+      await f.finance.put(files).attach('file', pdf, { filename: 'x.pdf', contentType: 'application/pdf' }).expect(403);
+      await f.tech.get(files).expect(403);
+      await f.outsider.get(files).expect(404);
+      await f.outsider.get(`${files}/${uploaded.id}`).expect(404);
+      await f.finance.delete(`${files}/${uploaded.id}`).expect(403);
+      await f.manager.delete(`${files}/${uploaded.id}`).expect(200);
+      expect((await f.manager.get(files).expect(200)).body).toEqual([]);
+      // Deleting the document takes its scans with it.
+      await f.manager
+        .put(files)
+        .attach('file', pdf, { filename: 'pl.pdf', contentType: 'application/pdf' })
+        .expect(200);
+      await f.manager.delete(`${url}/${made.id}/documents/${docId}`).expect(200);
+      await f.manager.get(files).expect(404);
     } finally {
       await f.cleanup();
     }

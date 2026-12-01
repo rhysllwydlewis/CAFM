@@ -69,6 +69,8 @@ model Tenant {
   contractors                Contractor[]
   contractorBanking          ContractorBanking[]
   contractorUsers            ContractorUser[]
+  contractorDocuments        ContractorDocument[]
+  contractorDocumentRequests ContractorDocumentRequest[]
   contractLocations          ContractLocation[]
   contractSlas               ContractSla[]
   contractDates              ContractDate[]

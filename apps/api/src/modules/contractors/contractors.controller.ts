@@ -13,13 +13,17 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { withTenant, type Tx } from '@fmstead/db';
+import { evaluateContractors, withTenant, type Tx } from '@fmstead/db';
 import {
   bankingSchema,
   contractorSchema,
   contractorChangeSchema,
   contractorUsersSchema,
+  documentProblemText,
+  documentProblems,
+  localDate,
   listContractorsSchema,
+  UK_TIME_ZONE,
   updateContractorSchema,
   type BankingView,
   type ContractorStatus,
@@ -32,6 +36,9 @@ import { decryptSecret, encryptSecret } from '../../core/totp';
 import { parse } from '../../core/validation';
 import { contractorInclude, loadContractor, openJobCounts, toDetail, toSummary } from './contractor-records';
 import { staleContractor, withContractorWrite } from './contractor-scope';
+
+const today = () => localDate(new Date(), UK_TIME_ZONE);
+const dayOf = (value: Date) => value.toISOString().slice(0, 10);
 
 /** Contractor companies: the directory, their approval and suspension, their people and where to pay them. */
 @Controller('contractors')
@@ -80,7 +87,7 @@ export class ContractorsController {
       const counts = { onboarding: 0, approved: 0, suspended: 0, inactive: 0 };
       for (const row of all) counts[row.status as ContractorStatus] += 1;
       return {
-        items: rows.map((row) => toSummary(row, open.get(row.id) ?? 0)),
+        items: rows.map((row) => toSummary(row, open.get(row.id) ?? 0, today())),
         trades: [...new Set(all.flatMap((row) => row.trades))].sort((a, b) => a.localeCompare(b)),
         areas: [...new Set(all.flatMap((row) => row.coverage))].sort((a, b) => a.localeCompare(b)),
         counts,
@@ -108,7 +115,7 @@ export class ContractorsController {
   @RequirePermission('contractors.read')
   detail(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
     const { tenantId } = req.auth!.membership!;
-    return withTenant(this.db, tenantId, async (tx) => toDetail(tx, await loadContractor(tx, tenantId, id)));
+    return withTenant(this.db, tenantId, async (tx) => toDetail(tx, await loadContractor(tx, tenantId, id), today()));
   }
 
   @Post()
@@ -133,7 +140,7 @@ export class ContractorsController {
         },
         req.ip,
       );
-      return toDetail(tx, await loadContractor(tx, tenantId, row.id));
+      return toDetail(tx, await loadContractor(tx, tenantId, row.id), today());
     });
   }
 
@@ -147,6 +154,8 @@ export class ContractorsController {
       if (before.version !== version) throw staleContractor();
       await this.assertNameFree(tx, tenantId, input.name, id);
       await tx.contractor.update({ where: { id }, data: { ...input, version: { increment: 1 } } });
+      // A change to the documents it must hold can suspend it, or bring it back.
+      await evaluateContractors(tx, tenantId, today(), id);
       await audit(
         tx,
         auth,
@@ -161,7 +170,7 @@ export class ContractorsController {
         },
         req.ip,
       );
-      return toDetail(tx, await loadContractor(tx, tenantId, id));
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
     });
   }
 
@@ -169,12 +178,20 @@ export class ContractorsController {
   @Post(':id/approve')
   @RequirePermission('contractors.manage')
   approve(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
-    return this.move(req, id, body, 'contractor.approve', ['onboarding', 'inactive'], async () => ({
-      status: 'approved',
-      approvedAt: new Date(),
-      suspendedReason: null,
-      suspendedAt: null,
-    }));
+    return this.move(
+      req,
+      id,
+      body,
+      'contractor.approve',
+      ['onboarding', 'inactive'],
+      async () => ({
+        status: 'approved',
+        approvedAt: new Date(),
+        suspendedReason: null,
+        suspendedAt: null,
+      }),
+      true,
+    );
   }
 
   /** Stops new jobs going to a contractor. Their open jobs carry on. */
@@ -192,11 +209,15 @@ export class ContractorsController {
   @Post(':id/reinstate')
   @RequirePermission('contractors.manage')
   reinstate(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
-    return this.move(req, id, body, 'contractor.reinstate', ['suspended'], async () => ({
-      status: 'approved',
-      suspendedReason: null,
-      suspendedAt: null,
-    }));
+    return this.move(
+      req,
+      id,
+      body,
+      'contractor.reinstate',
+      ['suspended'],
+      async () => ({ status: 'approved', suspendedReason: null, suspendedAt: null }),
+      true,
+    );
   }
 
   /** Retires a contractor who is no longer used. They stay on record, with their jobs. */
@@ -305,7 +326,7 @@ export class ContractorsController {
         },
         req.ip,
       );
-      return toDetail(tx, await loadContractor(tx, tenantId, id));
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
     });
   }
 
@@ -325,6 +346,7 @@ export class ContractorsController {
     action: string,
     from: readonly ContractorStatus[],
     change: () => Promise<Record<string, unknown>>,
+    needsDocuments = false,
   ) {
     const input = parse(contractorChangeSchema, body);
     return withContractorWrite(this.db, req.auth!, 'contractors.manage', async (tx, auth) => {
@@ -333,6 +355,17 @@ export class ContractorsController {
       if (before.version !== input.version) throw staleContractor();
       if (!from.includes(before.status as ContractorStatus)) {
         throw new UnprocessableEntityException(`That can’t be done to a contractor who is ${before.status}.`);
+      }
+      if (needsDocuments) {
+        const problems = documentProblems(
+          before.requiredDocuments,
+          before.documents.map(({ typeKey, expiresOn }) => ({
+            typeKey,
+            expiresOn: expiresOn ? dayOf(expiresOn) : null,
+          })),
+          today(),
+        );
+        if (problems.length) throw new UnprocessableEntityException(documentProblemText(problems));
       }
       const data = await change();
       await tx.contractor.update({ where: { id }, data: { ...data, version: { increment: 1 } } });
@@ -347,7 +380,7 @@ export class ContractorsController {
         },
         req.ip,
       );
-      return toDetail(tx, await loadContractor(tx, tenantId, id));
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today());
     });
   }
 }

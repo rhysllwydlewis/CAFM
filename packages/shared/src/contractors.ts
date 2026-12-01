@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { daysBetween } from './ppm';
 
 const uuid = z.string().uuid();
 const version = z.number().int().positive();
@@ -51,6 +52,141 @@ const wordList = (maxItems: number, maxLength: number) =>
     })
     .refine((items) => items.length <= maxItems, `Up to ${maxItems} entries.`);
 
+/** The insurances and accreditations a contractor can hold, with the name people know them by. */
+export const CONTRACTOR_DOCUMENT_TYPES = {
+  public_liability: { label: 'Public liability insurance', group: 'insurance' },
+  employers_liability: { label: 'Employer’s liability insurance', group: 'insurance' },
+  professional_indemnity: { label: 'Professional indemnity insurance', group: 'insurance' },
+  chas: { label: 'CHAS', group: 'accreditation' },
+  safecontractor: { label: 'SafeContractor', group: 'accreditation' },
+  constructionline: { label: 'Constructionline', group: 'accreditation' },
+  gas_safe: { label: 'Gas Safe registration', group: 'accreditation' },
+  niceic: { label: 'NICEIC registration', group: 'accreditation' },
+  napit: { label: 'NAPIT registration', group: 'accreditation' },
+  refcom: { label: 'REFCOM (F-Gas) registration', group: 'accreditation' },
+  leia: { label: 'LEIA membership', group: 'accreditation' },
+  bafe: { label: 'BAFE certification', group: 'accreditation' },
+  other: { label: 'Other', group: 'accreditation' },
+} as const;
+export type ContractorDocumentType = keyof typeof CONTRACTOR_DOCUMENT_TYPES;
+export const CONTRACTOR_DOCUMENT_KEYS = Object.keys(CONTRACTOR_DOCUMENT_TYPES) as [
+  ContractorDocumentType,
+  ...ContractorDocumentType[],
+];
+export const DEFAULT_REQUIRED_DOCUMENTS: ContractorDocumentType[] = ['public_liability', 'employers_liability'];
+/** How many days before it runs out a document is called "expiring". */
+export const DOCUMENT_WARN_DAYS = 30;
+
+const isoDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date in the form 2026-12-01.')
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, 'Use a real date.');
+
+export const contractorDocumentSchema = z
+  .object({
+    typeKey: z.enum(CONTRACTOR_DOCUMENT_KEYS),
+    /** Names an "other" document. Ignored for the standard types, which have their own names. */
+    label: z.string().trim().max(120).nullable().optional(),
+    reference: optionalText(80),
+    coverMinor: z.number().int().min(0).max(2_000_000_000).nullable().optional(),
+    issuedOn: isoDay.nullable().optional(),
+    /** Left out for a certificate that doesn't run out. */
+    expiresOn: isoDay.nullable().optional(),
+    notes: optionalText(500),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.typeKey === 'other' && !value.label) {
+      ctx.addIssue({ code: 'custom', path: ['label'], message: 'Say what the document is.' });
+    }
+    if (value.issuedOn && value.expiresOn && value.expiresOn < value.issuedOn) {
+      ctx.addIssue({ code: 'custom', path: ['expiresOn'], message: 'It can’t run out before it was issued.' });
+    }
+  });
+export const updateContractorDocumentSchema = contractorDocumentSchema;
+
+export const documentRequestSchema = z
+  .object({
+    typeKey: z.enum(CONTRACTOR_DOCUMENT_KEYS),
+    label: z.string().trim().max(120).nullable().optional(),
+    note: optionalText(500),
+    dueOn: isoDay.nullable().optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.typeKey === 'other' && !value.label) {
+      ctx.addIssue({ code: 'custom', path: ['label'], message: 'Say what you are asking for.' });
+    }
+  });
+
+export type DocumentStatus = 'current' | 'expiring' | 'expired';
+
+/** Whether a document is current on a day, close to running out, or has run out. No date means it doesn't expire. */
+export function documentStatus(expiresOn: string | null, today: string): DocumentStatus {
+  if (!expiresOn) return 'current';
+  const left = daysBetween(today, expiresOn);
+  if (left < 0) return 'expired';
+  return left <= DOCUMENT_WARN_DAYS ? 'expiring' : 'current';
+}
+
+export interface DocumentProblem {
+  typeKey: string;
+  label: string;
+  problem: 'missing' | 'expired';
+}
+
+/**
+ * What stops a contractor being (or staying) approved: each required kind of document needs one that hasn't run
+ * out. A kind with only expired documents is "expired"; a kind with none at all is "missing".
+ */
+export function documentProblems(
+  required: readonly string[],
+  documents: readonly { typeKey: string; expiresOn: string | null }[],
+  today: string,
+): DocumentProblem[] {
+  return required.flatMap((typeKey) => {
+    const mine = documents.filter((document) => document.typeKey === typeKey);
+    const label = CONTRACTOR_DOCUMENT_TYPES[typeKey as ContractorDocumentType]?.label ?? typeKey;
+    if (mine.some((document) => documentStatus(document.expiresOn, today) !== 'expired')) return [];
+    return [{ typeKey, label, problem: mine.length ? ('expired' as const) : ('missing' as const) }];
+  });
+}
+
+/** The sentence for what is wrong: "Needs a current public liability insurance." */
+export const documentProblemText = (problems: readonly DocumentProblem[]) =>
+  problems.length === 0
+    ? ''
+    : 'Needs a current ' + problems.map((problem) => problem.label.toLowerCase()).join(' and a current ') + '.';
+
+export interface ContractorDocumentView {
+  id: string;
+  typeKey: string;
+  label: string;
+  group: 'insurance' | 'accreditation';
+  reference: string | null;
+  coverMinor: number | null;
+  issuedOn: string | null;
+  expiresOn: string | null;
+  notes: string | null;
+  status: DocumentStatus;
+  /** Days until it runs out, negative once it has. Null when it doesn't expire. */
+  daysLeft: number | null;
+  fileCount: number;
+}
+
+export interface DocumentRequestView {
+  id: string;
+  typeKey: string;
+  label: string;
+  note: string | null;
+  dueOn: string | null;
+  requestedAt: string;
+  fulfilledAt: string | null;
+}
+
 const rate = z.number().int().min(0).max(CONTRACTOR_MAX_RATE_MINOR).nullable().optional();
 
 const contractorFields = z
@@ -82,6 +218,12 @@ const contractorFields = z
       .default('GBP'),
     paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),
     preferred: z.boolean().default(false),
+    /** The kinds of document the contractor must hold, current, to be approved and stay approved. */
+    requiredDocuments: z
+      .array(z.enum(CONTRACTOR_DOCUMENT_KEYS))
+      .max(20)
+      .default(DEFAULT_REQUIRED_DOCUMENTS)
+      .transform((keys) => [...new Set(keys)]),
     notes: optionalText(2000),
   })
   .strict();
@@ -159,6 +301,10 @@ export interface ContractorSummary {
   contactPhone: string | null;
   userCount: number;
   openJobs: number;
+  /** The nearest document to run out (or already out) among those it must hold, for the directory. */
+  watch: { label: string; on: string; daysLeft: number; status: DocumentStatus } | null;
+  /** What stops it being approved now: a required document missing or run out. */
+  problems: DocumentProblem[];
 }
 
 export interface ContractorUserView {
@@ -184,6 +330,9 @@ export interface ContractorDetail extends ContractorSummary {
   /** Whether bank details are held. The details themselves come only from the banking endpoint. */
   hasBanking: boolean;
   totalJobs: number;
+  requiredDocuments: string[];
+  documents: ContractorDocumentView[];
+  requests: DocumentRequestView[];
 }
 
 export interface BankingView {

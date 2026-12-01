@@ -28,6 +28,8 @@ model Contractor {
   paymentTermsDays    Int?              @map("payment_terms_days")
   /// On the preferred supplier list.
   preferred           Boolean           @default(false)
+  /// The kinds of document it must hold, current, to be approved and stay approved (insurances and accreditations).
+  requiredDocuments   String[]          @default(["public_liability", "employers_liability"]) @map("required_documents")
   notes               String?
   version             Int               @default(1)
   createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -35,6 +37,8 @@ model Contractor {
   tenant              Tenant            @relation(fields: [tenantId], references: [id])
   banking             ContractorBanking?
   users               ContractorUser[]
+  documents           ContractorDocument[]
+  documentRequests    ContractorDocumentRequest[]
   workOrders          WorkOrder[]
   sends               WorkOrderContractor[]
 
@@ -77,4 +81,54 @@ model ContractorUser {
   @@unique([tenantId, membershipId])
   @@index([tenantId, contractorId])
   @@map("contractor_user")
+}
+
+/// An insurance or accreditation a contractor holds, with the date it runs out. Whether it is current is worked out
+/// from the date, never stored. The certificate itself is a file kept with it.
+model ContractorDocument {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  tenantId     String             @map("tenant_id") @db.Uuid
+  contractorId String             @map("contractor_id") @db.Uuid
+  /// public_liability, employers_liability, chas, gas_safe and so on, or other.
+  typeKey      String             @map("type_key")
+  /// What it is called: the standard name of the type, or the organisation's own for "other".
+  label        String
+  reference    String?
+  /// The amount of cover for an insurance, in whole minor units of the contractor's currency.
+  coverMinor   Int?               @map("cover_minor")
+  issuedOn     DateTime?          @map("issued_on") @db.Date
+  /// Null for a certificate that doesn't run out.
+  expiresOn    DateTime?          @map("expires_on") @db.Date
+  notes        String?
+  createdById  String?            @map("created_by_id") @db.Uuid
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant       Tenant             @relation(fields: [tenantId], references: [id])
+  contractor   Contractor         @relation(fields: [tenantId, contractorId], references: [tenantId, id], onDelete: Cascade)
+  attachments  RecordAttachment[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, contractorId, typeKey])
+  @@index([tenantId, expiresOn])
+  @@map("contractor_document")
+}
+
+/// A request to a contractor for a document, kept until a document of that kind is added.
+model ContractorDocumentRequest {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  tenantId      String     @map("tenant_id") @db.Uuid
+  contractorId  String     @map("contractor_id") @db.Uuid
+  typeKey       String     @map("type_key")
+  label         String
+  note          String?
+  dueOn         DateTime?  @map("due_on") @db.Date
+  requestedById String?    @map("requested_by_id") @db.Uuid
+  requestedAt   DateTime   @default(now()) @map("requested_at") @db.Timestamptz(3)
+  fulfilledAt   DateTime?  @map("fulfilled_at") @db.Timestamptz(3)
+  tenant        Tenant     @relation(fields: [tenantId], references: [id])
+  contractor    Contractor @relation(fields: [tenantId, contractorId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, contractorId, requestedAt])
+  @@map("contractor_document_request")
 }

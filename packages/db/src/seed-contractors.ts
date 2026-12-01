@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { addDays, addMonths, CONTRACTOR_DOCUMENT_TYPES, localDate, type ContractorDocumentType } from '@fmstead/shared';
 import { seedId } from './ids';
 import { nextNumber } from './numbering';
 
@@ -11,6 +12,8 @@ export async function seedContractors(db: PrismaClient): Promise<void> {
   const slug = 'demo-estates';
   const tenantId = seedId('tenant:' + slug);
   const now = new Date();
+  const today = localDate(now, 'Europe/London');
+  const date = (value: string) => new Date(`${value}T00:00:00Z`);
 
   const contractors = [
     {
@@ -145,6 +148,50 @@ export async function seedContractors(db: PrismaClient): Promise<void> {
           data: { id, tenantId, number: await nextNumber(tx, tenantId, 'contractor'), ...data },
         });
     }
+    // Insurances and accreditations. Liftcare's public liability runs out in six days, and Valley Plumbing's has gone,
+    // which is why it is suspended.
+    const accreditations: Record<string, ContractorDocumentType[]> = {
+      sparks: ['niceic', 'chas'],
+      'severn-gas': ['gas_safe', 'safecontractor'],
+      aquasure: ['chas'],
+      'castle-fire': ['bafe'],
+      liftcare: ['leia', 'chas'],
+      'bay-hvac': ['refcom', 'constructionline'],
+      'dragon-roofing': ['chas'],
+      cleanco: ['safecontractor'],
+    };
+    const held = (key: string, typeKey: ContractorDocumentType, expiresOn: string | null, extra = {}) => ({
+      id: seedId(`contractor-document:${slug}:${key}:${typeKey}`),
+      tenantId,
+      contractorId: seedId(`contractor:${slug}:${key}`),
+      typeKey,
+      label: CONTRACTOR_DOCUMENT_TYPES[typeKey].label,
+      expiresOn: expiresOn ? date(expiresOn) : null,
+      ...extra,
+    });
+    const documents = contractors.flatMap((c) => {
+      if (c.key === 'northgate-lighting') return [];
+      const lapsed = c.key === 'valley-plumbing';
+      const soon = c.key === 'liftcare';
+      return [
+        held(c.key, 'public_liability', lapsed ? addDays(today, -9) : soon ? addDays(today, 6) : addMonths(today, 9), {
+          reference: 'PL-' + c.key.toUpperCase().slice(0, 4),
+          coverMinor: 1_000_000_000,
+        }),
+        held(c.key, 'employers_liability', addMonths(today, 7), {
+          reference: 'EL-' + c.key.toUpperCase().slice(0, 4),
+          coverMinor: 1_000_000_000,
+        }),
+        ...(accreditations[c.key] ?? []).map((typeKey, index) =>
+          held(c.key, typeKey, addMonths(today, 4 + index * 6), { reference: typeKey.toUpperCase() + '-1042' }),
+        ),
+      ];
+    });
+    for (const document of documents) {
+      const { id, ...rest } = document;
+      await tx.contractorDocument.upsert({ where: { id }, create: document, update: rest });
+    }
+
     // The contractor persona works for Sparks Electrical.
     const membershipId = seedId(`membership:${slug}:contractor`);
     const contractorId = seedId(`contractor:${slug}:sparks`);

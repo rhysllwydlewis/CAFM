@@ -1911,6 +1911,11 @@ it('isolates contractors, their bank details and their people, and refuses rows 
     expect(await count).toBe(0);
   }
   const person = seedId('membership:demo-estates:technician');
+  // The demo estate has its own contractors and their people, which this test leaves alone.
+  const seeded = await withTenant(db, demo, async (tx) => [
+    await tx.contractorBanking.count(),
+    await tx.contractorUser.count(),
+  ]);
   const contractorOf = (data: object = {}, tenantId = demo) =>
     withTenant(db, tenantId, (tx) =>
       tx.contractor.create({
@@ -1996,8 +2001,92 @@ it('isolates contractors, their bank details and their people, and refuses rows 
     await withTenant(db, demo, (tx) => tx.contractor.delete({ where: { id: made.id } }));
     expect(
       await withTenant(db, demo, async (tx) => [await tx.contractorBanking.count(), await tx.contractorUser.count()]),
-    ).toEqual([0, 0]);
+    ).toEqual(seeded);
   } finally {
     await withTenant(db, demo, (tx) => tx.contractor.deleteMany({ where: { id: made.id } }));
   }
+});
+
+it('isolates contractor documents and requests, and refuses rows the API never produces', async () => {
+  expect(await db.contractorDocument.count()).toBe(0);
+  expect(await db.contractorDocumentRequest.count()).toBe(0);
+  const contractor = await withTenant(db, demo, (tx) =>
+    tx.contractor.create({
+      data: { tenantId: demo, number: 'CTR-' + randomUUID(), name: 'Liftcare UK', trades: [], coverage: [] },
+    }),
+  );
+  try {
+    const document = (data: object = {}, tenantId = demo) =>
+      withTenant(db, tenantId, (tx) =>
+        tx.contractorDocument.create({
+          data: {
+            tenantId,
+            contractorId: contractor.id,
+            typeKey: 'public_liability',
+            label: 'Public liability insurance',
+            ...data,
+          } as never,
+        }),
+      );
+    const made = await document({ expiresOn: new Date('2027-01-01') });
+    await withTenant(db, demo, (tx) =>
+      tx.contractorDocumentRequest.create({
+        data: { tenantId: demo, contractorId: contractor.id, typeKey: 'chas', label: 'CHAS' },
+      }),
+    );
+    // Another organisation sees none of it and can change none of it.
+    expect(
+      await withTenant(db, starter, async (tx) => [
+        await tx.contractorDocument.count(),
+        await tx.contractorDocumentRequest.count(),
+      ]),
+    ).toEqual([0, 0]);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.contractorDocument.updateMany({ where: { id: made.id }, data: { label: 'x' } }),
+      ),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.contractorDocument.deleteMany({ where: { id: made.id } }))).toEqual(
+      {
+        count: 0,
+      },
+    );
+    await expect(document({ tenantId: demo }, starter)).rejects.toThrow();
+    await expect(document({}, starter)).rejects.toThrow(/Foreign key constraint/);
+
+    // The database refuses what the API never produces.
+    await expect(document({ label: '' })).rejects.toThrow(/contractor_document_label_valid/);
+    await expect(document({ issuedOn: new Date('2027-02-01'), expiresOn: new Date('2027-01-01') })).rejects.toThrow(
+      /contractor_document_dates_valid/,
+    );
+    await expect(document({ coverMinor: -1 })).rejects.toThrow(/contractor_document_cover_valid/);
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.contractorDocumentRequest.create({
+          data: { tenantId: demo, contractorId: contractor.id, typeKey: 'chas', label: '' },
+        }),
+      ),
+    ).rejects.toThrow(/contractor_document_request_label_valid/);
+
+    // A scan belongs to one record only, and goes with its document.
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.recordAttachment.create({
+          data: {
+            tenantId: demo,
+            contractorDocumentId: made.id,
+            assetId: seedId('asset:none'),
+            filename: 'x.pdf',
+            mediaType: 'application/pdf',
+            byteLength: 1,
+            checksum: 'x',
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+    await withTenant(db, demo, (tx) => tx.contractorDocument.delete({ where: { id: made.id } }));
+  } finally {
+    await withTenant(db, demo, (tx) => tx.contractor.delete({ where: { id: contractor.id } }));
+  }
+  expect(await db.contractorDocumentRequest.count()).toBe(0);
 });
