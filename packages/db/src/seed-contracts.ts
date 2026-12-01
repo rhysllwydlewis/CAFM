@@ -105,6 +105,7 @@ export async function seedContracts(db: PrismaClient): Promise<void> {
 
   await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+    const ratesId = await seedRates(tx, tenantId);
     for (const c of contracts) {
       const id = seedId(`contract:${slug}:${c.key}`);
       const existing = await tx.contract.findUnique({ where: { id }, select: { id: true } });
@@ -126,6 +127,9 @@ export async function seedContracts(db: PrismaClient): Promise<void> {
         capBps: 'capBps' in c ? c.capBps : 1000,
         disputeDays: 'disputeDays' in c ? c.disputeDays : 10,
         exclusionsNote: 'exclusionsNote' in c ? c.exclusionsNote : null,
+        // The client contract prices its jobs from the demo schedule, with an uplift of 2.5%.
+        sorLibraryId: c.key === 'total-fm' ? ratesId : null,
+        sorAdjustmentBps: c.key === 'total-fm' ? 250 : 0,
       };
       if (existing) await tx.contract.update({ where: { id }, data });
       else
@@ -161,6 +165,46 @@ export async function seedContracts(db: PrismaClient): Promise<void> {
       await seedPerformance(tx, tenantId, id, c.key, today, manager);
     }
   });
+}
+
+/** An illustrative schedule of rates of made-up prices: no real NHF or M3 content is supplied. */
+const DEMO_RATES = [
+  ['DEMO-101', 'Replace a tap washer', 'each', 4890, 'Plumbing', 'Taps and valves', 'subcontract'],
+  ['DEMO-102', 'Clear a blocked sink or basin', 'each', 7250, 'Plumbing', 'Drainage', 'subcontract'],
+  ['DEMO-103', 'Replace a toilet cistern fill valve', 'each', 8400, 'Plumbing', 'Sanitaryware', 'subcontract'],
+  ['DEMO-201', 'Replace a fluorescent tube with LED', 'each', 2650, 'Electrical', 'Lighting', 'subcontract'],
+  ['DEMO-202', 'Replace a socket outlet', 'each', 3900, 'Electrical', 'Power', 'subcontract'],
+  ['DEMO-203', 'Electrician, standard hours', 'hour', 5200, 'Electrical', 'Labour', 'labour'],
+  ['DEMO-301', 'Ease and adjust a door', 'each', 3150, 'Joinery', 'Doors', 'subcontract'],
+  ['DEMO-302', 'Replace a door closer', 'each', 9800, 'Joinery', 'Doors', 'subcontract'],
+  ['DEMO-401', 'Repaint a wall, two coats', 'm2', 1250, 'Decoration', 'Walls', 'subcontract'],
+  ['DEMO-501', 'Gutter clearance, per metre', 'm', 640, 'Roofing', 'Drainage', 'subcontract'],
+  ['DEMO-601', 'Handyman, standard hours', 'hour', 3800, 'General', 'Labour', 'labour'],
+  ['DEMO-602', 'Sealant, per metre', 'm', 420, 'General', 'Materials', 'parts'],
+] as const;
+
+async function seedRates(tx: Seed, tenantId: string): Promise<string> {
+  const id = seedId('sor-library:demo-estates:demo-rates');
+  const data = {
+    name: 'Demo planned works rates',
+    source: 'custom',
+    edition: '2026 illustrative prices',
+    currency: 'GBP',
+    description: 'Made-up prices to show pricing a job from a schedule of rates.',
+    active: true,
+  };
+  await tx.sorLibrary.upsert({ where: { id }, create: { id, tenantId, ...data }, update: data });
+  // Items are updated in place, never deleted: a job priced from one keeps pointing at it.
+  for (const [code, description, unit, rateMinor, trade, category, costKind] of DEMO_RATES) {
+    const itemId = seedId(`sor-item:demo-estates:${code}`);
+    const row = { description, unit, rateMinor, trade, category, costKind, active: true };
+    await tx.sorItem.upsert({
+      where: { id: itemId },
+      create: { id: itemId, tenantId, libraryId: id, code, ...row },
+      update: row,
+    });
+  }
+  return id;
 }
 
 const min = (a: string, b: string) => (a < b ? a : b);

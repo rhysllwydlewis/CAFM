@@ -216,6 +216,7 @@ export class SorController {
     const { tenantId } = auth.membership!;
     return withTenant(this.db, tenantId, async (tx) => {
       const library = await loadLibrary(tx, tenantId, id);
+      const itemCount = await tx.sorItem.count({ where: { tenantId, libraryId: id } });
       const rows = await tx.sorItem.findMany({
         where: {
           tenantId,
@@ -240,9 +241,13 @@ export class SorController {
         library: {
           id: library.id,
           name: library.name,
+          source: library.source as SorSource,
+          edition: library.edition,
           currency: library.currency,
+          description: library.description,
           version: library.version,
           active: library.active,
+          itemCount,
         },
         items: page.map((row) => toItem(row)),
         nextCursor: rows.length > input.limit ? page.at(-1)!.id : null,

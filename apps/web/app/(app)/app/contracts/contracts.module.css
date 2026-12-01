@@ -143,3 +143,8 @@
     margin-bottom: 8px;
   }
 }
+
+/* A link inside a sentence is underlined, so it is not told apart from the words by colour alone. */
+.inlineLink {
+  text-decoration: underline;
+}

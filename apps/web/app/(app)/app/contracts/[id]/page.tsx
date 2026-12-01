@@ -260,6 +260,25 @@ export default async function ContractPage({
                 <dd>{longDay(contract.breakOn)}</dd>
               </>
             )}
+            <dt>Schedule of rates</dt>
+            <dd>
+              {contract.sorLibrary ? (
+                <>
+                  <Link href={`/app/contracts/rates/${contract.sorLibrary.id}`}>{contract.sorLibrary.name}</Link>
+                  {contract.sorAdjustmentBps
+                    ? `, ${contract.sorAdjustmentBps > 0 ? '+' : ''}${contract.sorAdjustmentBps / 100}%`
+                    : ''}
+                </>
+              ) : (
+                'None'
+              )}
+              {manage && (
+                <>
+                  {' '}
+                  <Link href={`/app/contracts/${contract.id}/rates`}>Change</Link>
+                </>
+              )}
+            </dd>
             <dt>Value a year</dt>
             <dd>{contractMoney(contract.annualValueMinor, contract.currency)}</dd>
             {contract.scope && (
