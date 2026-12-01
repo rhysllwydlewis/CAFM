@@ -1864,9 +1864,7 @@ it('isolates schedules of rates and refuses rows the API never produces', async 
       ),
     ).rejects.toThrow(/Foreign key constraint/);
     await expect(
-      libraryOf({}, starter).then(() =>
-        withTenant(db, starter, (tx) => tx.sorLibrary.create({ data: { tenantId: demo, name: 'x' } })),
-      ),
+      withTenant(db, starter, (tx) => tx.sorLibrary.create({ data: { tenantId: demo, name: 'x' } })),
     ).rejects.toThrow();
 
     // The database refuses what the API never produces.
