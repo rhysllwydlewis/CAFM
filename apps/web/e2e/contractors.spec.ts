@@ -24,7 +24,7 @@ test('lists the demo contractors with their standing, and filters by trade, acce
   await expect(table.getByRole('link', { name: 'Sparks Electrical Ltd' })).toBeVisible();
   await expect(table.getByRole('row', { name: /Valley Plumbing.*Insurance expired/ })).toBeVisible();
   await expect(
-    table.getByRole('row', { name: /Liftcare UK.*Public liability insurance runs out in 6 days/ }),
+    table.getByRole('row', { name: /Liftcare UK.*Public liability insurance: runs out in 6 days/ }),
   ).toBeVisible();
   await expect(table.getByRole('row', { name: /Northgate Lighting.*Onboarding/ })).toBeVisible();
   await assertAccessible(page);
@@ -64,7 +64,7 @@ test('adds a contractor, adds its insurance and approves it, then suspends it', 
   await signInAs(page, 'manager');
   await page.goto('/app/contractors/new');
   await page.getByLabel('Company name').fill(name);
-  await page.getByLabel('Trades', { exact: true }).fill('Glazing, Windows');
+  await page.getByLabel('Trades').fill('Glazing, Windows');
   await page.getByLabel('Contact email').fill('office@glazing.example');
   await page.getByLabel('Hourly rate', { exact: true }).fill('55');
   await page.getByRole('button', { name: 'Add contractor' }).click();
@@ -76,7 +76,9 @@ test('adds a contractor, adds its insurance and approves it, then suspends it', 
   const approval = page.getByRole('form', { name: 'Approve' });
   await approval.getByLabel(/Why is it approved/).fill('Checked');
   await approval.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByRole('alert')).toContainText('Needs a current public liability insurance');
+  await expect(page.getByRole('region', { name: 'Approval' }).getByRole('alert')).toContainText(
+    'Needs a current public liability insurance',
+  );
 
   const add = page.getByRole('form', { name: 'Add a document' });
   const future = new Date(Date.now() + 200 * 86_400_000).toISOString().slice(0, 10);
