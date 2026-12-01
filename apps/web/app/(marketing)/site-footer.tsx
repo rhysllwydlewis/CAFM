@@ -58,7 +58,7 @@ export function SiteFooter() {
       </div>
       <div className={styles.footerBase}>
         <span>© {new Date().getFullYear()} FM Stead</span>
-        <Link href="/#top">Back to the top</Link>
+        <a href="#top">Back to the top</a>
       </div>
     </footer>
   );

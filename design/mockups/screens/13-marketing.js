@@ -33,7 +33,7 @@ const footer = `<footer class="home siteFooter"><div class="footerGrid">
       )
       .join('')}
   </div>
-  <div class="footerBase"><span>© 2026 FM Stead</span><a href="/#top">Back to the top</a></div></footer>`;
+  <div class="footerBase"><span>© 2026 FM Stead</span><a href="#top">Back to the top</a></div></footer>`;
 
 const chapters = ['Street', 'Requests', 'Planned', 'Compliance', 'Estate'];
 const route = (here) =>

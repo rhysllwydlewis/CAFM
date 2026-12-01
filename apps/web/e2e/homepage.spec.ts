@@ -237,6 +237,17 @@ test('every footer link opens a page, even where the words are still to come', a
   await expect(page).toHaveURL('/');
 });
 
+test('the public information pages fit a phone and have no accessibility violations', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const path of ['/about', '/contact', '/security', '/privacy', '/cookies', '/accessibility', '/terms']) {
+    await page.goto(path);
+    await expect(page.getByRole('contentinfo')).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(320);
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(axe.violations.map(({ id, nodes }) => ({ path, id, nodes: nodes.map((node) => node.target) }))).toEqual([]);
+  }
+});
+
 test('the skip link jumps past the film', async ({ page }) => {
   await page.goto('/');
   await page.keyboard.press('Tab');
