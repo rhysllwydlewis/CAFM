@@ -86,11 +86,16 @@ export default async function ContractsPage({
             {everything.length} {everything.length === 1 ? 'contract' : 'contracts'} · {running.length} running
           </p>
         </div>
-        {can(user, 'contracts.manage') && (
-          <Link className="btn primary" href="/app/contracts/new">
-            Add a contract
+        <div className="row g2">
+          <Link className="btn" href="/app/contracts/rates">
+            Schedules of rates
           </Link>
-        )}
+          {can(user, 'contracts.manage') && (
+            <Link className="btn primary" href="/app/contracts/new">
+              Add a contract
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className={styles.metrics}>

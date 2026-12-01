@@ -32,6 +32,10 @@ model Contract {
   disputeDays      Int                @default(10) @map("dispute_days")
   /// What is left out of the measures, in words (such as force majeure), shown with the mechanism.
   exclusionsNote   String?            @map("exclusions_note")
+  /// The schedule of rates jobs under this contract are priced from, and the uplift (or discount, if negative) the
+  /// contract agreed on it, in hundredths of a percent.
+  sorLibraryId     String?            @map("sor_library_id") @db.Uuid
+  sorAdjustmentBps Int                @default(0) @map("sor_adjustment_bps")
   version          Int                @default(1)
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -48,6 +52,7 @@ model Contract {
   scorecards       ContractScorecard[]
   deductions       ContractDeduction[]
   exclusions       ContractExclusion[]
+  sorLibrary       SorLibrary?        @relation(fields: [tenantId, sorLibraryId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -250,4 +255,57 @@ model ContractExclusion {
   @@unique([tenantId, id])
   @@index([tenantId, contractId])
   @@map("contract_exclusion")
+}
+
+/// A schedule of rates: a list of priced work, such as the NHF or M3 schedules or one an organisation keeps itself.
+/// The content of a licensed schedule is the organisation's own to import. None is supplied.
+model SorLibrary {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  name        String
+  /// nhf, m3 or custom: where the rates come from, for people to read.
+  source      String     @default("custom")
+  /// The edition, such as "7th edition" or "2026 prices".
+  edition     String?
+  currency    String     @default("GBP")
+  description String?
+  active      Boolean    @default(true)
+  version     Int        @default(1)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant      Tenant     @relation(fields: [tenantId], references: [id])
+  items       SorItem[]
+  contracts   Contract[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@map("sor_library")
+}
+
+/// One priced piece of work, found by its code.
+model SorItem {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  libraryId   String     @map("library_id") @db.Uuid
+  code        String
+  description String
+  /// each, m, m2, hour and so on, as the schedule words it.
+  unit        String
+  /// The rate for one unit, in minor units.
+  rateMinor   Int        @map("rate_minor")
+  trade       String?
+  category    String?
+  /// How a job's cost entry for it is recorded: labour, parts or subcontract.
+  costKind    String     @default("subcontract") @map("cost_kind")
+  active      Boolean    @default(true)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant      Tenant     @relation(fields: [tenantId], references: [id])
+  library     SorLibrary @relation(fields: [tenantId, libraryId], references: [tenantId, id], onDelete: Cascade)
+  costs       WorkOrderCost[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, libraryId, code])
+  @@index([tenantId, libraryId, description])
+  @@map("sor_item")
 }

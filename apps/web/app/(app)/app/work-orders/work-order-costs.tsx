@@ -15,6 +15,7 @@ import {
   type CostKind,
   type WorkOrderCosts,
 } from '@fmstead/shared';
+import { PriceFromRates } from './price-from-rates';
 import styles from './work-orders.module.css';
 
 type Problem = { code?: string; message: string };
@@ -46,12 +47,15 @@ export function WorkOrderCostsCard({
   initial,
   canEdit,
   locked,
+  ratesEnabled = false,
 }: {
   jobId: string;
   version: number;
   initial: WorkOrderCosts;
   canEdit: boolean;
   locked: boolean;
+  /** The plan includes schedules of rates, so work can be priced from one. */
+  ratesEnabled?: boolean;
 }) {
   const router = useRouter();
   const [costs, setCosts] = useState(initial);
@@ -194,6 +198,12 @@ export function WorkOrderCostsCard({
                       {COST_KIND_LABELS[item.kind]}
                       {item.labourType ? ' · ' + LABOUR_TYPE_LABELS[item.labourType] : ''}
                       {item.reference ? ' · ' + item.reference : ''}
+                      {item.sorAdjustmentBps !== null
+                        ? ' · schedule rate' +
+                          (item.sorAdjustmentBps
+                            ? ` ${item.sorAdjustmentBps > 0 ? '+' : ''}${item.sorAdjustmentBps / 100}%`
+                            : '')
+                        : ''}
                       {item.recordedByName ? ' · ' + item.recordedByName : ''}
                     </div>
                     {item.overNte && (
@@ -231,6 +241,16 @@ export function WorkOrderCostsCard({
         </div>
       ) : (
         <p className="muted">No costs have been recorded on this job.</p>
+      )}
+
+      {editable && ratesEnabled && (
+        <PriceFromRates
+          jobId={jobId}
+          onPriced={(priced) => {
+            setCosts(priced);
+            router.refresh();
+          }}
+        />
       )}
 
       {editable && (

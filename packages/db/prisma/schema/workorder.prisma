@@ -150,11 +150,15 @@ model WorkOrderCost {
   overNteReason String?        @map("over_nte_reason")
   /// Set when the cost was posted from time recorded on the job.
   timeId        String?        @map("time_id") @db.Uuid
+  /// Set when the cost was priced from a schedule of rates, with the code and adjustment kept as they were.
+  sorItemId     String?        @map("sor_item_id") @db.Uuid
+  sorAdjustmentBps Int?        @map("sor_adjustment_bps")
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   tenant        Tenant         @relation(fields: [tenantId], references: [id])
   workOrder     WorkOrder      @relation(fields: [tenantId, workOrderId], references: [tenantId, id], onDelete: Cascade)
   recordedBy    Membership?    @relation(fields: [tenantId, recordedById], references: [tenantId, id], onDelete: Restrict)
   time          WorkOrderTime? @relation(fields: [tenantId, timeId], references: [tenantId, id], onDelete: Cascade)
+  sorItem       SorItem?       @relation(fields: [tenantId, sorItemId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@index([tenantId, workOrderId, createdAt, id])

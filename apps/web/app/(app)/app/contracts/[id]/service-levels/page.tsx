@@ -5,6 +5,7 @@ import { can, feature } from '@fmstead/shared';
 import { contractDetail } from '@/lib/contracts';
 import { currentUser } from '@/lib/session';
 import { ServiceLevelsEditor } from '../../service-levels-editor';
+import styles from '../../contracts.module.css';
 
 export const metadata: Metadata = { title: 'Contract service levels' };
 
@@ -28,7 +29,10 @@ export default async function ServiceLevelsPage({ params }: { params: Promise<{ 
               <>
                 {' '}
                 The priority names are the organisation’s own and are changed in{' '}
-                <Link href="/app/admin/terminology">Terminology</Link>.
+                <Link className={styles.inlineLink} href="/app/admin/terminology">
+                  Terminology
+                </Link>
+                .
               </>
             )}
           </p>

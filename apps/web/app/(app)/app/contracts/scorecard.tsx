@@ -96,7 +96,9 @@ export function Scorecard({
           <p className="card-b muted">
             No KPIs yet.{' '}
             {canEdit && (
-              <Link href={`/app/contracts/${contract.id}/kpis`}>Add the measures this contract is held to.</Link>
+              <Link className={styles.inlineLink} href={`/app/contracts/${contract.id}/kpis`}>
+                Add the measures this contract is held to.
+              </Link>
             )}
           </p>
         ) : (

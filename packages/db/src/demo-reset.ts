@@ -57,6 +57,7 @@ export async function resetDemo(
     db.ppmTaskTemplate.deleteMany({ where }),
     db.serviceRequest.deleteMany({ where }),
     db.contract.deleteMany({ where }),
+    db.sorLibrary.deleteMany({ where }),
     db.requestMailbox.deleteMany({ where }),
     db.requestPriority.deleteMany({ where }),
     db.requestType.deleteMany({ where }),

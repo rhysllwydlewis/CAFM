@@ -164,6 +164,7 @@ test('shows the priority names an organisation has chosen, in contracts and in w
     await page.getByRole('link', { name: 'Edit service levels' }).click();
     await expect(page.getByLabel('Respond within for Category A: 2 hour', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Terminology' })).toBeVisible();
+    await assertAccessible(page);
 
     await page.goto('/app/work-orders');
     await expect(page.locator('select[name="priority"] option', { hasText: 'Category A: 2 hour' })).toHaveCount(1);
@@ -308,4 +309,128 @@ test('changes the performance mechanism and leaves a job out of the measures', a
   await expect(list.getByRole('listitem').filter({ hasText: 'Storm Babet' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Remove Storm Babet' }).click();
   await expect(page.getByText('Nothing is left out.')).toBeVisible();
+});
+
+test('keeps a schedule of rates: adds one, checks and imports a file, and edits a rate', async ({ page }) => {
+  const name = 'Rates ' + randomUUID().slice(0, 8);
+  await signInAs(page, 'manager');
+  await page.goto('/app/contracts');
+  await page.getByRole('link', { name: 'Schedules of rates' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Schedules of rates' })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Schedules of rates' }).getByRole('link', { name: 'Demo planned works rates' }),
+  ).toBeVisible();
+  await assertAccessible(page);
+
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Edition').fill('2026');
+  await page.getByRole('button', { name: 'Add schedule' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(name) })).toBeVisible();
+
+  await page.getByLabel('Code', { exact: true }).fill('T1');
+  await page.getByLabel('Description', { exact: true }).fill('Replace a tap washer');
+  await page.getByLabel(/^Rate \(/).fill('48.90');
+  await assertAccessible(page);
+  await page.getByRole('button', { name: 'Add rate' }).click();
+  const rates = page.getByRole('region', { name: 'Rates' });
+  await expect(rates.getByRole('row', { name: /T1 Replace a tap washer each £48.90/ })).toBeVisible();
+
+  // A file with problems is refused, with the line of each.
+  await page
+    .getByLabel('Or paste the rates')
+    .fill('code,description,unit,rate\nA1,Paint a wall,m2,twelve\nA2,Seal a joint,m,4.20');
+  await page.getByRole('button', { name: 'Check the file' }).click();
+  await expect(
+    page.getByRole('list', { name: 'Problems found' }).getByText(/Line 2: The rate must be an amount/),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+  await page
+    .getByLabel('Or paste the rates')
+    .fill('code,description,unit,rate\nA1,Paint a wall,m2,12\nA2,Seal a joint,m,4.20\nT1,Replace a tap washer,each,50');
+  await page.getByRole('button', { name: 'Check the file' }).click();
+  await expect(page.getByText('Ready: 2 to add, 1 to change, 0 unchanged.')).toBeVisible();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByText('Imported: 2 added, 1 changed, 0 unchanged.')).toBeVisible();
+  await expect(rates.getByRole('row', { name: /T1 Replace a tap washer each £50 / })).toBeVisible();
+  await expect(rates.getByRole('row', { name: /A2 Seal a joint m £4.20/ })).toBeVisible();
+
+  await rates.getByRole('button', { name: 'Edit A1' }).click();
+  await page.getByLabel(/^Rate \(/).fill('13.5');
+  await page.getByRole('button', { name: 'Save rate' }).click();
+  await expect(rates.getByRole('row', { name: /A1 Paint a wall m2 £13.50/ })).toBeVisible();
+  await page.getByLabel('Find a rate').fill('seal');
+  await page.getByRole('search', { name: 'Find rates' }).getByRole('button', { name: 'Search' }).click();
+  await expect(rates.getByRole('row', { name: /A2/ })).toBeVisible();
+  await expect(rates.getByRole('row', { name: /A1/ })).toHaveCount(0);
+});
+
+test('chooses a schedule for a contract and prices a job from it with the contract’s uplift', async ({ page }) => {
+  await signInAs(page, 'manager');
+  // The demo contract covers Riverside Academy and prices from the demo schedule with a 2.5% uplift.
+  const places = await (await page.request.get('/api/locations?kind=site&q=Riverside%20Academy')).json();
+  const site = places.items.find((item: { code: string }) => item.code === 'RVL');
+  const raised = await page.request.post('/api/work-orders', {
+    data: {
+      submissionId: randomUUID(),
+      title: 'Dripping tap in the kitchen ' + randomUUID().slice(0, 6),
+      description: 'The kitchen tap drips.',
+      locationId: site.id,
+      impact: 2,
+      urgency: 2,
+    },
+  });
+  expect(raised.ok()).toBe(true);
+  const job = await raised.json();
+
+  await page.goto(`/app/work-orders/${job.id}`);
+  await expect(page.getByRole('link', { name: /Total FM: Riverside Academy Trust/ })).toBeVisible();
+  await page.getByLabel('Code or words').fill('tap');
+  await page.getByRole('button', { name: 'Find rates' }).click();
+  const found = page.getByRole('list', { name: 'Rates found' });
+  // £48.90 with 2.5% added is £50.12.
+  await expect(found.getByText(/DEMO-101/)).toBeVisible();
+  await expect(found.getByText(/£50.12 per each \(contract rate, schedule £48.90\)/)).toBeVisible();
+  await found.getByRole('radio').first().check();
+  await page.getByLabel('How many (each)').fill('2');
+  await assertAccessible(page);
+  await page.getByRole('button', { name: 'Add DEMO-101' }).click();
+  const costs = page.getByRole('region', { name: 'Cost entries' });
+  await expect(costs.getByRole('row', { name: /DEMO-101 Replace a tap washer/ })).toContainText('£100.24');
+  await expect(costs.getByText(/schedule rate \+2.5%/)).toBeVisible();
+
+  // A contract can be pointed at another schedule or none, and the rate shows on its page.
+  const made = await page.request.post('/api/contracts', {
+    data: {
+      name: 'Rates contract ' + randomUUID().slice(0, 8),
+      kind: 'client',
+      counterparty: 'X',
+      status: 'active',
+      startsOn: '2026-01-01',
+    },
+  });
+  const contract = await made.json();
+  await page.goto(`/app/contracts/${contract.id}/rates`);
+  await page
+    .getByRole('combobox', { name: /Schedule of rates/ })
+    .selectOption({ label: 'Demo planned works rates (GBP)' });
+  await page.getByLabel('Uplift or discount (%)').fill('-3');
+  await assertAccessible(page);
+  await page.getByRole('button', { name: 'Save rates' }).click();
+  await expect(page.getByRole('link', { name: 'Demo planned works rates' }).first()).toBeVisible();
+  await expect(page.getByText(/, -3%/)).toBeVisible();
+});
+
+test('keeps schedules of rates from people who cannot see or change them', async ({ page }) => {
+  await signInAs(page, 'finance');
+  await page.goto('/app/contracts/rates');
+  await expect(page.getByRole('heading', { level: 1, name: 'Schedules of rates' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add schedule' })).toHaveCount(0);
+  await page
+    .getByRole('region', { name: 'Schedules of rates' })
+    .getByRole('link', { name: 'Demo planned works rates' })
+    .click();
+  await expect(page.getByRole('region', { name: 'Rates' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add rate' })).toHaveCount(0);
+  await signInAs(page, 'technician');
+  expect((await page.goto('/app/contracts/rates'))?.status()).toBe(404);
 });

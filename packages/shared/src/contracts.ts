@@ -327,10 +327,13 @@ export interface ContractDetail extends Omit<ContractSummary, 'locationCount'> {
   capBps: number;
   disputeDays: number;
   exclusionsNote: string | null;
+  /** The schedule of rates its jobs are priced from, and the uplift or discount agreed on it. */
+  sorLibrary: { id: string; name: string } | null;
+  sorAdjustmentBps: number;
 }
 
 /** The decimal places a currency uses: 2 for pounds, 0 for yen. */
-function currencyDigits(currency: string): number {
+export function currencyDigits(currency: string): number {
   try {
     return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {

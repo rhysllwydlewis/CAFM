@@ -47,11 +47,13 @@ export function parseQuantityMilli(text: string): number | null {
 }
 
 /** "48.90" or "£1,250" in whole minor units, without going through a floating point number. Null when it isn't money. */
-export function parseMoneyMinor(text: string, max = MAX_JOB_COST_MINOR): number | null {
-  const match = /^\s*£?\s*(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d{1,2}))?\s*$/.exec(text);
+export function parseMoneyMinor(text: string, max = MAX_JOB_COST_MINOR, digits = 2): number | null {
+  const decimals = digits > 0 ? `(?:\\.(\\d{1,${digits}}))?` : '()';
+  const match = new RegExp(`^[£$€¥]?\\s?(\\d{1,3}(?:,\\d{3})*|\\d+)${decimals}$`).exec(text.trim());
   if (!match) return null;
-  const minor = Number(match[1]!.replaceAll(',', '')) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
-  return minor <= max ? minor : null;
+  const minor =
+    Number(match[1]!.replaceAll(',', '')) * 10 ** digits + Number((match[2] ?? '').padEnd(digits, '0') || 0);
+  return Number.isSafeInteger(minor) && minor <= max ? minor : null;
 }
 
 /** Display only: the money is held as whole minor units. */
@@ -117,6 +119,8 @@ export type WorkOrderCostItem = {
   recordedByName: string | null;
   overNte: boolean;
   overNteReason: string | null;
+  /** Set when priced from a schedule of rates: the uplift or discount applied, in hundredths of a percent. */
+  sorAdjustmentBps: number | null;
   createdAt: string;
 };
 export type WorkOrderCosts = {

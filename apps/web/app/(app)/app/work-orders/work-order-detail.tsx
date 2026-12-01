@@ -32,6 +32,7 @@ export function WorkOrderDetail({
   now,
   costs,
   canEditCosts,
+  ratesEnabled = false,
   forms,
   memberId,
 }: {
@@ -44,6 +45,7 @@ export function WorkOrderDetail({
   /** Set when the person may see costs. */
   costs?: WorkOrderCosts;
   canEditCosts: boolean;
+  ratesEnabled?: boolean;
   /** The signed-in person, to know whether the job is theirs. */
   memberId: string;
   forms: {
@@ -194,6 +196,7 @@ export function WorkOrderDetail({
               version={record.version}
               initial={costs}
               canEdit={canEditCosts}
+              ratesEnabled={ratesEnabled}
               locked={locked}
             />
           )}

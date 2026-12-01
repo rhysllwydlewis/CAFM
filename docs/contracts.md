@@ -1,6 +1,6 @@
 # Contracts and service levels
 
-Contracts the organisation holds, with a client or with a supplier, and the service levels they promise. This guide covers the contract register, the times a contract sets for jobs, and the dates to watch (P2B-01a and P2B-01b), and KPIs, monthly scorecards, exclusions and service credits (P2B-01c and P2B-01d). Schedules of rates follow in the same item. Needs the **Contracts and SLAs** feature (Professional plan and above).
+Contracts the organisation holds, with a client or with a supplier, and the service levels they promise. This guide covers the contract register, the times a contract sets for jobs, and the dates to watch (P2B-01a and P2B-01b), and KPIs, monthly scorecards, exclusions and service credits (P2B-01c and P2B-01d). and schedules of rates with pricing jobs from them (P2B-01e). Needs the **Contracts and SLAs** feature (Professional plan and above).
 
 ## Who can see them
 
@@ -77,7 +77,21 @@ A credit moves through **proposed**, then **agreed**, or **disputed** (with the 
 
 ## Screens
 
-The contract page now carries the monthly KPI scorecard of `contracts-01-performance` for a month you choose (the last month that has ended, by default): KPIs met, credits, each KPI with its target, figure, six-month trend line and result, a "Why" list of the jobs that missed it, a box to type in manual figures, and a button to finalise the month. Under it are the service credits (with agree, dispute and resolve) and the performance mechanism. Managers edit the KPIs, the mechanism and the exclusions on their own pages.
+The contract page now carries the monthly KPI scorecard of `contracts-01-performance` for a month you choose (the last month that has ended, by default): KPIs met, credits, each KPI with its target, figure, six-month trend line and result, a "Why" list of the jobs that missed it, a box to type in manual figures, and a button to finalise the month. Under it are the service credits (with agree, dispute and resolve) and the performance mechanism. Managers edit the KPIs, the mechanism and the exclusions on their own pages. **Schedules of rates** has its own list from the contracts page, with a page for each schedule (search, add and edit a rate, import a file) and a page to choose a contract's schedule.
+
+## Schedules of rates
+
+A **schedule of rates** (`/api/sor/libraries`) is a list of priced work an organisation keeps: an NHF or M3 schedule, or its own. It has a name, a source (`nhf`, `m3` or `custom`, which is a label for people), an edition, a currency and notes. **No schedule content is supplied.** The NHF and M3 schedules are licensed, so an organisation imports the rates it has the right to use. The demo has a schedule of made-up prices.
+
+Each **rate** has a code (once per schedule), a description, a unit (each, m, m2, hour), the rate for one unit in minor units (up to a million pounds), an optional trade and category, and how it is recorded on a job (`labour`, `parts` or `subcontract`, the default). A rate can be retired, not deleted, so jobs priced from it keep pointing at it.
+
+**Importing a file.** `POST /api/sor/libraries/:id/import` reads CSV with a first row naming the columns: `code`, `description`, `unit` and `rate` (in the schedule's currency, with that currency's decimal places: 48.90 or £1,250 in pounds, 1250 in yen), and optionally `trade`, `category` and `cost_kind`. Common headings (such as `price` or `uom`) are understood. Codes are matched without regard to case (A101 and a101 are the same code, in the editor and in an import). A code already in the schedule is updated; a new one is added. Every problem is reported with its line (a missing code, a rate that is not an amount, a repeated code) and nothing is saved while there is one. With `dryRun` it says only how many would be added, changed or left alone. Up to 5,000 rows a file and 20,000 rates a schedule. Rates are listed by code.
+
+**On a contract.** `PUT /api/contracts/:id/rates` chooses the schedule a contract prices jobs from and an **uplift or discount** (up to 50% either way, in hundredths of a percent), in the contract's own currency, which can't be changed while the contract prices from a schedule. The schedule can't be retired while an unfinished contract uses it.
+
+**On a job.** On the costs card of a job (people who can edit it and see costs), "Price from the schedule of rates" finds a rate by code or words (`GET /api/sor/items?q=tap&jobId=…`). For a job under a contract that prices from a schedule, the search looks in that schedule and shows the contract's rate beside the schedule's. Choosing one and saying how many (`POST /api/work-orders/:id/costs/from-sor`) adds a cost for that many at the rate, with the contract's uplift or discount when the contract prices from the same schedule. The cost keeps the rate, the code and the adjustment it was priced at, so changing the schedule later rewrites nothing. The job's not-to-exceed limit applies as for any cost, and a rate in another currency than the job's is refused.
+
+Who can use them: seeing and managing schedules is for people with `contracts.read` and `contracts.manage` who can see every site (as for contracts). Looking rates up to price a job needs `costs.read`, and adding the cost needs `work_orders.edit`. The plan has to include contracts.
 
 ## Contract screens
 
@@ -88,6 +102,8 @@ The contract page now carries the monthly KPI scorecard of `contracts-01-perform
 - Business hours of a contract's own (such as school hours with term dates) in place of each site's calendar. Jobs use each site's calendar for now.
 - KPI results for the year to date and for a quarter (a month at a time for now), and the client report PDF.
 - A contract's margin and its renewal workflow.
+- Quotes built from rates, and charging jobs out to a client (finance, P2B-05). For now a rate becomes a cost entry on the job.
+- Retiring or deleting a rate in bulk, and comparing two editions of a schedule.
 - Removing a contract's documents from the screen. The API has it.
 - Choosing places for a contract lists up to 1,000 sites and 1,000 buildings. There is no search for more yet. The list of contracts shows up to 500.
 - Renewing a contract (rolling the end date on by a term) as one step.

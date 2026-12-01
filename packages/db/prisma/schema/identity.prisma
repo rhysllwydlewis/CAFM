@@ -74,6 +74,8 @@ model Tenant {
   contractScorecards         ContractScorecard[]
   contractDeductions         ContractDeduction[]
   contractExclusions         ContractExclusion[]
+  sorLibraries               SorLibrary[]
+  sorItems                   SorItem[]
   complianceRequirements     ComplianceRequirement[]
   complianceCertificates     ComplianceCertificate[]
   complianceRemedials        ComplianceRemedial[]
