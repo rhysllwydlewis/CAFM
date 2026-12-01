@@ -332,6 +332,55 @@ describe('the contract register', () => {
     }
   });
 
+  it('records what changed when service levels and places are set', async () => {
+    const f = await fixture();
+    try {
+      const made = (await f.manager.post(contracts).send(body()).expect(201)).body;
+      const first = (
+        await f.manager
+          .put(`${contracts}/${made.id}/service-levels`)
+          .send({ version: made.version, rows: [level(1, { fixMinutes: 120 })] })
+          .expect(200)
+      ).body;
+      const second = (
+        await f.manager
+          .put(`${contracts}/${made.id}/service-levels`)
+          .send({ version: first.version, rows: [level(1, { fixMinutes: 90 })] })
+          .expect(200)
+      ).body;
+      const placed = (
+        await f.manager
+          .put(`${contracts}/${made.id}/locations`)
+          .send({ version: second.version, locationIds: [f.site.id, f.annex.id] })
+          .expect(200)
+      ).body;
+      await f.manager
+        .put(`${contracts}/${made.id}/locations`)
+        .send({ version: placed.version, locationIds: [f.annex.id] })
+        .expect(200);
+      const events = await withTenant(db, f.tenant.id, (tx) =>
+        tx.auditEvent.findMany({
+          where: { tenantId: f.tenant.id, entityId: made.id },
+          orderBy: { createdAt: 'asc' },
+        }),
+      );
+      const changes = (action: string) =>
+        events.filter((event) => event.action === action).map((event) => event.changes as Record<string, unknown>);
+      const [setFirst, setSecond] = changes('contract.service_levels');
+      expect(setFirst).toMatchObject({ before: [], after: [{ priority: 1, fixMinutes: 120 }] });
+      expect(setSecond).toMatchObject({
+        before: [{ priority: 1, fixMinutes: 120 }],
+        after: [{ priority: 1, fixMinutes: 90 }],
+      });
+      const [added, removed] = changes('contract.locations');
+      expect(new Set(added!.added as string[])).toEqual(new Set([f.site.id, f.annex.id]));
+      expect(added!.removed).toEqual([]);
+      expect(removed).toEqual({ added: [], removed: [f.site.id] });
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('keeps dates to watch, and lists them across contracts, nearest first', async () => {
     const f = await fixture();
     try {

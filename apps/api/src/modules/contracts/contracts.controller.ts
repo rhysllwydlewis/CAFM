@@ -319,7 +319,11 @@ export class ContractsController {
           action: 'contract.service_levels',
           entityType: 'contract',
           entityId: id,
-          changes: { priorities: input.rows.map((row) => row.priority) },
+          // What the contract promised before and after, so a change to its commitments can be explained later.
+          changes: {
+            before: before.slas.map(({ id: _id, contractId: _contract, tenantId: _tenant, ...row }) => row),
+            after: input.rows,
+          },
         },
         req.ip,
       );
@@ -337,6 +341,7 @@ export class ContractsController {
       const before = await load(tx, tenantId, id);
       if (before.version !== input.version) throw staleContract();
       this.assertOpen(before);
+      const covered = new Set(before.locations.map(({ location }) => location.id));
       const found = await tx.location.count({ where: { tenantId, id: { in: input.locationIds } } });
       if (found !== input.locationIds.length) throw new UnprocessableEntityException('Choose places that exist.');
       await tx.contractLocation.deleteMany({ where: { tenantId, contractId: id } });
@@ -353,7 +358,10 @@ export class ContractsController {
           action: 'contract.locations',
           entityType: 'contract',
           entityId: id,
-          changes: { count: input.locationIds.length },
+          changes: {
+            added: input.locationIds.filter((locationId) => !covered.has(locationId)),
+            removed: [...covered].filter((locationId) => !input.locationIds.includes(locationId)),
+          },
         },
         req.ip,
       );
