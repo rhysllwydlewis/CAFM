@@ -19,5 +19,7 @@ export const documentStatusText = (status: DocumentStatus, daysLeft: number | nu
   status === 'expired'
     ? 'Expired'
     : status === 'expiring'
-      ? `Expires in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`
+      ? daysLeft === 0
+        ? 'Expires today'
+        : `Expires in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`
       : 'Current';

@@ -5,13 +5,13 @@ The directory of outside companies an organisation uses to do work, their insura
 ## Who can see them
 
 - `contractors.read` (FM Manager, Finance, Executive, Auditor, and the Administrator and Super User roles) sees contractors. `contractors.manage` (FM Manager, Administrator, Super User) adds and changes them, approves and suspends them, manages their documents and people.
-- `contractors.banking` (Finance, Administrator, Super User) sees and changes bank details. Nobody else is sent them, and the contractor's own record only says whether details are held. Every view and every change is written to the audit log, and the details themselves never are.
+- `contractors.banking` (Finance, Administrator, Super User) sees and changes bank details. Nobody else is sent them, and the contractor's own record only says whether details are held. The profile doesn't load them until someone chooses "Show bank details". Every view and every change is written to the audit log, and the details themselves never are. They are encrypted with `MFA_ENCRYPTION_KEY` (the same key as two-step secrets), so changing that key means entering them again; a set that can no longer be read says so.
 - The plan needs the `contractors` feature (Professional and above). A lower plan gets a refusal that names the feature.
 - Contractors belong to the organisation, so one organisation never sees another's.
 
 ## The directory
 
-A contractor has a number (`CTR-0001`), a name (each name once, ignoring case), trades and areas covered, a contact (name, email, phone), an address, company and VAT numbers, hourly rates (ordinary and out of hours, in whole minor units of its currency), payment terms in days, a preferred-supplier flag and notes. `GET /api/contractors` lists them with filters for words in the name or number, status, trade, area and preferred, with the trades and areas in use so the filters can offer them, and the number of contractors in each status.
+A contractor has a number (`CTR-0001`), a name (each name once, ignoring case), trades and areas covered, a contact (name, email, phone), an address, company and VAT numbers, hourly rates (ordinary and out of hours, in whole minor units of its currency), payment terms in days, a preferred-supplier flag and notes. `GET /api/contractors` lists them with filters for words in the name, the number or a trade (any part of it, ignoring case), status, trade, area and preferred, with the trades and areas in use so the filters can offer them, and the number of contractors in each status.
 
 A contractor's page (`/app/contractors/:id`) shows its jobs only to people who may see jobs (`work_orders.read`), and only the ones at sites they may see; the Auditor and Executive roles see none, and the job counts follow the same rule. It shows its standing, its recent jobs, the company details, its documents, its people and, for people who may see them, its bank details.
 

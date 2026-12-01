@@ -68,7 +68,7 @@ async function scanOne(tx: Tx, tenantId: string, today: string) {
       if (!stage) continue;
       const label = CONTRACTOR_DOCUMENT_TYPES[typeKey as ContractorDocumentType]?.label ?? typeKey;
       notices.push({
-        eventKey: `contractor.document:${latest.id}:${stage}`,
+        eventKey: `contractor.document:${latest.id}:${on}:${stage}`,
         title: left < 0 ? 'Contractor document has run out' : 'Contractor document running out',
         body:
           left < 0

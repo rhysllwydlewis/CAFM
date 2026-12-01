@@ -39,6 +39,8 @@ import { staleContractor, withContractorWrite } from './contractor-scope';
 
 const today = () => localDate(new Date(), UK_TIME_ZONE);
 const dayOf = (value: Date) => value.toISOString().slice(0, 10);
+/** Makes a typed word safe to put inside a LIKE pattern, where % and _ would otherwise mean something. */
+const likeEscape = (value: string) => value.replace(/[\\%_]/g, (char) => '\\' + char);
 
 /** Contractor companies: the directory, their approval and suspension, their people and where to pay them. */
 @Controller('contractors')
@@ -53,6 +55,13 @@ export class ContractorsController {
     const input = parse(listContractorsSchema, query);
     const { tenantId } = req.auth!.membership!;
     return withTenant(this.db, tenantId, async (tx) => {
+      // Words in a trade match anywhere in it, ignoring case: "elec" finds "Electrical".
+      const byTrade = input.q
+        ? await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM "contractor"
+            WHERE tenant_id = ${tenantId}::uuid
+              AND EXISTS (SELECT 1 FROM unnest(trades) AS trade WHERE trade ILIKE ${'%' + likeEscape(input.q) + '%'})`
+        : [];
       const rows = await tx.contractor.findMany({
         where: {
           tenantId,
@@ -65,7 +74,7 @@ export class ContractorsController {
                 OR: [
                   { name: { contains: input.q, mode: 'insensitive' } },
                   { number: { contains: input.q, mode: 'insensitive' } },
-                  { trades: { has: input.q } },
+                  { id: { in: byTrade.map(({ id }) => id) } },
                 ],
               }
             : {}),
@@ -166,8 +175,18 @@ export class ContractorsController {
           entityType: 'contractor',
           entityId: id,
           changes: {
-            before: { name: before.name, preferred: before.preferred, trades: before.trades },
-            after: { name: input.name, preferred: input.preferred, trades: input.trades },
+            before: {
+              name: before.name,
+              preferred: before.preferred,
+              trades: before.trades,
+              requiredDocuments: before.requiredDocuments,
+            },
+            after: {
+              name: input.name,
+              preferred: input.preferred,
+              trades: input.trades,
+              requiredDocuments: input.requiredDocuments,
+            },
           },
         },
         req.ip,
@@ -241,7 +260,15 @@ export class ContractorsController {
       await loadContractor(tx, tenantId, id);
       const row = await tx.contractorBanking.findFirst({ where: { tenantId, contractorId: id } });
       if (!row) return null;
-      const details = JSON.parse(decryptSecret(row.detailsCipher)) as Omit<BankingView, 'updatedAt'>;
+      let details: Omit<BankingView, 'updatedAt'>;
+      try {
+        details = JSON.parse(decryptSecret(row.detailsCipher)) as Omit<BankingView, 'updatedAt'>;
+      } catch {
+        // The key changed since they were saved: they can't be read, and have to be entered again.
+        throw new UnprocessableEntityException(
+          'The saved bank details can’t be read any more. Enter them again to replace them.',
+        );
+      }
       // Seeing the details is itself recorded, so it can be explained later.
       await audit(
         tx,

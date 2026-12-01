@@ -177,6 +177,9 @@ describe('contractor companies', () => {
       expect(await filtered('area=South%20Wales')).toEqual([sparks.id]);
       expect(await filtered('preferred=1')).toEqual([gas.id]);
       expect(await filtered('q=sever')).toEqual([gas.id]);
+      // Words in a trade match any part of it, ignoring case.
+      expect(await filtered('q=ELEC')).toEqual([sparks.id]);
+      expect(await filtered('q=eic')).toEqual([sparks.id]);
       expect(await filtered('q=CTR-0002')).toEqual([gas.id]);
       expect(await filtered('status=approved')).toEqual([]);
     } finally {
@@ -347,6 +350,31 @@ describe('banking details', () => {
       expect(JSON.stringify(events)).not.toMatch(/87654321|11112222|123456/);
       await f.finance.put(banking).send({ accountName: 'A', accountNumber: '12 34' }).expect(400);
       await f.finance.put(banking).send({ accountName: 'A', sortCode: '1234', accountNumber: '12345678' }).expect(400);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('says so when the saved details can no longer be read', async () => {
+    const f = await fixture();
+    try {
+      const made = await make(f);
+      await f.finance
+        .put(`${url}/${made.id}/banking`)
+        .send({ accountName: 'A', accountNumber: '12345678' })
+        .expect(200);
+      await owner.contractorBanking.updateMany({
+        where: { contractorId: made.id },
+        data: { detailsCipher: 'not.valid.cipher' },
+      });
+      const res = await f.finance.get(`${url}/${made.id}/banking`).expect(422);
+      expect(res.body.message).toContain('Enter them again');
+      // They can be replaced.
+      await f.finance
+        .put(`${url}/${made.id}/banking`)
+        .send({ accountName: 'A', accountNumber: '87654321' })
+        .expect(200);
+      expect((await f.finance.get(`${url}/${made.id}/banking`).expect(200)).body.accountNumber).toBe('87654321');
     } finally {
       await f.cleanup();
     }

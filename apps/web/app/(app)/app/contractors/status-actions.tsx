@@ -22,11 +22,14 @@ export function StatusActions({
   version,
   status,
   problems,
+  openJobs,
 }: {
   id: string;
   version: number;
   status: ContractorStatus;
   problems: DocumentProblem[];
+  /** Open jobs it has now, which carry on if it is suspended or retired. */
+  openJobs: number;
 }) {
   const router = useRouter();
   const [action, setAction] = useState<Action | null>(null);
@@ -78,6 +81,11 @@ export function StatusActions({
       {action && (
         <form className="stack g2" onSubmit={(event) => void submit(event)} aria-label={LABELS[action].button}>
           {blocked(action) && <p className="sm">{documentProblemText(problems)}</p>}
+          {(action === 'suspend' || action === 'deactivate') && openJobs > 0 && (
+            <p className="sm muted">
+              It has {openJobs} open {openJobs === 1 ? 'job' : 'jobs'}, which carry on. No new jobs can be sent to it.
+            </p>
+          )}
           <label className="field">
             <span className="label">{LABELS[action].ask}</span>
             <input

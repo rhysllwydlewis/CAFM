@@ -99,6 +99,24 @@ it('warns the people who manage contractors as a required document runs out, onc
   }
 });
 
+it('warns again when a document’s date is changed and it nears the end once more', async () => {
+  const o = await organisation();
+  try {
+    const sparks = await o.contractor({ requiredDocuments: ['public_liability'] });
+    const doc = await o.document(sparks.id, 'public_liability', addDays(today(), 25));
+    await scanContractors(db, o.tenant.id);
+    expect(await o.notices()).toHaveLength(2);
+    // The date is moved, still inside the same stage: the managers are told about the new date.
+    await owner.contractorDocument.update({ where: { id: doc.id }, data: { expiresOn: date(addDays(today(), 28)) } });
+    await scanContractors(db, o.tenant.id);
+    const sent = await o.notices();
+    expect(sent).toHaveLength(4);
+    expect(sent.some(({ body }) => body.includes('in 28 days'))).toBe(true);
+  } finally {
+    await o.cleanup();
+  }
+});
+
 it('suspends a contractor whose insurance has run out, and brings it back when a new one is on file', async () => {
   const o = await organisation();
   try {

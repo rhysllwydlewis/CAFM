@@ -404,6 +404,15 @@ export class AttachmentsService {
     return { ok: true };
   }
 
+  /**
+   * Removes files' bytes from object storage once their records have gone with the record they belonged to. For files
+   * kept in the database this does nothing, because their bytes went with the rows. It never fails the caller.
+   */
+  async removeObjects(tenantId: string, ids: readonly string[]) {
+    if (!this.store.enabled) return;
+    for (const id of ids) await this.store.removeStaged(tenantId, id);
+  }
+
   /** Removes a scan from a contractor's document. Its bytes go with it, from the database or from object storage once that commits. */
   async removeFromContractorDocument(req: Request, documentId: string, id: string) {
     const auth = req.auth!;

@@ -26,6 +26,7 @@ import { audit } from '../../core/audit';
 import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import { queueTenantEmail } from '../../core/mail';
 import { PrismaService } from '../../core/prisma.service';
+import { AttachmentsService } from '../attachments/attachments.service';
 import { parse } from '../../core/validation';
 import { loadContractor, toDetail } from './contractor-records';
 import { withContractorWrite } from './contractor-scope';
@@ -42,7 +43,10 @@ const missingDocument = () =>
 @UseGuards(SessionGuard, TenantGuard, PermissionGuard)
 @RequireFeature('contractors')
 export class ContractorDocumentsController {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly files: AttachmentsService,
+  ) {}
 
   @Post('documents')
   @RequirePermission('contractors.manage')
@@ -148,31 +152,46 @@ export class ContractorDocumentsController {
 
   @Delete('documents/:documentId')
   @RequirePermission('contractors.manage')
-  remove(
+  async remove(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('documentId', ParseUUIDPipe) documentId: string,
   ) {
-    return withContractorWrite(this.db, req.auth!, 'contractors.manage', async (tx, auth) => {
-      const { tenantId } = auth.membership!;
-      await loadContractor(tx, tenantId, id);
-      const before = await tx.contractorDocument.findFirst({ where: { tenantId, contractorId: id, id: documentId } });
-      if (!before) throw missingDocument();
-      await tx.contractorDocument.delete({ where: { id: documentId } });
-      await audit(
-        tx,
-        auth,
-        {
-          action: 'contractor.document_remove',
-          entityType: 'contractor',
-          entityId: id,
-          changes: { documentId, type: before.typeKey },
-        },
-        req.ip,
-      );
-      await announceContractorChanges(tx, tenantId, await evaluateContractors(tx, tenantId, today(), id));
-      return toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth);
-    });
+    const { tenantId } = req.auth!.membership!;
+    const { detail, objects } = await withContractorWrite(
+      this.db,
+      req.auth!,
+      'contractors.manage',
+      async (tx, auth) => {
+        await loadContractor(tx, tenantId, id);
+        const before = await tx.contractorDocument.findFirst({ where: { tenantId, contractorId: id, id: documentId } });
+        if (!before) throw missingDocument();
+        // The scans go with the document. Those kept in object storage need their bytes removed once this commits.
+        const scans = await tx.recordAttachment.findMany({
+          where: { tenantId, contractorDocumentId: documentId },
+          select: { id: true, storage: { select: { id: true } } },
+        });
+        await tx.contractorDocument.delete({ where: { id: documentId } });
+        await audit(
+          tx,
+          auth,
+          {
+            action: 'contractor.document_remove',
+            entityType: 'contractor',
+            entityId: id,
+            changes: { documentId, type: before.typeKey, files: scans.length },
+          },
+          req.ip,
+        );
+        await announceContractorChanges(tx, tenantId, await evaluateContractors(tx, tenantId, today(), id));
+        return {
+          detail: await toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth),
+          objects: scans.filter((scan) => !scan.storage).map((scan) => scan.id),
+        };
+      },
+    );
+    await this.files.removeObjects(tenantId, objects);
+    return detail;
   }
 
   /** Asks the contractor for a document. It stays open until a document of that kind is added. */

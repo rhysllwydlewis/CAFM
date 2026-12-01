@@ -13,7 +13,7 @@ import {
   type WorkOrderStatus,
 } from '@fmstead/shared';
 import { Icon } from '@fmstead/ui';
-import { contractorBanking, contractorDetail, contractorUserOptions } from '@/lib/contractors';
+import { contractorDetail, contractorUserOptions } from '@/lib/contractors';
 import { contractorBadge, documentBadge, documentStatusText } from '@/lib/contractors-format';
 import { daysText } from '@/lib/contracts-format';
 import { longDay } from '@/lib/ppm-format';
@@ -37,10 +37,7 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
   const manage = can(user, 'contractors.manage');
   // Jobs are shown only to people who may see jobs, and only the ones at the sites they may see.
   const seesJobs = can(user, 'work_orders.read');
-  const [banking, options] = await Promise.all([
-    can(user, 'contractors.banking') ? contractorBanking(id) : Promise.resolve(null),
-    manage ? contractorUserOptions() : Promise.resolve([]),
-  ]);
+  const options = manage ? await contractorUserOptions() : [];
   const required = new Set(contractor.requiredDocuments);
   const missing = contractor.problems.filter((problem) => problem.problem === 'missing');
 
@@ -111,6 +108,7 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
             version={contractor.version}
             status={contractor.status}
             problems={contractor.problems}
+            openJobs={contractor.openJobs}
           />
         </section>
       )}
@@ -230,7 +228,7 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
             ))}
             {contractor.documents.map((document) => (
               <li className="row g2" key={document.id} style={{ justifyContent: 'space-between' }}>
-                <span>
+                <div>
                   <Link href={`/app/contractors/${contractor.id}/documents/${document.id}`}>{document.label}</Link>
                   {required.has(document.typeKey) && <span className="sm muted"> · required</span>}
                   <div className="sm muted">
@@ -240,7 +238,7 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
                       ? ` · ${document.fileCount} ${document.fileCount === 1 ? 'file' : 'files'}`
                       : ''}
                   </div>
-                </span>
+                </div>
                 <span className={'badge ' + documentBadge(document.status)}>
                   {documentStatusText(document.status, document.daysLeft)}
                 </span>
@@ -298,7 +296,7 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
             <div className="card-h">
               <h2 className="h3">Bank details</h2>
             </div>
-            <BankingPanel contractorId={contractor.id} banking={banking} />
+            <BankingPanel contractorId={contractor.id} hasBanking={contractor.hasBanking} />
           </section>
         )}
       </div>

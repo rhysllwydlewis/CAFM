@@ -1,11 +1,5 @@
 import 'server-only';
-import type {
-  AttachmentItem,
-  BankingView,
-  ContractorDetail,
-  ContractorStatus,
-  ContractorSummary,
-} from '@fmstead/shared';
+import type { AttachmentItem, ContractorDetail, ContractorStatus, ContractorSummary } from '@fmstead/shared';
 import { apiGet } from './api';
 
 export interface ContractorDirectory {
@@ -33,15 +27,6 @@ export async function contractorDetail(id: string): Promise<ContractorDetail | n
   if ([400, 403, 404].includes(response.status)) return null;
   if (!response.ok) throw new Error('Could not load this contractor.');
   return (await response.json()) as ContractorDetail;
-}
-
-/** The bank details, for people allowed to see them. Null when none are held or they may not be seen. */
-export async function contractorBanking(id: string): Promise<BankingView | null> {
-  const response = await apiGet(`/contractors/${encodeURIComponent(id)}/banking`);
-  if (!response.ok) return null;
-  const text = await response.text();
-  const body = text ? (JSON.parse(text) as Partial<BankingView>) : null;
-  return body?.accountNumber ? (body as BankingView) : null;
 }
 
 export type ContractorUserOption = { membershipId: string; name: string; email: string | null };

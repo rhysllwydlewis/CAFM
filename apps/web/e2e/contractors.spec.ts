@@ -115,6 +115,17 @@ test('keeps bank details to the people who may see them', async ({ page }) => {
   await page.goto('/app/contractors?q=Sparks');
   await page.getByRole('link', { name: 'Sparks Electrical Ltd' }).click();
   await expect(page.getByRole('heading', { name: 'Bank details' })).toBeVisible();
+  // Nothing is held for the demo contractor, so there is a form. Saving, then showing, is a deliberate step.
+  const bank = page.getByRole('form', { name: 'Bank details' });
+  await bank.getByLabel('Account name').fill('Sparks Electrical Ltd');
+  await bank.getByLabel('Sort code').fill('12-34-56');
+  await bank.getByLabel('Account number').fill('87654321');
+  await bank.getByRole('button', { name: 'Save bank details' }).click();
+  await expect(page.getByText('Bank details are held.')).toBeVisible();
+  await expect(page.getByText('87654321')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show bank details' }).click();
+  await expect(page.getByText('87654321')).toBeVisible();
+  await expect(page.getByText('12-34-56')).toBeVisible();
   // Finance can read contractors, not change who is approved.
   await expect(page.getByRole('button', { name: 'Suspend', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Edit details' })).toHaveCount(0);
