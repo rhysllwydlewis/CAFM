@@ -47,7 +47,9 @@ export function ContractForm({
     const digits = currencyDigits(values.currency || 'GBP');
     const annual = values.annualValue.trim() ? moneyToMinor(values.annualValue, digits) : null;
     if (values.annualValue.trim() && (annual === null || annual > CONTRACT_MAX_VALUE_MINOR)) {
-      return setProblem('Enter the yearly value as an amount such as 684000 or 684000.50, up to 20 million.');
+      return setProblem(
+        `Enter the yearly value as an amount such as 684000 or 684000.50, up to ${(CONTRACT_MAX_VALUE_MINOR / 10 ** digits).toLocaleString('en-GB')}.`,
+      );
     }
     const notice = Number(values.noticeDays);
     if (!Number.isInteger(notice) || notice < 0 || notice > 730) {

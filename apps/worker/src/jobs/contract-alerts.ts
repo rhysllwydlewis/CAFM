@@ -41,7 +41,9 @@ async function alertBatch(tx: Tx, tenantId: string, today: string, after?: strin
       autoRenews: row.autoRenews,
     };
     const state = contractState(term, today);
-    if (state !== 'active' && state !== 'ending') return [];
+    // A contract whose term has just run out is still announced, once, so the end of the term is never a silent one.
+    // Dates that went by more than a week ago are dropped below.
+    if (state !== 'active' && state !== 'ending' && state !== 'expired') return [];
     return criticalDates(
       term,
       row.dates.map((d) => ({ id: d.id, label: d.label, on: dayOf(d.on), done: d.done })),

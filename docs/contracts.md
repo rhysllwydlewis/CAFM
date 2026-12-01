@@ -14,7 +14,7 @@ Contracts the organisation holds, with a client or with a supplier, and the serv
 
 - a **number** (CON-0001), a name, the **kind** (`client` or `supplier`), the other party by name, and a reference.
 - a **status**: draft, active or terminated. A draft becomes active, and an active contract can be terminated. Nothing goes back, a terminated contract can't be changed, and the kind can only be changed while it is a draft.
-- the **term**: start and end dates (no end date means it runs on), an optional break date, the notice period in days, and whether it renews by itself (which needs an end date).
+- the **term**: start and end dates (no end date means it runs on), an optional break date, the notice period in days, and whether it renews by itself (which needs an end date). Renewing is a reminder, not an automatic extension: the dates and alerts say "Renews", but the end date only moves when someone changes it. Once the end date passes the contract is shown as ended and its service levels stop applying to new jobs, so change the end date when it renews.
 - the **value a year** in whole minor units (pence) and the currency, up to 20 million. A month's fee is a twelfth of it.
 - a scope, who looks after it (an active member; one who has since left stays named until changed), and who to call when a service level is missed.
 - **documents**: the signed copy, variations and letters, kept at `/api/contracts/:id/attachments` like other files (images and PDF, up to 8 MB, scanned).
