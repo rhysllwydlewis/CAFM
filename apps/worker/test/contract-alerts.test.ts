@@ -163,6 +163,22 @@ it('warns of a date added by hand, and stays quiet for finished, draft and ended
   }
 });
 
+it('announces the end of a term once, just after it has passed', async () => {
+  const o = await organisation();
+  try {
+    await o.contract({ startsOn: date(addDays(today(), -400)), endsOn: date(addDays(today(), -2)), autoRenews: true });
+    await scanContracts(db, o.tenant.id);
+    await scanContracts(db, o.tenant.id, inDays(1));
+    const sent = await o.notices();
+    // One notice each for the two people who manage contracts, and none repeated.
+    expect(sent).toHaveLength(2);
+    expect(sent.every(({ title }) => title === 'Contract date passed')).toBe(true);
+    expect(sent.some(({ body }) => body.includes('Renews: 2 days ago'))).toBe(true);
+  } finally {
+    await o.cleanup();
+  }
+});
+
 it('does nothing for a plan without contracts', async () => {
   const o = await organisation('starter');
   try {

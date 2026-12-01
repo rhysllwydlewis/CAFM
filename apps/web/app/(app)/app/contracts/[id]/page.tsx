@@ -83,6 +83,15 @@ export default async function ContractPage({
         )}
       </div>
 
+      {contract.state === 'expired' && (
+        <p className="callout warning">
+          The term of this contract has ended, so its service levels no longer apply to new jobs.
+          {contract.autoRenews
+            ? ' It is set to renew by itself: if it has renewed, change the end date to carry on.'
+            : ''}
+        </p>
+      )}
+
       <div className={styles.metrics}>
         <section className="card card-b stack g2">
           <div className="row g2 muted">
