@@ -117,6 +117,8 @@ export type WorkOrderCostItem = {
   recordedByName: string | null;
   overNte: boolean;
   overNteReason: string | null;
+  /** Set when priced from a schedule of rates: the uplift or discount applied, in hundredths of a percent. */
+  sorAdjustmentBps: number | null;
   createdAt: string;
 };
 export type WorkOrderCosts = {

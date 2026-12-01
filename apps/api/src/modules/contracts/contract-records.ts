@@ -20,6 +20,7 @@ export const contractInclude = {
   },
   slas: { orderBy: { priority: 'asc' } },
   dates: { orderBy: [{ on: 'asc' }, { id: 'asc' }] },
+  sorLibrary: { select: { id: true, name: true } },
   _count: { select: { attachments: true } },
 } satisfies Prisma.ContractInclude;
 
@@ -117,5 +118,7 @@ export function toDetail(row: ContractRow, today: string): ContractDetail {
     capBps: row.capBps,
     disputeDays: row.disputeDays,
     exclusionsNote: row.exclusionsNote,
+    sorLibrary: row.sorLibrary,
+    sorAdjustmentBps: row.sorAdjustmentBps,
   };
 }

@@ -1821,3 +1821,89 @@ it('isolates contract performance records and refuses rows the API never produce
     0,
   );
 });
+
+it('isolates schedules of rates and refuses rows the API never produces', async () => {
+  expect(await db.sorLibrary.count()).toBe(0);
+  expect(await db.sorItem.count()).toBe(0);
+  const libraryOf = (data: object = {}, tenantId = demo) =>
+    withTenant(db, tenantId, (tx) =>
+      tx.sorLibrary.create({ data: { tenantId, name: 'Schedule ' + randomUUID(), ...data } as never }),
+    );
+  const library = await libraryOf();
+  try {
+    const itemOf = (data: object = {}) =>
+      withTenant(db, demo, (tx) =>
+        tx.sorItem.create({
+          data: {
+            tenantId: demo,
+            libraryId: library.id,
+            code: 'C' + randomUUID().slice(0, 8),
+            description: 'Tap',
+            unit: 'each',
+            rateMinor: 100,
+            ...data,
+          } as never,
+        }),
+      );
+    const item = await itemOf({ code: 'A1' });
+    // Another organisation sees none of it and can change none of it.
+    expect(
+      await withTenant(db, starter, async (tx) => [await tx.sorLibrary.count(), await tx.sorItem.count()]),
+    ).toEqual([0, 0]);
+    expect(
+      await withTenant(db, starter, (tx) => tx.sorItem.updateMany({ where: { id: item.id }, data: { rateMinor: 1 } })),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.sorLibrary.deleteMany({ where: { id: library.id } }))).toEqual({
+      count: 0,
+    });
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.sorItem.create({
+          data: { tenantId: starter, libraryId: library.id, code: 'X', description: 'x', unit: 'each', rateMinor: 1 },
+        }),
+      ),
+    ).rejects.toThrow(/Foreign key constraint/);
+    await expect(
+      libraryOf({}, starter).then(() =>
+        withTenant(db, starter, (tx) => tx.sorLibrary.create({ data: { tenantId: demo, name: 'x' } })),
+      ),
+    ).rejects.toThrow();
+
+    // The database refuses what the API never produces.
+    await expect(libraryOf({ source: 'sfg20' })).rejects.toThrow(/sor_library_source_valid/);
+    await expect(libraryOf({ name: '' })).rejects.toThrow(/sor_library_name_valid/);
+    await expect(libraryOf({ currency: 'pounds' })).rejects.toThrow(/sor_library_currency_valid/);
+    await expect(itemOf({ code: '' })).rejects.toThrow(/sor_item_code_valid/);
+    await expect(itemOf({ unit: '' })).rejects.toThrow(/sor_item_unit_valid/);
+    await expect(itemOf({ rateMinor: -1 })).rejects.toThrow(/sor_item_rate_valid/);
+    await expect(itemOf({ rateMinor: 100_000_001 })).rejects.toThrow(/sor_item_rate_valid/);
+    await expect(itemOf({ costKind: 'gold' })).rejects.toThrow(/sor_item_cost_kind_valid/);
+    // A code is used once in a schedule.
+    await expect(itemOf({ code: 'A1' })).rejects.toThrow();
+    const contractRow = (data: object) =>
+      withTenant(db, demo, (tx) =>
+        tx.contract.create({
+          data: {
+            tenantId: demo,
+            number: 'CON-' + randomUUID(),
+            name: 'C',
+            kind: 'client',
+            counterparty: 'X',
+            startsOn: new Date('2026-04-01'),
+            ...data,
+          } as never,
+        }),
+      );
+    await expect(contractRow({ sorAdjustmentBps: 5001, sorLibraryId: library.id })).rejects.toThrow(
+      /contract_sor_adjustment_valid/,
+    );
+    await expect(contractRow({ sorAdjustmentBps: 100 })).rejects.toThrow(/contract_sor_adjustment_needs_library/);
+    // A contract that uses a schedule keeps it from being deleted.
+    const contract = await contractRow({ sorLibraryId: library.id, sorAdjustmentBps: -500 });
+    await expect(withTenant(db, demo, (tx) => tx.sorLibrary.delete({ where: { id: library.id } }))).rejects.toThrow();
+    await withTenant(db, demo, (tx) => tx.contract.delete({ where: { id: contract.id } }));
+  } finally {
+    await withTenant(db, demo, (tx) => tx.sorLibrary.deleteMany({ where: { id: library.id } }));
+  }
+  expect(await withTenant(db, demo, (tx) => tx.sorItem.count({ where: { libraryId: library.id } }))).toBe(0);
+});

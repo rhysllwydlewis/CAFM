@@ -18,6 +18,7 @@ import { withTenant, type Tx } from '@fmstead/db';
 import {
   contractDateSchema,
   contractLocationsSchema,
+  contractRatesSchema,
   contractSchema,
   contractSlaSchema,
   contractState,
@@ -323,6 +324,47 @@ export class ContractsController {
           changes: {
             before: before.slas.map(({ id: _id, contractId: _contract, tenantId: _tenant, ...row }) => row),
             after: input.rows,
+          },
+        },
+        req.ip,
+      );
+      return toDetail(await load(tx, tenantId, id), today());
+    });
+  }
+
+  /** Chooses the schedule of rates the contract prices jobs from, and the uplift or discount it agreed on it. */
+  @Put(':id/rates')
+  @RequirePermission('contracts.manage')
+  rates(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const input = parse(contractRatesSchema, body);
+    return withContractWrite(this.db, req.auth!, 'contracts.manage', async (tx, auth) => {
+      const { tenantId } = auth.membership!;
+      const before = await load(tx, tenantId, id);
+      if (before.version !== input.version) throw staleContract();
+      this.assertOpen(before);
+      if (input.libraryId) {
+        const library = await tx.sorLibrary.findFirst({ where: { tenantId, id: input.libraryId, active: true } });
+        if (!library) throw new UnprocessableEntityException('Choose a schedule of rates from the list.');
+        if (library.currency !== before.currency) {
+          throw new UnprocessableEntityException(
+            `That schedule is in ${library.currency} and the contract is in ${before.currency}.`,
+          );
+        }
+      }
+      await tx.contract.update({
+        where: { id },
+        data: { sorLibraryId: input.libraryId, sorAdjustmentBps: input.adjustmentBps, version: { increment: 1 } },
+      });
+      await audit(
+        tx,
+        auth,
+        {
+          action: 'contract.rates',
+          entityType: 'contract',
+          entityId: id,
+          changes: {
+            before: { libraryId: before.sorLibraryId, adjustmentBps: before.sorAdjustmentBps },
+            after: { libraryId: input.libraryId, adjustmentBps: input.adjustmentBps },
           },
         },
         req.ip,
