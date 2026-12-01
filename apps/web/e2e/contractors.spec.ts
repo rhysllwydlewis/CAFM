@@ -105,19 +105,22 @@ test('adds a contractor, adds its insurance and approves it, then suspends it', 
 });
 
 test('keeps bank details to the people who may see them', async ({ page }) => {
+  // A contractor of its own, so the two browser projects don't share bank details.
+  const name = 'Bank Test ' + randomUUID().slice(0, 8);
   await signInAs(page, 'manager');
-  await page.goto('/app/contractors?q=Sparks');
-  await page.getByRole('link', { name: 'Sparks Electrical Ltd' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Sparks Electrical Ltd/ })).toBeVisible();
+  await page.goto('/app/contractors/new');
+  await page.getByLabel('Company name').fill(name);
+  await page.getByRole('button', { name: 'Add contractor' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(name) })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Bank details' })).toHaveCount(0);
 
   await signInAs(page, 'finance');
-  await page.goto('/app/contractors?q=Sparks');
-  await page.getByRole('link', { name: 'Sparks Electrical Ltd' }).click();
+  await page.goto('/app/contractors?q=' + encodeURIComponent(name));
+  await page.getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { name: 'Bank details' })).toBeVisible();
-  // Nothing is held for the demo contractor, so there is a form. Saving, then showing, is a deliberate step.
+  // Nothing is held yet, so there is a form. Saving, then showing, is a deliberate step.
   const bank = page.getByRole('form', { name: 'Bank details' });
-  await bank.getByLabel('Account name').fill('Sparks Electrical Ltd');
+  await bank.getByLabel('Account name').fill(name);
   await bank.getByLabel('Sort code').fill('12-34-56');
   await bank.getByLabel('Account number').fill('87654321');
   await bank.getByRole('button', { name: 'Save bank details' }).click();
