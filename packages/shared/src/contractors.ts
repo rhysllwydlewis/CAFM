@@ -155,6 +155,10 @@ export function documentProblems(
   });
 }
 
+/** The short name of a document type: "NICEIC" for "NICEIC registration". */
+export const documentShortName = (label: string) =>
+  label.replace(/ (registration|membership|certification)$/, '').replace(/ \(F-Gas\)$/, '');
+
 /** The sentence for what is wrong: "Needs a current public liability insurance." */
 export const documentProblemText = (problems: readonly DocumentProblem[]) =>
   problems.length === 0
@@ -305,6 +309,8 @@ export interface ContractorSummary {
   watch: { label: string; on: string; daysLeft: number; status: DocumentStatus } | null;
   /** What stops it being approved now: a required document missing or run out. */
   problems: DocumentProblem[];
+  /** The accreditations it holds that are in date, by their short names (NICEIC, CHAS). */
+  accreditations: string[];
 }
 
 export interface ContractorUserView {
@@ -331,6 +337,8 @@ export interface ContractorDetail extends ContractorSummary {
   hasBanking: boolean;
   totalJobs: number;
   requiredDocuments: string[];
+  /** The most recent jobs it has been given. */
+  jobs: { id: string; number: string; title: string; location: string; status: string; fixDueAt: string | null }[];
   documents: ContractorDocumentView[];
   requests: DocumentRequestView[];
 }

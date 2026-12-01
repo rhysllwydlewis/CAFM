@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { can, feature } from '@fmstead/shared';
+import { contractorList } from '@/lib/contractors';
 import { currentUser } from '@/lib/session';
 import { workOrderCosts, workOrderForms, workOrderRecord } from '@/lib/work-orders';
 import { WorkOrderDetail } from '../work-order-detail';
@@ -15,6 +16,15 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ id: 
   if (!record) notFound();
   const canEdit = can(user, 'work_orders.edit');
   const seesCosts = can(user, 'costs.read');
+  // Companies from the contractor directory that can be given the job.
+  const companies =
+    can(user, 'work_orders.assign') && can(user, 'contractors.read') && feature(user.entitlements, 'contractors')
+      ? (await contractorList({ status: 'approved' })).items.map(({ id: companyId, name, contactEmail }) => ({
+          id: companyId,
+          name,
+          hasEmail: Boolean(contactEmail),
+        }))
+      : [];
   return (
     <WorkOrderDetail
       record={record}
@@ -28,6 +38,7 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ id: 
       ratesEnabled={feature(user.entitlements, 'contracts')}
       forms={await workOrderForms(id, canEdit)}
       memberId={user.membershipId}
+      companies={companies}
     />
   );
 }

@@ -3,6 +3,7 @@ import {
   CONTRACTOR_DOCUMENT_TYPES,
   daysBetween,
   documentProblems,
+  documentShortName,
   documentStatus,
   WORK_ORDER_FINISHED,
   type ContractorDetail,
@@ -76,6 +77,18 @@ export function toSummary(row: ContractorRow, openJobs: number, today: string): 
     userCount: row._count.users,
     openJobs,
     watch: watchOf(row, today),
+    accreditations: [
+      ...new Set(
+        row.documents
+          .filter(
+            ({ typeKey, expiresOn }) =>
+              CONTRACTOR_DOCUMENT_TYPES[typeKey as ContractorDocumentType]?.group === 'accreditation' &&
+              typeKey !== 'other' &&
+              documentStatus(expiresOn ? dayOf(expiresOn) : null, today) !== 'expired',
+          )
+          .map(({ label }) => documentShortName(label)),
+      ),
+    ],
     problems: documentProblems(
       row.requiredDocuments,
       row.documents.map(({ typeKey, expiresOn }) => ({ typeKey, expiresOn: expiresOn ? dayOf(expiresOn) : null })),
@@ -92,7 +105,7 @@ export async function loadContractor(tx: Tx, tenantId: string, id: string): Prom
 
 export async function toDetail(tx: Tx, row: ContractorRow, today: string): Promise<ContractorDetail> {
   const tenantId = row.tenantId;
-  const [open, total, links, documents, files, requests] = await Promise.all([
+  const [open, total, links, documents, files, requests, jobs] = await Promise.all([
     openJobCounts(tx, tenantId, [row.id]),
     tx.workOrder.count({ where: { tenantId, contractorId: row.id } }),
     tx.contractorUser.findMany({
@@ -113,6 +126,19 @@ export async function toDetail(tx: Tx, row: ContractorRow, today: string): Promi
       where: { tenantId, contractorId: row.id },
       orderBy: [{ requestedAt: 'desc' }, { id: 'asc' }],
       take: 50,
+    }),
+    tx.workOrder.findMany({
+      where: { tenantId, contractorId: row.id },
+      select: {
+        id: true,
+        number: true,
+        title: true,
+        status: true,
+        fixDueAt: true,
+        location: { select: { name: true } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: 10,
     }),
   ]);
   const fileCount = new Map(files.map((entry) => [entry.contractorDocumentId!, entry._count._all]));
@@ -165,6 +191,14 @@ export async function toDetail(tx: Tx, row: ContractorRow, today: string): Promi
     hasBanking: row.banking !== null,
     totalJobs: total,
     requiredDocuments: row.requiredDocuments,
+    jobs: jobs.map((job) => ({
+      id: job.id,
+      number: job.number,
+      title: job.title,
+      location: job.location.name,
+      status: job.status,
+      fixDueAt: iso(job.fixDueAt),
+    })),
     documents: documentViews,
     requests: requestViews,
   };
