@@ -72,9 +72,11 @@ export default async function ContractorsPage({
           </p>
         </div>
         {can(user, 'contractors.manage') && (
-          <Link className="btn primary" href="/app/contractors/new">
-            Add a contractor
-          </Link>
+          <div className="page-actions">
+            <Link className="btn primary" href="/app/contractors/new">
+              Add a contractor
+            </Link>
+          </div>
         )}
       </div>
 

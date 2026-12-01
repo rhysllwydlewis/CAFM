@@ -69,9 +69,11 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
           </h1>
         </div>
         {manage && (
-          <Link className="btn" href={`/app/contractors/${contractor.id}/edit`}>
-            Edit details
-          </Link>
+          <div className="page-actions">
+            <Link className="btn" href={`/app/contractors/${contractor.id}/edit`}>
+              Edit details
+            </Link>
+          </div>
         )}
       </div>
 
@@ -84,13 +86,15 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
       )}
       {contractor.status === 'approved' && contractor.watch && (
         <p className="callout warning">
-          <strong>
-            {contractor.watch.label} {contractor.watch.status === 'expired' ? 'ran out' : 'runs out'}{' '}
-            {daysText(contractor.watch.daysLeft)} ({longDay(contractor.watch.on)}).
-          </strong>{' '}
-          {contractor.watch.status === 'expired'
-            ? 'It will be suspended at the next check unless a current certificate is added.'
-            : 'It will be suspended automatically, and new jobs blocked, unless a renewed certificate is added.'}
+          <span>
+            <strong>
+              {contractor.watch.label} {contractor.watch.status === 'expired' ? 'ran out' : 'runs out'}{' '}
+              {daysText(contractor.watch.daysLeft)} ({longDay(contractor.watch.on)}).
+            </strong>{' '}
+            {contractor.watch.status === 'expired'
+              ? 'It will be suspended at the next check unless a current certificate is added.'
+              : 'It will be suspended automatically, and new jobs blocked, unless a renewed certificate is added.'}
+          </span>
         </p>
       )}
       {contractor.status === 'onboarding' && (

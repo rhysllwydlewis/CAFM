@@ -40,7 +40,11 @@ export default async function ContractorDocumentPage({
             </span>
           </h1>
         </div>
-        {manage && <RemoveDocument contractorId={id} documentId={documentId} />}
+        {manage && (
+          <div className="page-actions">
+            <RemoveDocument contractorId={id} documentId={documentId} />
+          </div>
+        )}
       </div>
       <section className="card">
         <div className="card-h">
