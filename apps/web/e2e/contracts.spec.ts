@@ -166,9 +166,7 @@ test('shows the priority names an organisation has chosen, in contracts and in w
     await expect(page.getByRole('link', { name: 'Terminology' })).toBeVisible();
 
     await page.goto('/app/work-orders');
-    await expect(page.getByLabel('Priority').first().locator('option', { hasText: 'Category A: 2 hour' })).toHaveCount(
-      1,
-    );
+    await expect(page.locator('select[name="priority"] option', { hasText: 'Category A: 2 hour' })).toHaveCount(1);
   } finally {
     await page.goto('/app/admin/terminology');
     await page.getByLabel('Your name for P1 Emergency').fill('');
@@ -176,5 +174,138 @@ test('shows the priority names an organisation has chosen, in contracts and in w
     await expect(page.getByText('Terminology saved.')).toBeVisible();
   }
   await page.goto('/app/work-orders');
-  await expect(page.getByLabel('Priority').first().locator('option', { hasText: 'P1 Emergency' })).toHaveCount(1);
+  await expect(page.locator('select[name="priority"] option', { hasText: 'P1 Emergency' })).toHaveCount(1);
+});
+
+/** The month before this one, as 2026-10, which has ended and so can be finalised. */
+function lastMonth() {
+  const now = new Date();
+  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  return month.toISOString().slice(0, 7);
+}
+
+test('shows the demo scorecard with its trend and credits, accessibly', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/contracts');
+  await page
+    .getByRole('region', { name: 'Contracts' })
+    .getByRole('link', { name: 'Total FM: Riverside Academy Trust' })
+    .click();
+  await expect(page.getByRole('heading', { name: /Monthly KPI scorecard/ })).toBeVisible();
+  const table = page.getByRole('region', { name: 'KPI scorecard' });
+  await expect(
+    table.getByRole('row', { name: /P2 attendance within 4 hours 95% 93.1% .* Failed £256.50/ }),
+  ).toBeVisible();
+  await expect(table.getByRole('row', { name: /Statutory PPM completed on time 100% 100% .* Met/ })).toBeVisible();
+  await expect(table.getByRole('img', { name: /P2 attendance within 4 hours, last six months/ })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Service credits' }).getByText('Disputed', { exact: true }),
+  ).toBeVisible();
+  const mechanism = page.getByRole('heading', { name: 'Performance mechanism' });
+  await expect(mechanism).toBeVisible();
+  await expect(page.getByText('0.45% of the monthly fee')).toBeVisible();
+  await assertAccessible(page);
+  // An earlier month is a link away.
+  await page.getByRole('link', { name: 'Earlier' }).click();
+  await expect(page).toHaveURL(/period=\d{4}-\d{2}/);
+});
+
+test('adds a KPI, types a figure, finalises the month, then disputes and settles the credit', async ({ page }) => {
+  const name = 'Cleaning KPIs ' + randomUUID().slice(0, 8);
+  const period = lastMonth();
+  await signInAs(page, 'manager');
+  // A contract with no places, so it changes no job, set up through the API.
+  const made = await page.request.post('/api/contracts', {
+    data: {
+      name,
+      kind: 'client',
+      counterparty: 'Bute Housing',
+      status: 'active',
+      startsOn: '2025-01-01',
+      endsOn: '2030-12-31',
+      annualValueMinor: 120_000_000,
+    },
+  });
+  expect(made.ok()).toBe(true);
+  const contract = await made.json();
+  const set = await page.request.put(`/api/contracts/${contract.id}/mechanism`, {
+    data: { version: contract.version, creditBps: 100, capBps: 1000, disputeDays: 10 },
+  });
+  expect(set.ok()).toBe(true);
+
+  await page.goto(`/app/contracts/${contract.id}/kpis`);
+  await page.getByLabel('Name', { exact: true }).fill('Calls answered');
+  await page.getByLabel('What it measures').selectOption('manual');
+  await page.getByLabel(/^Target/).fill('90');
+  await assertAccessible(page);
+  await page.getByRole('button', { name: 'Add KPI' }).click();
+  await expect(page.getByRole('region', { name: 'KPIs' }).getByRole('row', { name: /Calls answered/ })).toBeVisible();
+
+  await page.goto(`/app/contracts/${contract.id}?period=${period}`);
+  await page.getByLabel("Calls answered, this month's figure").fill('70');
+  await page.getByRole('button', { name: 'Save Calls answered' }).click();
+  await expect(page.getByText('Failed', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Finalise this month' }).click();
+  await expect(page.getByText(/Finalised/)).toBeVisible();
+  const credits = page.getByRole('region', { name: 'Service credits' });
+  // One percent of a month's fee of £100,000.
+  await expect(credits.getByText('£1,000')).toBeVisible();
+  await expect(credits.getByText('Proposed', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Dispute Calls answered' }).click();
+  await page.getByRole('button', { name: 'Record the dispute' }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText('Say why it is disputed.');
+  await page.getByLabel('Why is it disputed?').fill('The phone system was down for two days.');
+  await page.getByRole('button', { name: 'Record the dispute' }).click();
+  await expect(credits.getByText('Disputed', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Resolve Calls answered' }).click();
+  await page.getByLabel('Outcome').selectOption('reduced');
+  await page.getByLabel(/Credit that stands/).fill('1500');
+  await page.getByLabel('How was it settled?').fill('Agreed half');
+  await page.getByRole('button', { name: 'Record the outcome' }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText('Enter an amount below');
+  await page.getByLabel(/Credit that stands/).fill('400');
+  await page.getByRole('button', { name: 'Record the outcome' }).click();
+  await expect(credits.getByText('Reduced', { exact: true })).toBeVisible();
+  await expect(credits.getByText('£400')).toBeVisible();
+  await expect(credits.getByText('Settled: Agreed half')).toBeVisible();
+});
+
+test('changes the performance mechanism and leaves a job out of the measures', async ({ page }) => {
+  const name = 'Mechanism ' + randomUUID().slice(0, 8);
+  await signInAs(page, 'manager');
+  const made = await page.request.post('/api/contracts', {
+    data: {
+      name,
+      kind: 'client',
+      counterparty: 'Bute Housing',
+      status: 'active',
+      startsOn: '2025-01-01',
+      annualValueMinor: 6_000_000,
+    },
+  });
+  const contract = await made.json();
+  await page.goto(`/app/contracts/${contract.id}/mechanism`);
+  await page.getByLabel(/Credit for each missed KPI/).fill('0.5');
+  await page.getByLabel(/Most credit in a month/).fill('5');
+  await page.getByLabel('Dispute window (working days)').fill('7');
+  await assertAccessible(page);
+  await page.getByRole('button', { name: 'Save mechanism' }).click();
+  await expect(page.getByText('0.5% of the monthly fee')).toBeVisible();
+  await expect(page.getByText('7 working days')).toBeVisible();
+  await expect(page.getByText('5% of the monthly fee', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Exclusions' }).click();
+  await page.getByLabel('What is left out').selectOption('days');
+  await page.getByLabel('First day').fill('2026-10-01');
+  await page.getByLabel('Last day').fill('2026-10-03');
+  await page.getByRole('button', { name: 'Leave it out' }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText('Say why it is left out.');
+  await page.getByLabel(/Reason, as you would give it/).fill('Storm Babet');
+  await page.getByRole('button', { name: 'Leave it out' }).click();
+  const list = page.getByRole('list', { name: 'Exclusions' });
+  await expect(list.getByRole('listitem').filter({ hasText: 'Storm Babet' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Remove Storm Babet' }).click();
+  await expect(page.getByText('Nothing is left out.')).toBeVisible();
 });

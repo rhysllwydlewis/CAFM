@@ -57,6 +57,7 @@ model WorkOrder {
   ppmScheduleAsset        PpmScheduleAsset?      @relation(fields: [tenantId, ppmScheduleAssetId], references: [tenantId, id], onDelete: Restrict)
   complianceRequirement   ComplianceRequirement? @relation(fields: [tenantId, complianceRequirementId], references: [tenantId, id], onDelete: Restrict)
   contract                Contract?              @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Restrict)
+  contractExclusions      ContractExclusion[]
   entries                 WorkOrderEntry[]
   contractors             WorkOrderContractor[]
   notifications           Notification[]

@@ -322,6 +322,11 @@ export interface ContractDetail extends Omit<ContractSummary, 'locationCount'> {
   dates: { id: string; label: string; on: string; note: string | null; done: boolean }[];
   criticalDates: CriticalDate[];
   fileCount: number;
+  /** The performance mechanism: credit per missed KPI and the monthly cap, in hundredths of a percent of a month's fee. */
+  creditBps: number | null;
+  capBps: number;
+  disputeDays: number;
+  exclusionsNote: string | null;
 }
 
 /** The decimal places a currency uses: 2 for pounds, 0 for yen. */

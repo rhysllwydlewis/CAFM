@@ -113,5 +113,9 @@ export function toDetail(row: ContractRow, today: string): ContractDetail {
     dates,
     criticalDates: criticalDates(term, dates, today),
     fileCount: row._count.attachments,
+    creditBps: row.creditBps,
+    capBps: row.capBps,
+    disputeDays: row.disputeDays,
+    exclusionsNote: row.exclusionsNote,
   };
 }

@@ -14,17 +14,25 @@ import {
 import { Icon } from '@fmstead/ui';
 import { AttachmentPanel } from '@/components/attachment-panel';
 import { contractDetail, contractFiles } from '@/lib/contracts';
+import { contractDeductions, contractScorecard } from '@/lib/contract-performance';
 import { priorityNames } from '@/lib/terms';
 import { contractMoney, contractMoneyShort, daysText, stateBadge } from '@/lib/contracts-format';
 import { longDay } from '@/lib/ppm-format';
 import { currentUser } from '@/lib/session';
 import { DatesPanel } from '../dates-panel';
+import { defaultPeriod, Scorecard } from '../scorecard';
 import styles from '../contracts.module.css';
 
 export const metadata: Metadata = { title: 'Contract' };
 
 /** A contract: its term and value, the service levels it promises, the places it covers and the dates to watch. */
-export default async function ContractPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ContractPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await currentUser();
   if (!feature(user.entitlements, 'contracts') || !can(user, 'contracts.read')) notFound();
   const { id } = await params;
@@ -32,6 +40,13 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   if (!contract) notFound();
   const [files, names] = await Promise.all([contractFiles(id), priorityNames()]);
   const manage = can(user, 'contracts.manage') && contract.status !== 'terminated';
+  const requested = (await searchParams).period;
+  const asked = Array.isArray(requested) ? requested[0] : requested;
+  const period = asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : defaultPeriod();
+  const [card, deductions] = await Promise.all([
+    contractScorecard(id, period),
+    contractDeductions(id).then((rows) => rows ?? []),
+  ]);
   const today = localDate(new Date(), UK_TIME_ZONE);
   const running = contract.state === 'active' || contract.state === 'ending';
   const noticeDate = contract.criticalDates.find((date) => date.kind === 'notice');
@@ -111,6 +126,16 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
           <span className="sm muted">{contract.ownerName ? 'contract manager' : 'nobody named yet'}</span>
         </section>
       </div>
+
+      {card && (
+        <Scorecard
+          contract={contract}
+          card={card}
+          period={period}
+          deductions={deductions}
+          manage={can(user, 'contracts.manage')}
+        />
+      )}
 
       <section className="card">
         <div className="card-h">

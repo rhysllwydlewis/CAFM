@@ -30,3 +30,4 @@ export * from './username';
 export * from './imports';
 export * from './compliance-library';
 export * from './contracts';
+export * from './contract-performance';
