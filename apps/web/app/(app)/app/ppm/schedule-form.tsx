@@ -11,7 +11,6 @@ import {
   PPM_CRITICALITY_LABELS,
   PPM_MODE_LABELS,
   PPM_MODES,
-  PPM_PRIORITY_NAMES,
   PPM_UNIT_LABELS,
   type PpmAssigneeOption,
   type PpmCalendarUnit,
@@ -20,6 +19,7 @@ import {
   type PpmScheduleRecord,
   type PpmTaskTemplate,
 } from '@fmstead/shared';
+import { usePriorityName } from '@/components/priority-names';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
 import styles from './ppm.module.css';
 
@@ -38,6 +38,7 @@ export function ScheduleForm({
   canSetCost: boolean;
 }) {
   const router = useRouter();
+  const priorityName = usePriorityName();
   const editing = !!schedule;
   const [kind, setKind] = useState<'calendar' | 'meter'>(schedule?.frequency.type ?? 'calendar');
   const [templateId, setTemplateId] = useState(schedule?.templateId ?? '');
@@ -259,9 +260,9 @@ export function ScheduleForm({
         </Field>
         <Field label="Priority" htmlFor="ppm-priority">
           <select id="ppm-priority" name="priority" className={styles.control} defaultValue={schedule?.priority ?? 3}>
-            {PPM_PRIORITY_NAMES.map((name, index) => (
-              <option key={name} value={index + 1}>
-                P{index + 1} {name}
+            {[1, 2, 3, 4].map((priority) => (
+              <option key={priority} value={priority}>
+                {priorityName(priority)}
               </option>
             ))}
           </select>

@@ -351,6 +351,8 @@ export type WorkOrderRecord<CustomField = unknown> = WorkOrderSummary & {
   ppm: { scheduleId: string; scheduleNumber: string; dueOn: string } | null;
   /** The business minutes the clock has been stopped for. The targets already include them. */
   slaPausedMinutes: number;
+  /** The contract whose service levels the job was set against. Only shown to people who can see contracts. */
+  contract: { id: string; number: string; name: string } | null;
   description: string;
   impact: number;
   urgency: number;

@@ -1496,3 +1496,157 @@ it('isolates building rounds, checkpoints, walks and scans and refuses rows the 
     });
   }
 });
+
+it('isolates contracts, their places, service levels and dates, and refuses rows the API never produces', async () => {
+  for (const count of [
+    db.contract.count(),
+    db.contractLocation.count(),
+    db.contractSla.count(),
+    db.contractDate.count(),
+  ]) {
+    expect(await count).toBe(0);
+  }
+  const site = seedId('location:demo-estates:CDF');
+  const contractOf = (data: object = {}, tenantId = demo) =>
+    withTenant(db, tenantId, (tx) =>
+      tx.contract.create({
+        data: {
+          tenantId,
+          number: 'CON-' + randomUUID(),
+          name: 'Total FM',
+          kind: 'client',
+          counterparty: 'Riverside Academy Trust',
+          startsOn: new Date('2026-04-01'),
+          ...data,
+        } as never,
+      }),
+    );
+  const made = await contractOf();
+  try {
+    await withTenant(db, demo, async (tx) => {
+      await tx.contractLocation.create({ data: { tenantId: demo, contractId: made.id, locationId: site } });
+      await tx.contractSla.create({
+        data: {
+          tenantId: demo,
+          contractId: made.id,
+          priority: 1,
+          respondMinutes: 15,
+          attendMinutes: 60,
+          fixMinutes: 240,
+        },
+      });
+      await tx.contractDate.create({
+        data: { tenantId: demo, contractId: made.id, label: 'Price review', on: new Date('2027-01-01') },
+      });
+    });
+    // Another organisation sees none of it and can change none of it.
+    expect(
+      await withTenant(db, starter, async (tx) => [
+        await tx.contract.count(),
+        await tx.contractLocation.count(),
+        await tx.contractSla.count(),
+        await tx.contractDate.count(),
+      ]),
+    ).toEqual([0, 0, 0, 0]);
+    expect(
+      await withTenant(db, starter, (tx) => tx.contract.updateMany({ where: { id: made.id }, data: { name: 'x' } })),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.contract.deleteMany({ where: { id: made.id } }))).toEqual({
+      count: 0,
+    });
+    // It can't write a row for the demo estate, or point at its contract or place.
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.contract.create({
+          data: {
+            tenantId: demo,
+            number: 'CON-' + randomUUID(),
+            name: 'x',
+            kind: 'client',
+            counterparty: 'x',
+            startsOn: new Date('2026-04-01'),
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.contractSla.create({
+          data: {
+            tenantId: starter,
+            contractId: made.id,
+            priority: 2,
+            respondMinutes: 1,
+            attendMinutes: 2,
+            fixMinutes: 3,
+          },
+        }),
+      ),
+    ).rejects.toThrow(/Foreign key constraint/);
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.contractLocation.create({ data: { tenantId: starter, contractId: randomUUID(), locationId: site } }),
+      ),
+    ).rejects.toThrow(/Foreign key constraint/);
+
+    // The database refuses what the API never produces.
+    await expect(contractOf({ kind: 'partner' })).rejects.toThrow(/contract_kind_valid/);
+    await expect(contractOf({ status: 'archived' })).rejects.toThrow(/contract_status_valid/);
+    await expect(contractOf({ name: '' })).rejects.toThrow(/contract_name_valid/);
+    await expect(contractOf({ endsOn: new Date('2026-03-31') })).rejects.toThrow(/contract_term_valid/);
+    await expect(contractOf({ endsOn: new Date('2027-03-31'), breakOn: new Date('2027-06-01') })).rejects.toThrow(
+      /contract_break_valid/,
+    );
+    await expect(contractOf({ noticeDays: -1 })).rejects.toThrow(/contract_notice_valid/);
+    await expect(contractOf({ annualValueMinor: -5 })).rejects.toThrow(/contract_value_valid/);
+    await expect(contractOf({ currency: 'pounds' })).rejects.toThrow(/contract_currency_valid/);
+    await expect(contractOf({ autoRenews: true })).rejects.toThrow(/contract_renewal_needs_end/);
+    // A number is used once per organisation.
+    await expect(contractOf({ number: made.number })).rejects.toThrow();
+    const level = (data: object) =>
+      withTenant(db, demo, (tx) =>
+        tx.contractSla.create({
+          data: {
+            tenantId: demo,
+            contractId: made.id,
+            priority: 2,
+            respondMinutes: 15,
+            attendMinutes: 60,
+            fixMinutes: 240,
+            ...data,
+          } as never,
+        }),
+      );
+    await expect(level({ priority: 5 })).rejects.toThrow(/contract_sla_priority_valid/);
+    await expect(level({ fixMinutes: 0 })).rejects.toThrow(/contract_sla_minutes_valid/);
+    // A priority is set once on a contract.
+    await expect(level({ priority: 1 })).rejects.toThrow();
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.contractDate.create({
+          data: { tenantId: demo, contractId: made.id, label: '', on: new Date('2027-01-01') },
+        }),
+      ),
+    ).rejects.toThrow(/contract_date_label_valid/);
+
+    // A document belongs to one record only, and deleting the contract takes its children with it.
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.recordAttachment.create({
+          data: {
+            tenantId: demo,
+            contractId: made.id,
+            assetId: seedId('asset:none'),
+            filename: 'x.pdf',
+            mediaType: 'application/pdf',
+            byteLength: 1,
+            checksum: 'x',
+          } as never,
+        }),
+      ),
+    ).rejects.toThrow();
+  } finally {
+    await withTenant(db, demo, (tx) => tx.contract.deleteMany({ where: { id: made.id } }));
+  }
+  expect(await withTenant(db, demo, (tx) => tx.contractSla.count({ where: { contractId: made.id } }))).toBe(0);
+});

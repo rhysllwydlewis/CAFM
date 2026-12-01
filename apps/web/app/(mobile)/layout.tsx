@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { can, feature } from '@fmstead/shared';
+import { PriorityNamesProvider } from '@/components/priority-names';
 import { currentUser } from '@/lib/session';
+import { displayTerms } from '@/lib/terms';
 import { ImpersonationBanner } from '../(app)/shell/impersonation-banner';
 import { MobileShell } from './m/mobile-shell';
 
@@ -22,13 +24,14 @@ export default async function MobileLayout({ children }: { children: ReactNode }
   if (user.passwordChangeRequired) redirect('/password-change');
   // If two-step set-up is also due, it comes after the password.
   if (user.mfaSetupRequired) redirect('/mfa-setup');
+  const display = await displayTerms();
   return (
     <MobileShell
       membershipId={user.membershipId}
       rounds={feature(user.entitlements, 'compliance') && can(user, 'inspections.read')}
     >
       {user.impersonation && <ImpersonationBanner viewing={user.name} {...user.impersonation} />}
-      {children}
+      <PriorityNamesProvider display={display}>{children}</PriorityNamesProvider>
     </MobileShell>
   );
 }

@@ -12,6 +12,7 @@ import {
 import { REQUEST_COLUMNS } from './request-columns';
 import { RequestBulkBar } from './request-bulk-bar';
 import { GroupRows } from '@/components/list-display';
+import { usePriorityName } from '@/components/priority-names';
 import { Icon } from '@fmstead/ui';
 import styles from './helpdesk.module.css';
 
@@ -44,15 +45,13 @@ export function RequestSla({ item, now }: { item: RequestSummary; now: number })
   );
 }
 
-const PRIORITY_NAMES = ['Emergency', 'Urgent', 'Routine', 'Planned'];
-
-const GROUP_LABELS: Record<string, (item: RequestSummary) => string> = {
+const groupLabels = (priorityName: (priority: number) => string): Record<string, (item: RequestSummary) => string> => ({
   status: (item) => REQUEST_STATUS_LABELS[item.linkedStatus ?? item.status],
-  priority: (item) => 'P' + item.priority + ' ' + (PRIORITY_NAMES[item.priority - 1] ?? ''),
+  priority: (item) => priorityName(item.priority),
   category: (item) => item.type.category,
   channel: (item) => REQUEST_CHANNEL_LABELS[item.channel],
   location: (item) => item.location.name + ' · ' + item.location.code,
-};
+});
 
 export function RequestTable({
   items,
@@ -71,6 +70,8 @@ export function RequestTable({
   /** Lets rows be ticked for a bulk action. Only for people who manage requests. */
   bulk?: boolean;
 }) {
+  const priorityName = usePriorityName();
+  const GROUP_LABELS = groupLabels(priorityName);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [clock, setClock] = useState(now);
   useEffect(() => {
@@ -185,7 +186,7 @@ export function RequestTable({
                         <span
                           className={'badge ' + (item.priority === 1 ? 'danger' : item.priority === 2 ? 'warning' : '')}
                         >
-                          P{item.priority} {PRIORITY_NAMES[item.priority - 1]}
+                          {priorityName(item.priority)}
                         </span>
                       </td>
                     )}

@@ -166,7 +166,7 @@ export const NAV: NavSection[] = [
         'contract',
         '2B',
         'Service contracts, SLAs and performance.',
-        'work_orders.read',
+        'contracts.read',
         'contracts',
       ),
       m('inventory', 'Inventory', 'inventory', '2B', 'Stock, stores and tools.', 'assets.read', 'inventory'),

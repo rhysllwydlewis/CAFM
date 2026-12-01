@@ -1,0 +1,96 @@
+/// A contract the organisation holds: with a client (for a provider of facilities services) or with a supplier. It has
+/// a term, a value, the places it covers and the response and fix times it promises for each priority.
+model Contract {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  tenantId         String             @map("tenant_id") @db.Uuid
+  number           String
+  name             String
+  /// client or supplier. Jobs at the places a client contract covers are measured against its service levels.
+  kind             String
+  /// The other party, by name. Client and contractor records arrive with their own modules.
+  counterparty     String
+  reference        String?
+  /// draft, active or terminated. Whether the term has run out is worked out from the dates, never stored.
+  status           String             @default("draft")
+  startsOn         DateTime           @map("starts_on") @db.Date
+  endsOn           DateTime?          @map("ends_on") @db.Date
+  autoRenews       Boolean            @default(false) @map("auto_renews")
+  /// Days of notice needed to end the contract or stop it renewing.
+  noticeDays       Int                @default(90) @map("notice_days")
+  breakOn          DateTime?          @map("break_on") @db.Date
+  /// Whole pence (or the currency's minor unit) a year. A month's fee is a twelfth of it.
+  annualValueMinor Int?               @map("annual_value_minor")
+  currency         String             @default("GBP")
+  scope            String?
+  ownerId          String?            @map("owner_id") @db.Uuid
+  /// Who to call when a service level is missed: [{ name, role, email?, phone? }].
+  escalation       Json               @default("[]")
+  version          Int                @default(1)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant           Tenant             @relation(fields: [tenantId], references: [id])
+  owner            Membership?        @relation("ContractOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict)
+  locations        ContractLocation[]
+  slas             ContractSla[]
+  dates            ContractDate[]
+  workOrders       WorkOrder[]
+  requests         ServiceRequest[]
+  attachments      RecordAttachment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, status, endsOn])
+  @@map("contract")
+}
+
+/// A place a contract covers, with everything inside it.
+model ContractLocation {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  contractId String   @map("contract_id") @db.Uuid
+  locationId String   @map("location_id") @db.Uuid
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  contract   Contract @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Cascade)
+  location   Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+
+  @@id([tenantId, contractId, locationId])
+  @@index([tenantId, locationId])
+  @@map("contract_location")
+}
+
+/// The times a contract promises for one priority (1 is the most urgent). They replace the organisation's own
+/// priority matrix for jobs the contract covers.
+model ContractSla {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  contractId     String   @map("contract_id") @db.Uuid
+  priority       Int
+  respondMinutes Int      @map("respond_minutes")
+  attendMinutes  Int      @map("attend_minutes")
+  fixMinutes     Int      @map("fix_minutes")
+  /// True: the clock runs in the site's opening hours. False: round the clock.
+  businessHours  Boolean  @default(true) @map("business_hours")
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  contract       Contract @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, contractId, priority])
+  @@map("contract_sla")
+}
+
+/// A date to watch on a contract besides its end and break dates: a price review, an insurance renewal.
+model ContractDate {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  contractId String   @map("contract_id") @db.Uuid
+  label      String
+  on         DateTime @db.Date
+  note       String?
+  done       Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  contract   Contract @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, contractId, on])
+  @@map("contract_date")
+}

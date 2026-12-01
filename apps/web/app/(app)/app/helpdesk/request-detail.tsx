@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import Link from 'next/link';
+import { PriorityName } from '@/components/priority-names';
 import type { FieldDefinition } from '@fmstead/config-engine';
 import { customFieldValue } from '../locations/location-custom-fields';
 import { Icon } from '@fmstead/ui';
@@ -85,7 +86,9 @@ export async function RequestDetail({
                   <dt>Assignee</dt>
                   <dd>{record.assigneeName ?? 'Unassigned'}</dd>
                   <dt>Priority</dt>
-                  <dd>P{record.priority}</dd>
+                  <dd>
+                    <PriorityName priority={record.priority} />
+                  </dd>
                   {record.answers.map(({ label, value }, index) => (
                     <Fragment key={index}>
                       <dt>{label}</dt>

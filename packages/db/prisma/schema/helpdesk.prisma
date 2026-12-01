@@ -52,6 +52,8 @@ model ServiceRequest {
   requesterId      String?                  @map("requester_id") @db.Uuid
   externalEmail    String?                  @map("external_email")
   assigneeId       String?                  @map("assignee_id") @db.Uuid
+  /// The contract whose service levels the request was set against, fixed when it was logged.
+  contractId       String?                  @map("contract_id") @db.Uuid
   channel          String
   status           String                   @default("new")
   impact           Int
@@ -78,6 +80,7 @@ model ServiceRequest {
   type             RequestType              @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict)
   requester        Membership?              @relation("RequestOwner", fields: [tenantId, requesterId], references: [tenantId, id], onDelete: Restrict)
   assignee         Membership?              @relation("RequestAssignee", fields: [tenantId, assigneeId], references: [tenantId, id], onDelete: Restrict)
+  contract         Contract?                @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Restrict)
   mergedInto       ServiceRequest?          @relation("RequestMerge", fields: [tenantId, mergedIntoId], references: [tenantId, id], onDelete: NoAction)
   duplicates       ServiceRequest[]         @relation("RequestMerge")
   entries          RequestEntry[]
@@ -93,6 +96,7 @@ model ServiceRequest {
   @@index([tenantId, requesterId, createdAt, id])
   @@index([tenantId, assigneeId, status])
   @@index([tenantId, mergedIntoId])
+  @@index([tenantId, contractId, createdAt])
   @@index([tenantId, locationId, typeId, createdAt])
   @@index([tenantId, createdAt, id])
   @@map("service_request")

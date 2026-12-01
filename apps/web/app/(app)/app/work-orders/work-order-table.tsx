@@ -13,7 +13,8 @@ import {
 import { WORK_ORDER_COLUMNS } from './work-order-columns';
 import { GroupRows } from '@/components/list-display';
 import { WorkOrderBulkBar } from './work-order-bulk-bar';
-import { FixSla, PRIORITY_LABELS, PriorityBadge, StatusBadge } from './work-order-parts';
+import { FixSla, PriorityBadge, StatusBadge } from './work-order-parts';
+import { usePriorityName } from '@/components/priority-names';
 import styles from './work-orders.module.css';
 
 /** Keeps the SLA column honest while the page stays open. */
@@ -26,12 +27,14 @@ export function useClock(now: number) {
   return clock;
 }
 
-const GROUP_LABELS: Record<string, (item: WorkOrderSummary) => string> = {
+const groupLabels = (
+  priorityName: (priority: number) => string,
+): Record<string, (item: WorkOrderSummary) => string> => ({
   status: (item) => WORK_ORDER_STATUS_LABELS[item.status] ?? item.status,
-  priority: (item) => 'P' + item.priority + ' ' + (PRIORITY_LABELS[item.priority - 1] ?? ''),
+  priority: (item) => priorityName(item.priority),
   assignee: (item) => item.assigneeName ?? 'Unassigned',
   location: (item) => item.location.name + ' · ' + item.location.code,
-};
+});
 
 export function WorkOrderTable({
   items,
@@ -49,6 +52,7 @@ export function WorkOrderTable({
   permissions?: readonly string[];
 }) {
   const clock = useClock(now);
+  const GROUP_LABELS = groupLabels(usePriorityName());
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   // The cost column is there only for people who may see costs.
   const bulk = ['work_orders.edit', 'work_orders.close', 'work_orders.assign'].some((key) => permissions.includes(key));

@@ -23,7 +23,7 @@ import { WorkOrderCalendar } from './work-order-calendar';
 import { ListDisplayFields } from '@/components/list-display';
 import { WORK_ORDER_COLUMNS, WORK_ORDER_GROUPS } from './work-order-columns';
 import { WorkOrderTable } from './work-order-table';
-import { PRIORITY_LABELS } from './work-order-parts';
+import { priorityNames } from '@/lib/terms';
 import styles from './work-orders.module.css';
 
 export const metadata: Metadata = { title: 'Work orders' };
@@ -42,6 +42,7 @@ export default async function WorkOrdersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await currentUser();
+  const names = await priorityNames();
   if (!feature(user.entitlements, 'work_orders') || !can(user, 'work_orders.read')) {
     // The shell already explains a missing role or plan, in the same words for every module.
     return ModulePage({ params: Promise.resolve({ module: 'work-orders' }) });
@@ -226,9 +227,9 @@ export default async function WorkOrdersPage({
             <span className="label">Priority</span>
             <select className={styles.control} name="priority" defaultValue={filters.priority ?? ''}>
               <option value="">All priorities</option>
-              {PRIORITY_LABELS.map((label, index) => (
-                <option key={label} value={index + 1}>
-                  P{index + 1} {label}
+              {[1, 2, 3, 4].map((priority) => (
+                <option key={priority} value={priority}>
+                  {names[priority]}
                 </option>
               ))}
             </select>

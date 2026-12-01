@@ -1,3 +1,4 @@
+import { PriorityName } from '@/components/priority-names';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -31,7 +32,7 @@ export default async function ScheduleDetailPage({ params }: { params: Promise<{
     ['Next due', schedule.nextDueOn ? longDay(schedule.nextDueOn) : meter ? 'By meter reading' : '—'],
     ['First visit', longDay(schedule.startsOn)],
     ['Time for each visit', `${hours(schedule.durationMinutes)} h`],
-    ['Priority', `P${schedule.priority}`],
+    ['Priority', <PriorityName key="priority" priority={schedule.priority} />],
     ['Assigned to', schedule.assigneeName ?? 'Nobody yet'],
     ...(schedule.templateName ? ([['Task', schedule.templateName]] as [string, React.ReactNode][]) : []),
     ...(schedule.skills ? ([['Skills', schedule.skills]] as [string, React.ReactNode][]) : []),

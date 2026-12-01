@@ -1,3 +1,4 @@
+import { PriorityNamesProvider } from '@/components/priority-names';
 import { redirect } from 'next/navigation';
 import type { CSSProperties, ReactNode } from 'react';
 import {
@@ -109,7 +110,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         footer={<SignOutButton />}
         initialNavCollapsed={user.preferences.navCollapsed === true}
       >
-        {children}
+        <PriorityNamesProvider display={display}>{children}</PriorityNamesProvider>
       </AppShell>
     </div>
   );

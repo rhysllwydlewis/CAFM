@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Button } from '@fmstead/ui';
-import { PPM_PRIORITY_NAMES, type PpmAssigneeOption } from '@fmstead/shared';
+import type { PpmAssigneeOption } from '@fmstead/shared';
+import { usePriorityName } from '@/components/priority-names';
 import { BulkOutcome, useBulk } from '@/components/bulk-selection';
 import styles from './ppm.module.css';
 
@@ -19,6 +20,7 @@ const ACTIONS: [Action, string][] = [
 export function ScheduleBulkBar({ assignees }: { assignees: PpmAssigneeOption[] }) {
   const { selected, busy, run, outcome, error, setError } = useBulk();
   const id = useId();
+  const priorityName = usePriorityName();
   const [action, setAction] = useState<Action>('archive');
   const [assignee, setAssignee] = useState('');
   const [priority, setPriority] = useState('3');
@@ -84,9 +86,9 @@ export function ScheduleBulkBar({ assignees }: { assignees: PpmAssigneeOption[] 
                 value={priority}
                 onChange={(event) => setPriority(event.target.value)}
               >
-                {PPM_PRIORITY_NAMES.map((name, index) => (
-                  <option key={name} value={index + 1}>
-                    P{index + 1} {name}
+                {[1, 2, 3, 4].map((priority) => (
+                  <option key={priority} value={priority}>
+                    {priorityName(priority)}
                   </option>
                 ))}
               </select>

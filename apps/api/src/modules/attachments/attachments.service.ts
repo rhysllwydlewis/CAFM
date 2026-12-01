@@ -15,6 +15,7 @@ import type { AuthContext } from '../../core/session';
 import { requireVisibleAsset, withAssetWrite } from '../assets/asset-scope';
 import { requirementScope } from '../compliance/compliance-records';
 import { withComplianceWrite } from '../compliance/compliance-scope';
+import { assertOrganisationWide, missingContract, withContractWrite } from '../contracts/contract-scope';
 import { inspectionScope, missingInspection, withInspectionWrite } from '../inspections/inspections-scope';
 import { getWorkOrder } from '../work-orders/work-order-records';
 import { assertCanWorkJob, withWorkOrderWrite } from '../work-orders/work-order-scope';
@@ -24,7 +25,7 @@ import { scanAttachment } from './attachment-scanner';
 import { AttachmentStore } from './attachment-store';
 
 type Parent = {
-  type: 'asset' | 'certificate' | 'inspection' | 'ownRequest' | 'staffRequest' | 'workOrder';
+  type: 'asset' | 'certificate' | 'contract' | 'inspection' | 'ownRequest' | 'staffRequest' | 'workOrder';
   id: string;
   /** For an inspection: the question the file answers. */
   key?: string;
@@ -46,6 +47,7 @@ function parentWhere(parent: Parent, tenantId: string) {
   if (parent.type === 'asset') return { tenantId, assetId: parent.id };
   if (parent.type === 'workOrder') return { tenantId, workOrderId: parent.id };
   if (parent.type === 'certificate') return { tenantId, complianceCertificateId: parent.id };
+  if (parent.type === 'contract') return { tenantId, contractId: parent.id };
   if (parent.type === 'inspection') return { tenantId, inspectionId: parent.id, inspectionItemKey: parent.key };
   return { tenantId, requestId: parent.id };
 }
@@ -53,6 +55,7 @@ function parentWhere(parent: Parent, tenantId: string) {
 const PARENT_LABELS = {
   asset: 'asset',
   certificate: 'compliance_certificate',
+  contract: 'contract',
   inspection: 'inspection',
   ownRequest: 'request',
   staffRequest: 'request',
@@ -79,6 +82,13 @@ async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = 
         );
       }
     }
+  } else if (parent.type === 'contract') {
+    assertOrganisationWide(auth);
+    const contract = await tx.contract.findFirst({
+      where: { tenantId: auth.membership!.tenantId, id: parent.id },
+      select: { id: true },
+    });
+    if (!contract) throw missingContract();
   } else if (parent.type === 'certificate') {
     // A certificate is only as visible as its requirement's place (and asset).
     const certificate = await tx.complianceCertificate.findFirst({
@@ -138,7 +148,7 @@ export class AttachmentsService {
     // Checked before anything is looked up, so someone who may only read learns nothing from the answer.
     if (parent.type === 'workOrder') assertCanWorkJob(auth);
     const where = parentWhere(parent, tenantId);
-    const { buffer, ...file } = validateUpload(uploaded, parent.type !== 'asset' && parent.type !== 'certificate');
+    const { buffer, ...file } = validateUpload(uploaded, !['asset', 'certificate', 'contract'].includes(parent.type));
     const checksum = digest(buffer);
     async function existing(tx: Tx, current: AuthContext) {
       await checkParent(tx, current, parent, true);
@@ -203,13 +213,15 @@ export class AttachmentsService {
       const row =
         parent.type === 'asset'
           ? await withAssetWrite(this.db, auth, 'assets.manage', save)
-          : parent.type === 'certificate'
-            ? await withComplianceWrite(this.db, auth, 'compliance.manage', save)
-            : parent.type === 'inspection'
-              ? await withInspectionWrite(this.db, auth, 'inspections.perform', save)
-              : parent.type === 'workOrder'
-                ? await withWorkOrderWrite(this.db, auth, ['work_orders.edit', 'work_orders.close'], save)
-                : await withRequestWrite(this.db, auth, 'requests.create', save);
+          : parent.type === 'contract'
+            ? await withContractWrite(this.db, auth, 'contracts.manage', save)
+            : parent.type === 'certificate'
+              ? await withComplianceWrite(this.db, auth, 'compliance.manage', save)
+              : parent.type === 'inspection'
+                ? await withInspectionWrite(this.db, auth, 'inspections.perform', save)
+                : parent.type === 'workOrder'
+                  ? await withWorkOrderWrite(this.db, auth, ['work_orders.edit', 'work_orders.close'], save)
+                  : await withRequestWrite(this.db, auth, 'requests.create', save);
       if (row.id !== id && useObjectStorage) await this.store.removeStaged(tenantId, id);
       return item(row);
     } catch (error) {
@@ -333,6 +345,41 @@ export class AttachmentsService {
       return !!record.storage;
     });
     if (!stored && this.store.enabled) await this.store.removeStaged(tenantId, id);
+  }
+
+  /** Removes a document from a contract. Its bytes go with it, from the database or from object storage once that commits. */
+  async removeFromContract(req: Request, contractId: string, id: string) {
+    const auth = req.auth!;
+    const { tenantId } = auth.membership!;
+    const parent: Parent = { type: 'contract', id: contractId };
+    const stored = await withContractWrite(this.db, auth, 'contracts.manage', async (tx, current) => {
+      await checkParent(tx, current, parent, true);
+      const record = await tx.recordAttachment.findFirst({
+        where: { id, ...parentWhere(parent, tenantId) },
+        select: { id: true, mediaType: true, byteLength: true, storage: { select: { id: true } } },
+      });
+      if (!record) throw new NotFoundException('File not found.');
+      await tx.recordAttachment.delete({ where: { id } });
+      await audit(
+        tx,
+        current,
+        {
+          action: 'attachment.remove',
+          entityType: 'attachment',
+          entityId: id,
+          changes: {
+            parent: 'contract',
+            parentId: contractId,
+            mediaType: record.mediaType,
+            byteLength: record.byteLength,
+          },
+        },
+        req.ip,
+      );
+      return !!record.storage;
+    });
+    if (!stored && this.store.enabled) await this.store.removeStaged(tenantId, id);
+    return { ok: true };
   }
 
   /** A file's verified bytes, for building a document from it. Null when it cannot be read, so one file never stops the rest. */

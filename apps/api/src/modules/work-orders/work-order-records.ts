@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { FieldDefinition } from '@fmstead/config-engine';
-import { eligibleTechnician, type Prisma, type Tx } from '@fmstead/db';
+import { eligibleTechnician, hasAllLocationAccess, type Prisma, type Tx } from '@fmstead/db';
 import {
   SLA_PAUSING_REASONS,
   WORK_ORDER_PAUSE_LABELS,
@@ -16,6 +16,7 @@ import { activeCustomFields, nextNumber, visibleCustom } from '../../core/config
 import type { AuthContext } from '../../core/session';
 import { missingWorkOrder, workOrderScope } from './work-order-scope';
 import { reportAssetSelect, reportLocationSelect } from '../helpdesk/request-scope';
+import { contractForLocation } from '../contracts/contract-service-levels';
 import { requestTargets, slaSchedule } from '../helpdesk/request-records';
 import { elapsedMinutes, requestDeadline } from '../helpdesk/request-sla';
 
@@ -29,12 +30,12 @@ export const workOrderRelations = {
   assignee: memberLabel,
   createdBy: memberLabel,
   ppmScheduleAsset: { select: { schedule: { select: { id: true, number: true } } } },
+  contract: { select: { id: true, number: true, name: true } },
   // The contractor the job is with now: the most recent link that has not been withdrawn.
   contractors: { where: { revokedAt: null }, orderBy: [{ createdAt: 'desc' as const }], take: 1 },
 } satisfies Prisma.WorkOrderInclude;
 export type WorkOrderRow = Prisma.WorkOrderGetPayload<{ include: typeof workOrderRelations }>;
 
-export const PRIORITY_NAMES = ['Emergency', 'Urgent', 'Routine', 'Planned'];
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
 export async function getWorkOrder(tx: Tx, auth: AuthContext, id: string): Promise<WorkOrderRow> {
@@ -102,6 +103,12 @@ export async function workOrderDetail(
           }
         : null,
     slaPausedMinutes: row.slaPausedMinutes,
+    // Contracts are for people who can see every site, so the job page doesn't show one to anyone the contracts
+    // screens would refuse.
+    contract:
+      auth.access!.permissions.has('contracts.read') && hasAllLocationAccess(auth.membership!, auth.access!.scope)
+        ? row.contract
+        : null,
     description: row.description,
     impact: row.impact,
     urgency: row.urgency,
@@ -153,6 +160,8 @@ export interface NewWorkOrder {
   from?: {
     createdAt: Date;
     targets?: Awaited<ReturnType<typeof requestTargets>>;
+    /** The contract the request was set against, which its job stays with. */
+    contractId?: string | null;
     /** When the requester was first answered. Work raised from a request has already had its response. */
     respondedAt?: Date;
   };
@@ -182,9 +191,12 @@ export async function insertWorkOrder(tx: Tx, auth: AuthContext, input: NewWorkO
   });
   if (!site) throw new UnprocessableEntityException('Choose a location within an open site.');
   const start = input.from?.createdAt ?? new Date();
+  const contractId = input.from?.targets
+    ? (input.from.contractId ?? null)
+    : await contractForLocation(tx, tenantId, location.id, start);
   const targets =
     input.from?.targets ??
-    (await requestTargets(tx, tenantId, input.impact, input.urgency, start, site.ancestor.siteCalendar));
+    (await requestTargets(tx, tenantId, input.impact, input.urgency, start, site.ancestor.siteCalendar, contractId));
   const status: WorkOrderStatus = input.assigneeId ? 'assigned' : 'logged';
   const row = await tx.workOrder.create({
     data: {
@@ -196,6 +208,7 @@ export async function insertWorkOrder(tx: Tx, auth: AuthContext, input: NewWorkO
       // Giving the job to someone is the response. So is raising it from a request, which has been answered.
       firstResponseAt: input.from?.respondedAt ?? (input.assigneeId ? start : null),
       locationId: location.id,
+      contractId,
       assetId: input.assetId,
       requestId: input.requestId,
       assigneeId: input.assigneeId,
@@ -240,6 +253,7 @@ export function statusEntryBody(
 export interface StatusChangeJob {
   tenantId: string;
   locationId: string;
+  contractId: string | null;
   impact: number;
   urgency: number;
   firstResponseAt: Date | null;
@@ -285,6 +299,7 @@ export async function statusChange(
       before.impact,
       before.urgency,
       site?.ancestor.siteCalendar,
+      before.contractId,
     );
     const lost = elapsedMinutes(before.slaPausedAt, now, schedule);
     clock.slaPausedAt = null;

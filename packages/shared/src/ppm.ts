@@ -35,8 +35,6 @@ export const PPM_MODES = ['fixed', 'floating'] as const;
 export type PpmMode = (typeof PPM_MODES)[number];
 export const PPM_MODE_LABELS: Record<PpmMode, string> = { fixed: 'Fixed dates', floating: 'From the last visit' };
 
-export const PPM_PRIORITY_NAMES = ['Emergency', 'Urgent', 'Routine', 'Planned'] as const;
-
 /** A schedule that is due, and what has become of it. */
 export type PpmVisitState = 'scheduled' | 'due' | 'overdue' | 'completed';
 

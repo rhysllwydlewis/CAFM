@@ -44,6 +44,8 @@ export interface TermDef {
   key: string;
   singular: string;
   plural: string;
+  /** A name with no plural, such as a priority: the one name is used for both. */
+  single?: true;
 }
 
 /** The standard words an organisation may replace, for example "Site" with "School". */
@@ -53,6 +55,12 @@ export const TERMS: TermDef[] = [
   { key: 'site', singular: 'Site', plural: 'Sites' },
   { key: 'asset', singular: 'Asset', plural: 'Assets' },
   { key: 'contractor', singular: 'Contractor', plural: 'Contractors' },
+  // The four priorities, named in full ("P1 Emergency"), so an organisation can use the names in its own policies
+  // and contracts, such as "Category A" or "Priority 1: 2 hour response".
+  { key: 'priority_1', singular: 'P1 Emergency', plural: 'P1 Emergency', single: true },
+  { key: 'priority_2', singular: 'P2 Urgent', plural: 'P2 Urgent', single: true },
+  { key: 'priority_3', singular: 'P3 Routine', plural: 'P3 Routine', single: true },
+  { key: 'priority_4', singular: 'P4 Planned', plural: 'P4 Planned', single: true },
 ];
 
 export const TERM_KEYS = TERMS.map((t) => t.key);
@@ -116,7 +124,15 @@ export const updateTermsSchema = z.object({
       }),
     )
     .max(TERMS.length)
-    .refine((list) => new Set(list.map((t) => t.key)).size === list.length, 'Each term can appear once.'),
+    .refine((list) => new Set(list.map((t) => t.key)).size === list.length, 'Each term can appear once.')
+    .refine(
+      (list) =>
+        list.every(
+          ({ key, custom }) =>
+            !custom || !TERMS.find((t) => t.key === key)?.single || custom.singular === custom.plural,
+        ),
+      'A priority has one name.',
+    ),
 });
 export type UpdateTermsInput = z.infer<typeof updateTermsSchema>;
 
@@ -127,6 +143,12 @@ export function termLabel(display: DisplaySettings | undefined, key: string, plu
   const source = custom ?? standard;
   return (plural ? source?.plural : source?.singular) ?? key;
 }
+
+/** The name of priority 1 to 4 ("P1 Emergency"): the organisation's own if it has set one. */
+export const priorityName = (display: DisplaySettings | undefined, priority: number): string =>
+  Number.isInteger(priority) && priority >= 1 && priority <= 4
+    ? termLabel(display, `priority_${priority}`)
+    : `P${priority}`;
 
 /** Modules that always show, so nobody is locked out of their own menu. */
 export const ALWAYS_ON = ['home', 'my-requests', 'admin'];

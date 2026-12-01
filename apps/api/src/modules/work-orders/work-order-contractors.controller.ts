@@ -24,7 +24,8 @@ import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, Tenan
 import { appUrl, queueTenantEmail } from '../../core/mail';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
-import { PRIORITY_NAMES, getWorkOrder, workOrderRelations, workOrderSummary } from './work-order-records';
+import { priorityNameFor } from '../../core/priority-names';
+import { getWorkOrder, workOrderRelations, workOrderSummary } from './work-order-records';
 import { staleWorkOrder, withWorkOrderWrite } from './work-order-scope';
 
 const DAY_MS = 86_400_000;
@@ -99,7 +100,7 @@ export class WorkOrderContractorsController {
           '',
           `${next.number} · ${next.title}`,
           `Where: ${next.location.name} (${next.location.code})`,
-          `Priority: P${next.priority} ${PRIORITY_NAMES[next.priority - 1]}`,
+          `Priority: ${await priorityNameFor(tx, tenantId, next.priority)}`,
           '',
           next.description,
           '',

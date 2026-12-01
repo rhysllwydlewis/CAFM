@@ -501,6 +501,7 @@ export class RequestsController {
           triageChanged.urgency,
           before.createdAt,
           site?.ancestor.siteCalendar,
+          before.contractId,
         );
       }
 

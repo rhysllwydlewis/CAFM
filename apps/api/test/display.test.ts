@@ -2,6 +2,8 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient, withTenant } from '@fmstead/db';
+import { priorityName } from '@fmstead/shared';
+import { priorityNameFor } from '../src/core/priority-names';
 import { DEMO_TENANT, signIn, startApp } from './helpers';
 
 const db = new PrismaClient({ datasourceUrl: process.env.APP_DATABASE_URL });
@@ -177,5 +179,58 @@ describe('terminology', () => {
     expect((await starter.agent.get('/api/display').expect(200)).body.terms).toEqual([]);
     const list = await starter.agent.get('/api/admin/terminology').expect(200);
     expect(list.body.find((t: { key: string }) => t.key === 'site').custom).toBeNull();
+  });
+});
+
+describe('priority names', () => {
+  const rename = (agent: request.Agent, terms: object[]) => agent.put('/api/admin/terminology').send({ terms });
+
+  it('lets an organisation name each priority in its own words, and put the standard ones back', async () => {
+    const { agent } = await signIn(app, 'superuser@demo.example');
+    const list = (await agent.get('/api/admin/terminology').expect(200)).body as { key: string; singular: string }[];
+    expect(list.filter(({ key }) => key.startsWith('priority_')).map(({ singular }) => singular)).toEqual([
+      'P1 Emergency',
+      'P2 Urgent',
+      'P3 Routine',
+      'P4 Planned',
+    ]);
+    await rename(agent, [
+      { key: 'priority_1', custom: { singular: 'Category A: 2 hour', plural: 'Category A: 2 hour' } },
+      { key: 'priority_3', custom: { singular: 'Priority 3', plural: 'Priority 3' } },
+    ]).expect(200);
+    const display = (await agent.get('/api/display').expect(200)).body;
+    expect(priorityName(display, 1)).toBe('Category A: 2 hour');
+    expect(priorityName(display, 2)).toBe('P2 Urgent');
+    expect(priorityName(display, 3)).toBe('Priority 3');
+    // The API writes the same names into the text it sends.
+    expect(await withTenant(db, DEMO_TENANT, (tx) => priorityNameFor(tx, DEMO_TENANT, 1))).toBe('Category A: 2 hour');
+    expect(await withTenant(db, DEMO_TENANT, (tx) => priorityNameFor(tx, DEMO_TENANT, 4))).toBe('P4 Planned');
+    await rename(agent, [
+      { key: 'priority_1', custom: null },
+      { key: 'priority_3', custom: null },
+    ]).expect(200);
+    expect((await agent.get('/api/display').expect(200)).body.terms).toEqual([]);
+  });
+
+  it('gives a priority one name, and refuses a different plural', async () => {
+    const { agent } = await signIn(app, 'superuser@demo.example');
+    await rename(agent, [{ key: 'priority_2', custom: { singular: 'Urgent', plural: 'Urgents' } }]).expect(400);
+  });
+
+  it('is only for people who can change organisation settings, and stays within the organisation', async () => {
+    const manager = await signIn(app, 'manager@demo.example');
+    await rename(manager.agent, [{ key: 'priority_1', custom: { singular: 'X', plural: 'X' } }]).expect(403);
+    const demo = await signIn(app, 'superuser@demo.example');
+    await rename(demo.agent, [{ key: 'priority_1', custom: { singular: 'Category A', plural: 'Category A' } }]).expect(
+      200,
+    );
+    const starter = await signIn(app, 'starter@demo.example');
+    expect((await starter.agent.get('/api/display').expect(200)).body.terms).toEqual([]);
+  });
+
+  it('falls back to a plain label for a priority that does not exist', () => {
+    expect(priorityName(undefined, 2)).toBe('P2 Urgent');
+    expect(priorityName(undefined, 9)).toBe('P9');
+    expect(priorityName(undefined, 1.5)).toBe('P1.5');
   });
 });

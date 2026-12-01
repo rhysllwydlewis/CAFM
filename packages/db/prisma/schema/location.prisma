@@ -27,6 +27,7 @@ model Location {
   workOrders             WorkOrder[]
   requestMailboxes       RequestMailbox[]
   inspections            Inspection[]
+  contractLocations      ContractLocation[]
   inspectionSchedules    InspectionSchedule[]
   inspectionRounds       InspectionRound[]
   roundCheckpoints       RoundCheckpoint[]
