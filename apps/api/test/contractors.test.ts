@@ -713,6 +713,8 @@ describe('insurance and accreditation', () => {
       expect(answered.requests[0].fulfilledAt).toEqual(expect.any(String));
       // A request that is still open can be withdrawn; an answered one stays.
       const second = (await f.manager.post(`${url}/${made.id}/requests`).send({ typeKey: 'chas' }).expect(201)).body;
+      // Asking twice for the same thing is refused while the first is open.
+      await f.manager.post(`${url}/${made.id}/requests`).send({ typeKey: 'chas' }).expect(409);
       const open = second.requests.find(({ fulfilledAt }: { fulfilledAt: string | null }) => !fulfilledAt);
       expect((await f.manager.delete(`${url}/${made.id}/requests/${open.id}`).expect(200)).body.requests).toHaveLength(
         1,

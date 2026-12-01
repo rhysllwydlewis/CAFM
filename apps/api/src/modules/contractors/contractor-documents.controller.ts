@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Delete,
   NotFoundException,
@@ -206,6 +207,15 @@ export class ContractorDocumentsController {
         throw new UnprocessableEntityException(`${contractor.name} has no contact email to send the request to.`);
       }
       const label = nameOf(input.typeKey, input.label);
+      // One open request per kind of document, so the same email isn't sent twice.
+      if (
+        await tx.contractorDocumentRequest.findFirst({
+          where: { tenantId, contractorId: id, typeKey: input.typeKey, label, fulfilledAt: null },
+          select: { id: true },
+        })
+      ) {
+        throw new ConflictException(`${label} has already been asked for. Cancel that request first to ask again.`);
+      }
       const row = await tx.contractorDocumentRequest.create({
         data: {
           tenantId,
