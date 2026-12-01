@@ -643,3 +643,82 @@ describe('contracts and jobs priced from a schedule', () => {
     }
   });
 });
+
+describe('imports and codes in detail', () => {
+  it('takes a file over 100 kB, up to the advertised size', async () => {
+    const f = await fixture();
+    try {
+      const { libraryId } = await stocked(f);
+      const rows = Array.from(
+        { length: 3000 },
+        (_, index) => `R${index},A fairly ordinary description of the work item ${index},each,${index % 90}.50,Trade`,
+      );
+      const csv = ['code,description,unit,rate,trade', ...rows].join('\n');
+      expect(csv.length).toBeGreaterThan(100_000);
+      const report = (
+        await f.manager.post(`${sor}/libraries/${libraryId}/import`).send({ csv, dryRun: true }).expect(201)
+      ).body;
+      expect(report).toMatchObject({ created: 3000, errors: [] });
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('reads imported rates with the decimal places of the schedule’s currency', async () => {
+    const f = await fixture();
+    try {
+      const { libraryId } = await stocked(f, { name: 'Tokyo', currency: 'JPY' });
+      const url = `${sor}/libraries/${libraryId}/import`;
+      await f.manager.post(url).send({ csv: 'code,description,unit,rate\nJ1,Clear a drain,each,"1,250"' }).expect(201);
+      const items = (await f.manager.get(`${sor}/libraries/${libraryId}/items?q=J1`).expect(200)).body.items;
+      // Yen has no minor unit, so 1,250 is 1,250 and not 125,000.
+      expect(items[0].rateMinor).toBe(1250);
+      const refused = (
+        await f.manager
+          .post(url)
+          .send({ csv: 'code,description,unit,rate\nJ2,Half a yen,each,12.50', dryRun: true })
+          .expect(201)
+      ).body;
+      expect(refused.errors).toHaveLength(1);
+      expect(parseSorRate('12.500', 3)).toBe(12_500);
+      expect(parseSorRate('1250', 0)).toBe(1250);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('treats codes that differ only by case as the same code', async () => {
+    const f = await fixture();
+    try {
+      const { libraryId, itemId } = await stocked(f);
+      const url = `${sor}/libraries/${libraryId}/items`;
+      await f.manager
+        .post(url)
+        .send(item({ code: 'a101' }))
+        .expect(409);
+      const other = (
+        await f.manager
+          .post(url)
+          .send(item({ code: 'B1' }))
+          .expect(201)
+      ).body;
+      await f.manager
+        .put(`${url}/${other.id}`)
+        .send({ ...item({ code: 'a101' }), version: other.version })
+        .expect(409);
+      // An import matches the existing rate whatever the case, and does not add a second.
+      const report = (
+        await f.manager
+          .post(`${sor}/libraries/${libraryId}/import`)
+          .send({ csv: 'code,description,unit,rate\na101,Replace a tap washer,each,60' })
+          .expect(201)
+      ).body;
+      expect(report).toMatchObject({ created: 0, updated: 1 });
+      const items = (await f.manager.get(`${url}`).expect(200)).body.items;
+      expect(items).toHaveLength(2);
+      expect(items.find(({ id }: { id: string }) => id === itemId).rateMinor).toBe(6000);
+    } finally {
+      await f.cleanup();
+    }
+  });
+});

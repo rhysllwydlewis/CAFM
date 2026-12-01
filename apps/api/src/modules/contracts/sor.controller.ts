@@ -17,6 +17,7 @@ import type { Request } from 'express';
 import { withTenant, type Prisma, type Tx } from '@fmstead/db';
 import {
   adjustedRateMinor,
+  currencyDigits,
   SOR_MAX_ITEMS_PER_LIBRARY,
   sorImportSchema,
   sorItemSchema,
@@ -265,7 +266,12 @@ export class SorController {
       if ((await tx.sorItem.count({ where: { tenantId, libraryId: id } })) >= SOR_MAX_ITEMS_PER_LIBRARY) {
         throw new UnprocessableEntityException(`A schedule can have up to ${SOR_MAX_ITEMS_PER_LIBRARY} rates.`);
       }
-      if (await tx.sorItem.findFirst({ where: { tenantId, libraryId: id, code: input.code }, select: { id: true } })) {
+      if (
+        await tx.sorItem.findFirst({
+          where: { tenantId, libraryId: id, code: { equals: input.code, mode: 'insensitive' } },
+          select: { id: true },
+        })
+      ) {
         throw new ConflictException('That code is already in this schedule.');
       }
       const row = await tx.sorItem.create({
@@ -310,9 +316,11 @@ export class SorController {
       const { tenantId } = auth.membership!;
       const before = await tx.sorItem.findFirst({ where: { tenantId, libraryId: id, id: itemId } });
       if (!before) throw missingItem();
+      // Codes are matched without regard to case, so A101 and a101 can't both be in one schedule.
       if (
-        input.code !== before.code &&
-        (await tx.sorItem.findFirst({ where: { tenantId, libraryId: id, code: input.code } }))
+        await tx.sorItem.findFirst({
+          where: { tenantId, libraryId: id, id: { not: itemId }, code: { equals: input.code, mode: 'insensitive' } },
+        })
       ) {
         throw new ConflictException('That code is already in this schedule.');
       }
@@ -361,8 +369,8 @@ export class SorController {
     const input = parse(sorImportSchema, body);
     return withContractWrite(this.db, req.auth!, 'contracts.manage', async (tx, auth): Promise<SorImportReport> => {
       const { tenantId } = auth.membership!;
-      await loadLibrary(tx, tenantId, id);
-      const { items, errors } = parseSorCsv(input.csv);
+      const library = await loadLibrary(tx, tenantId, id);
+      const { items, errors } = parseSorCsv(input.csv, currencyDigits(library.currency));
       const report: SorImportReport = { created: 0, updated: 0, unchanged: 0, errors, dryRun: input.dryRun };
       if (errors.length) {
         if (input.dryRun) return report;

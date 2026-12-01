@@ -110,8 +110,12 @@ export const adjustedRateMinor = (rateMinor: number, adjustmentBps: number) =>
 /** The columns an import file may have. Code, description, unit and rate are needed. */
 export const SOR_IMPORT_COLUMNS = ['code', 'description', 'unit', 'rate', 'trade', 'category', 'cost_kind'] as const;
 
-/** A rate typed as 48.90 or £1,250 in whole minor units. Null when it is not money or is too large. */
-export const parseSorRate = (value: string) => parseMoneyMinor(value, SOR_MAX_RATE_MINOR);
+/**
+ * A rate typed as 48.90 or £1,250 in whole minor units of a currency with that many decimal places (2 for pounds,
+ * 0 for yen). Null when it is not money or is too large.
+ */
+export const parseSorRate = (value: string, digits = 2) =>
+  parseMoneyMinor(value, Math.min(SOR_MAX_RATE_MINOR, (SOR_MAX_RATE_MINOR / 100) * 10 ** digits), digits);
 
 export interface SorLibraryView {
   id: string;

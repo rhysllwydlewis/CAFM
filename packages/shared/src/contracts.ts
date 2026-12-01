@@ -336,7 +336,7 @@ export interface ContractDetail extends Omit<ContractSummary, 'locationCount'> {
 }
 
 /** The decimal places a currency uses: 2 for pounds, 0 for yen. */
-function currencyDigits(currency: string): number {
+export function currencyDigits(currency: string): number {
   try {
     return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {

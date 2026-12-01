@@ -18,6 +18,8 @@ export async function createApp(rootModule: Type<unknown> = AppModule): Promise<
   // Imports send a CSV file as JSON text (up to 90,000 characters), and JSON escaping can multiply its size
   // by six, so the import routes read bodies up to 600 kB. Every other route keeps the 100 kB default.
   app.use('/api/locations/import', json({ limit: '600kb' }));
+  // A schedule of rates file can be up to 2,000,000 characters, so its import routes read bodies up to 4 MB.
+  app.use('/api/sor/libraries/:id/import', json({ limit: '4mb' }));
   app.use(json({ limit: '100kb' }));
   app.use(cookieParser());
   app.disable('x-powered-by');

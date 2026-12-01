@@ -37,7 +37,7 @@ const ALIASES: Record<string, string> = {
  * Reads a schedule of rates from CSV: a header row with code, description, unit and rate (trade, category and
  * cost_kind are optional). Every problem is reported with its line; nothing is accepted while there are any.
  */
-export function parseSorCsv(csv: string): { items: ParsedItem[]; errors: SorImportReport['errors'] } {
+export function parseSorCsv(csv: string, digits = 2): { items: ParsedItem[]; errors: SorImportReport['errors'] } {
   let parsed;
   try {
     parsed = parseCsv(csv, SOR_IMPORT_MAX_ROWS);
@@ -67,7 +67,7 @@ export function parseSorCsv(csv: string): { items: ParsedItem[]; errors: SorImpo
     const code = cell(row, 'code');
     const description = cell(row, 'description');
     const unit = cell(row, 'unit');
-    const rate = parseSorRate(cell(row, 'rate'));
+    const rate = parseSorRate(cell(row, 'rate'), digits);
     const kind = cell(row, 'cost_kind').toLowerCase() || 'subcontract';
     if (!code || code.length > 40) return problem('The code is needed and can be up to 40 characters.');
     if (!description || description.length > 300)
