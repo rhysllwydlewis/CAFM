@@ -86,8 +86,10 @@ describe('surface temperature factor', () => {
     expect(r.ok && r.value.reliable).toBe(true);
   });
   it('is 1 at the inside temperature and 0 at the outside temperature', () => {
-    expect(temperatureFactor(20, 20, 5).ok && (temperatureFactor(20, 20, 5) as any).value.value).toBeCloseTo(1, 9);
-    expect(temperatureFactor(5, 20, 5).ok && (temperatureFactor(5, 20, 5) as any).value.value).toBeCloseTo(0, 9);
+    const warm = temperatureFactor(20, 20, 5);
+    const cold = temperatureFactor(5, 20, 5);
+    expect(warm.ok && warm.value.value).toBeCloseTo(1, 9);
+    expect(cold.ok && cold.value.value).toBeCloseTo(0, 9);
   });
   it('is flagged unreliable when the temperature difference is small', () => {
     const r = temperatureFactor(16, 18, 14);

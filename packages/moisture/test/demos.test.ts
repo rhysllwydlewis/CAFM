@@ -102,10 +102,8 @@ describe('scenarios', () => {
   it('an unchanged scenario reproduces the measured conditions', () => {
     const { inv, d } = byId('cold-bedroom');
     const r = runScenario(inv, d, noScenario());
-    expect(r.air.status === 'ok' && d.inside.status === 'ok' && r.air.value.dewPoint).toBeCloseTo(
-      (d.inside as any).value.dewPoint,
-      9,
-    );
+    if (r.air.status !== 'ok' || d.inside.status !== 'ok') throw new Error('expected air');
+    expect(r.air.value.dewPoint).toBeCloseTo(d.inside.value.dewPoint, 9);
     for (const s of r.surfaces)
       expect(s.after?.surfaceRelativeHumidity).toBeCloseTo(s.before!.surfaceRelativeHumidity, 9);
   });

@@ -1,0 +1,16 @@
+import type { MetadataRoute } from 'next';
+import { configuredAppUrl } from '@/lib/public-url';
+
+export const dynamic = 'force-dynamic';
+
+export default function robots(): MetadataRoute.Robots {
+  const base = configuredAppUrl();
+  return {
+    rules: {
+      userAgent: '*',
+      allow: '/',
+      disallow: ['/app/', '/api/', '/m/', '/portal/', '/job/', '/asset-qr/', '/location-qr/'],
+    },
+    ...(base ? { sitemap: `${base}/sitemap.xml` } : {}),
+  };
+}

@@ -1,0 +1,513 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  DEMOS,
+  blankInvestigation,
+  derive,
+  explanations as buildExplanations,
+  fixed,
+  interpret,
+  noScenario,
+  parseInvestigation,
+  readingsToCsv,
+  runScenario,
+  serialiseInvestigation,
+  type Scenario,
+} from '@fmstead/moisture';
+import { CondensationLab } from './condensation-lab';
+import { Badge, NumField } from './fields';
+import { HumidityExplainer } from './humidity-explainer';
+import { EvidenceList, ExplanationList } from './insight-panel';
+import { Presentation } from './presentation';
+import { PsychroChart } from './psychro-chart';
+import { PrintSummary } from './print-summary';
+import { ReadingsPanel } from './readings-panel';
+import { RoomScene, type SceneSurface } from './room-scene';
+import { scenarioSentences, WhatIfPanel } from './whatif-panel';
+import { useInvestigation } from './use-investigation';
+import styles from '../tool.module.css';
+
+const TABS = [
+  { id: 'room', label: 'Room' },
+  { id: 'condensation', label: 'Condensation' },
+  { id: 'humidity', label: 'Humidity' },
+  { id: 'whatif', label: 'What if' },
+  { id: 'chart', label: 'Chart' },
+  { id: 'meaning', label: 'What it means' },
+  { id: 'evidence', label: 'Evidence' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+
+function download(name: string, type: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function MoistureTool() {
+  const { investigation, update, replace, storageOk, clearSaved } = useInvestigation();
+  const [tab, setTab] = useState<TabId>('room');
+  const [roomMode, setRoomMode] = useState<'temperature' | 'humidity'>('humidity');
+  const [selectedSurface, setSelectedSurface] = useState<string | null>(null);
+  const [scenario, setScenario] = useState<Scenario>(noScenario);
+  const [view, setView] = useState<'measured' | 'scenario'>('measured');
+  const [presenting, setPresenting] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // Marks that the page's scripts are running, so nothing typed before then is lost (and so tests know when to start).
+  useEffect(() => setReady(true), []);
+
+  const derived = useMemo(() => derive(investigation), [investigation]);
+  const result = useMemo(
+    () => (derived.inside.status === 'ok' ? runScenario(investigation, derived, scenario) : null),
+    [investigation, derived, scenario],
+  );
+  const explanations = useMemo(() => buildExplanations(investigation, derived), [investigation, derived]);
+  const assessments = useMemo(() => interpret(investigation, derived), [investigation, derived]);
+
+  const baseSurfaces: SceneSurface[] = derived.surfaces.map((d) => ({
+    id: d.surface.id,
+    label: d.surface.label,
+    kind: d.surface.kind,
+    temperature: d.surface.temperature,
+    analysis: d.analysis.status === 'ok' ? d.analysis.value : null,
+  }));
+  const scenarioSurfaces: SceneSurface[] | null = result
+    ? derived.surfaces.map((d) => {
+        const r = result.surfaces.find((s) => s.id === d.surface.id);
+        return {
+          id: d.surface.id,
+          label: d.surface.label,
+          kind: d.surface.kind,
+          temperature: d.surface.temperature === null ? null : d.surface.temperature + (r?.deltaTemperature ?? 0),
+          analysis: r?.after ?? null,
+        };
+      })
+    : null;
+  const showingScenario = view === 'scenario' && result !== null && result.air.status === 'ok';
+  const scenarioAir = result && result.air.status === 'ok' ? result.air.value : null;
+  const sceneAir = showingScenario ? scenarioAir : derived.inside.status === 'ok' ? derived.inside.value : null;
+  const sceneSurfaces = showingScenario && scenarioSurfaces ? scenarioSurfaces : baseSurfaces;
+  const outsideTemp = investigation.outside.temperature;
+  const insideTemp = sceneAir ? sceneAir.dryBulb : investigation.inside.temperature;
+
+  const selected = selectedSurface ? derived.surfaces.find((s) => s.surface.id === selectedSurface) : null;
+  const selectedScene = selectedSurface ? sceneSurfaces.find((s) => s.id === selectedSurface) : null;
+
+  const loadDemo = (id: string) => {
+    const demo = DEMOS.find((d) => d.id === id);
+    if (!demo) return;
+    replace(structuredClone(demo.investigation));
+    setScenario(noScenario());
+    setView('measured');
+    setSelectedSurface(null);
+    setConfirmClear(false);
+    setMessage(`Loaded “${demo.title}”. This is illustrative example data.`);
+  };
+
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 2_000_000) return setMessage('That file is too large to be an investigation.');
+    const parsed = parseInvestigation(await file.text());
+    if (!parsed.ok) return setMessage(parsed.error);
+    replace(parsed.value);
+    setScenario(noScenario());
+    setMessage('Investigation loaded.');
+  };
+
+  const slug =
+    (investigation.title || 'investigation')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'investigation';
+
+  if (presenting) {
+    return (
+      <Presentation
+        investigation={investigation}
+        derived={derived}
+        surfaces={baseSurfaces}
+        explanations={explanations}
+        assessments={assessments}
+        scenarioSurfaces={scenarioSurfaces && scenarioAir && scenarioSurfaces ? scenarioSurfaces : null}
+        scenarioAir={
+          scenarioAir ? { temperature: scenarioAir.dryBulb, relativeHumidity: scenarioAir.relativeHumidity } : null
+        }
+        onExit={() => setPresenting(false)}
+      />
+    );
+  }
+
+  return (
+    <div className={styles.toolRoot} id="tool" data-ready={ready}>
+      <div className={styles.toolbar} role="toolbar" aria-label="Investigation">
+        <div className={styles.toolbarGroup}>
+          <label htmlFor="example-select" className={styles.srOnly}>
+            Load an example
+          </label>
+          <select id="example-select" value="" onChange={(e) => e.target.value && loadDemo(e.target.value)}>
+            <option value="">Load an example…</option>
+            {DEMOS.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.title}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="btn primary" onClick={() => setPresenting(true)}>
+            Present to a client
+          </button>
+        </div>
+        <div className={styles.toolbarGroup}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => download(`${slug}.json`, 'application/json', serialiseInvestigation(investigation))}
+          >
+            Export investigation
+          </button>
+          <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+            Import
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => {
+              void importFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => download(`${slug}-readings.csv`, 'text/csv', readingsToCsv(investigation))}
+          >
+            Readings as CSV
+          </button>
+          <button type="button" className="btn" onClick={() => window.print()}>
+            Print summary
+          </button>
+          {confirmClear ? (
+            <>
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() => {
+                  replace(blankInvestigation());
+                  clearSaved();
+                  setScenario(noScenario());
+                  setSelectedSurface(null);
+                  setConfirmClear(false);
+                  setMessage('All readings cleared.');
+                }}
+              >
+                Yes, clear everything
+              </button>
+              <button type="button" className="btn" onClick={() => setConfirmClear(false)}>
+                Keep
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn" onClick={() => setConfirmClear(true)}>
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+      <p className={styles.privacy} role="status">
+        {message ??
+          (storageOk
+            ? 'Everything stays in this browser. Nothing you enter is sent anywhere, and your work is saved here as you go.'
+            : 'Everything stays in this browser. Saving here is switched off in this browser, so use Export to keep your work.')}
+      </p>
+      {investigation.example && (
+        <p className={styles.exampleBanner} role="note">
+          Illustrative example: these readings are made up to show what the tool can do. They are not a real building.
+        </p>
+      )}
+
+      <div className={styles.workspace}>
+        <aside className={styles.sidebar} aria-label="Readings">
+          <details open className={styles.sidebarDetails}>
+            <summary>
+              <h2>Readings</h2>
+            </summary>
+            <p className={styles.fieldHint}>
+              Enter any combination. Blank means no reading, and is never treated as zero. Results appear as you type.
+            </p>
+            <ReadingsPanel
+              investigation={investigation}
+              update={update}
+              derived={derived}
+              selectedSurface={selectedSurface}
+              onSelectSurface={(id) => {
+                setSelectedSurface(id);
+                setTab('room');
+              }}
+            />
+          </details>
+        </aside>
+
+        <div className={styles.stage}>
+          <div role="tablist" aria-label="Views" className={styles.tabs}>
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls={`panel-${t.id}`}
+                tabIndex={tab === t.id ? 0 : -1}
+                onClick={() => setTab(t.id)}
+                onKeyDown={(e) => {
+                  const i = TABS.findIndex((x) => x.id === tab);
+                  const n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null;
+                  if (n === null) return;
+                  const next = TABS[(n + TABS.length) % TABS.length]!;
+                  setTab(next.id);
+                  document.getElementById(`tab-${next.id}`)?.focus();
+                }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {derived.problems.length > 0 && (
+            <ul className={styles.problems} role="alert">
+              {derived.problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
+
+          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className={styles.panel}>
+            {tab === 'room' && (
+              <section aria-labelledby="room-title">
+                <div className={styles.labHead}>
+                  <h2 id="room-title">The room and its surfaces</h2>
+                  <p>
+                    One body of air, five surfaces. The same air meets each surface, so surface temperature alone
+                    decides which are at risk. Select a surface to see why.{' '}
+                    {showingScenario ? <Badge kind="scenario" /> : <Badge kind="measured" />}
+                  </p>
+                  <div className={styles.buttonRow}>
+                    <div className={styles.segment} role="group" aria-label="Colour the surfaces by">
+                      <button
+                        type="button"
+                        aria-pressed={roomMode === 'humidity'}
+                        onClick={() => setRoomMode('humidity')}
+                      >
+                        Surface humidity
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={roomMode === 'temperature'}
+                        onClick={() => setRoomMode('temperature')}
+                      >
+                        Temperature
+                      </button>
+                    </div>
+                    {scenarioAir && (
+                      <div className={styles.segment} role="group" aria-label="Show">
+                        <button type="button" aria-pressed={view === 'measured'} onClick={() => setView('measured')}>
+                          Measured
+                        </button>
+                        <button type="button" aria-pressed={view === 'scenario'} onClick={() => setView('scenario')}>
+                          Scenario
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <RoomScene
+                  air={sceneAir}
+                  insideTemperature={insideTemp}
+                  outsideTemperature={outsideTemp}
+                  surfaces={sceneSurfaces}
+                  mode={roomMode}
+                  selectedId={selectedSurface}
+                  onSelect={setSelectedSurface}
+                  threshold={investigation.threshold}
+                />
+                <ul className={styles.chips} aria-label="Surfaces">
+                  {sceneSurfaces.map((s) => (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        aria-pressed={selectedSurface === s.id}
+                        data-state={
+                          !s.analysis
+                            ? 'none'
+                            : s.analysis.belowDewPoint
+                              ? 'bad'
+                              : s.analysis.atOrAboveThreshold
+                                ? 'warn'
+                                : 'ok'
+                        }
+                        onClick={() => setSelectedSurface(selectedSurface === s.id ? null : s.id)}
+                      >
+                        <span>{s.label}</span>
+                        <small>
+                          {s.temperature === null
+                            ? 'No reading'
+                            : `${fixed(s.temperature, 1)} °C${s.analysis ? `, ${s.analysis.surfaceRelativeHumidity > 100 ? 'above 100' : fixed(s.analysis.surfaceRelativeHumidity, 0)} % RH` : ''}`}
+                        </small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {selected && selectedScene && (
+                  <div className={styles.callout} aria-live="polite">
+                    <h3>{selected.surface.label}</h3>
+                    <NumField
+                      label="Surface temperature"
+                      unit="°C"
+                      value={selected.surface.temperature}
+                      min={-40}
+                      max={60}
+                      step={0.1}
+                      slider
+                      sliderMin={0}
+                      sliderMax={30}
+                      onChange={(temperature) =>
+                        update((i) => ({
+                          ...i,
+                          surfaces: i.surfaces.map((x) => (x.id === selected.surface.id ? { ...x, temperature } : x)),
+                        }))
+                      }
+                    />
+                    {selectedScene.analysis ? (
+                      <>
+                        <dl className={styles.metrics}>
+                          <div>
+                            <dt>Surface relative humidity</dt>
+                            <dd>
+                              {selectedScene.analysis.surfaceRelativeHumidity > 100
+                                ? `above 100 % (${fixed(selectedScene.analysis.surfaceRelativeHumidity, 0)} %)`
+                                : `${fixed(selectedScene.analysis.surfaceRelativeHumidity, 0)} %`}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Surface minus dew point</dt>
+                            <dd>
+                              {selectedScene.analysis.marginToDewPoint >= 0 ? '+' : '−'}
+                              {fixed(Math.abs(selectedScene.analysis.marginToDewPoint), 1)} K
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Coldest it can be without condensation</dt>
+                            <dd>{fixed(selectedScene.analysis.minimumTemperatureToAvoidCondensation, 1)} °C</dd>
+                          </div>
+                          <div>
+                            <dt>Coldest at {fixed(investigation.threshold, 0)} % surface humidity</dt>
+                            <dd>{fixed(selectedScene.analysis.minimumTemperatureForThreshold, 1)} °C</dd>
+                          </div>
+                          <div>
+                            <dt>Most humid the room can be without condensation here</dt>
+                            <dd>{fixed(selectedScene.analysis.maximumRoomRHToAvoidCondensation, 0)} %</dd>
+                          </div>
+                          <div>
+                            <dt>Most humid at {fixed(investigation.threshold, 0)} % surface humidity</dt>
+                            <dd>{fixed(selectedScene.analysis.maximumRoomRHForThreshold, 0)} %</dd>
+                          </div>
+                          {selected.factor.status === 'ok' && (
+                            <div>
+                              <dt>Temperature factor (fRsi)</dt>
+                              <dd>
+                                {fixed(selected.factor.value.value, 2)}
+                                {selected.factor.value.reliable ? '' : ' (unreliable: small temperature difference)'}
+                                {selected.factor.value.critical !== null
+                                  ? `, critical ${fixed(selected.factor.value.critical, 2)}`
+                                  : ''}
+                              </dd>
+                            </div>
+                          )}
+                        </dl>
+                        <p className={styles.verdictLine}>
+                          {selectedScene.analysis.belowDewPoint
+                            ? 'This surface is at or below the dew point of the room air: condensation is possible on it.'
+                            : selectedScene.analysis.atOrAboveThreshold
+                              ? 'No condensation, but the air next to this surface is humid enough to be at or above the screening level.'
+                              : 'This surface is warm enough, in this air, to stay clear of condensation and under the screening level.'}
+                        </p>
+                      </>
+                    ) : (
+                      <p className={styles.fieldHint}>
+                        {selected.analysis.status === 'missing' ? `Needs: ${selected.analysis.needs.join(', ')}.` : ''}
+                      </p>
+                    )}
+                    {selected.factor.status === 'missing' && selected.surface.temperature !== null && (
+                      <p className={styles.fieldHint}>
+                        The temperature factor also needs{' '}
+                        {selected.factor.needs
+                          .filter((n) => !n.includes('temperature') || n.includes('air'))
+                          .join(', ') || 'the air temperatures'}
+                        .
+                      </p>
+                    )}
+                  </div>
+                )}
+                {sceneSurfaces.filter((s, i, all) => all.findIndex((x) => x.kind === s.kind) !== i).length > 0 && (
+                  <p className={styles.fieldHint}>
+                    Extra surfaces of the same kind are listed in the readings and the evidence but drawn once.
+                  </p>
+                )}
+                {showingScenario &&
+                  result &&
+                  scenarioSentences(investigation, derived, scenario, result).map((s) => (
+                    <p key={s} className={styles.scenarioLine}>
+                      {s}
+                    </p>
+                  ))}
+              </section>
+            )}
+            {tab === 'condensation' && <CondensationLab investigation={investigation} derived={derived} />}
+            {tab === 'humidity' && <HumidityExplainer derived={derived} />}
+            {tab === 'whatif' && (
+              <WhatIfPanel
+                investigation={investigation}
+                derived={derived}
+                scenario={scenario}
+                setScenario={setScenario}
+                result={result}
+                view={view}
+                setView={setView}
+              />
+            )}
+            {tab === 'chart' && <PsychroChart derived={derived} scenario={result} />}
+            {tab === 'meaning' && (
+              <section aria-labelledby="meaning-title">
+                <div className={styles.labHead}>
+                  <h2 id="meaning-title">What the numbers mean</h2>
+                  <p>
+                    Each result is explained three ways, from your readings: technically, in practice, and in a sentence
+                    for a client.
+                  </p>
+                </div>
+                <ExplanationList items={explanations} />
+              </section>
+            )}
+            {tab === 'evidence' && <EvidenceList items={assessments} />}
+          </div>
+        </div>
+      </div>
+      <PrintSummary
+        investigation={investigation}
+        derived={derived}
+        explanations={explanations}
+        assessments={assessments}
+      />
+    </div>
+  );
+}

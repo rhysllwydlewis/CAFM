@@ -20,7 +20,7 @@ const actions = `<div class="actions"><a class="btn primary lg big" href="/login
 
 // The site footer: the standard company and legal links, below the closing call to action and on the public pages.
 const footerGroups = [
-  ['Product', [['Screens', '/#screens'], ['Who it is for', '/#who'], ['What sets it apart', '/#apart'], ['Sign in', '/login']]],
+  ['Product', [['Screens', '/#screens'], ['Who it is for', '/#who'], ['What sets it apart', '/#apart'], ['Building Moisture Visualiser', '/tools/building-moisture-visualiser'], ['Sign in', '/login']]],
   ['Company', [['About', '/about'], ['Contact', '/contact'], ['Security', '/security']]],
   ['Legal', [['Privacy notice', '/privacy'], ['Cookies', '/cookies'], ['Terms of service', '/terms'], ['Accessibility', '/accessibility']]],
 ];

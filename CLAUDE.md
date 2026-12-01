@@ -47,6 +47,7 @@ packages/db     Prisma schema (prisma/schema/<module>.prisma), migrations, RLS, 
 packages/shared Zod schemas and types
 packages/ui     Shared components (from design/)
 packages/config-engine  Custom fields, forms, workflows, automation, SLA engine
+packages/moisture       Psychrometric and surface-condensation calculations for the public moisture visualiser
 design/         Tokens, icons, mockups, render tools
 docs/           Plan, ADRs, agent notes and status
 ```
