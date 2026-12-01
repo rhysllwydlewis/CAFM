@@ -66,6 +66,9 @@ model Tenant {
   ppmScheduleAssets          PpmScheduleAsset[]
   complianceTypes            ComplianceType[]
   contracts                  Contract[]
+  contractors                Contractor[]
+  contractorBanking          ContractorBanking[]
+  contractorUsers            ContractorUser[]
   contractLocations          ContractLocation[]
   contractSlas               ContractSla[]
   contractDates              ContractDate[]
@@ -155,6 +158,7 @@ model Membership {
   complianceRequirements ComplianceRequirement[]
   complianceCertificates ComplianceCertificate[]
   ownedContracts         Contract[]              @relation("ContractOwner")
+  contractorUser         ContractorUser?
   checklistItemAnswers   WorkOrderChecklistItem[]
   workOrderSignatures    WorkOrderSignature[]
   mobileMutations        MobileMutation[]

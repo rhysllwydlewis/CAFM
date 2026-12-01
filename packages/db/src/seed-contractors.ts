@@ -1,0 +1,154 @@
+import type { PrismaClient } from '@prisma/client';
+import { seedId } from './ids';
+import { nextNumber } from './numbering';
+
+/**
+ * The demo organisation's contractors: the companies of the contractor directory mockup, one still being onboarded
+ * and one suspended, with Cara Lloyd of the contractor persona working for Sparks Electrical. Bank details are not
+ * seeded: they are kept encrypted by the API.
+ */
+export async function seedContractors(db: PrismaClient): Promise<void> {
+  const slug = 'demo-estates';
+  const tenantId = seedId('tenant:' + slug);
+  const now = new Date();
+
+  const contractors = [
+    {
+      key: 'sparks',
+      name: 'Sparks Electrical Ltd',
+      trades: ['Electrical', 'EICR', 'PAT'],
+      coverage: ['South Wales', 'Bristol'],
+      contact: ['Cara Lloyd', 'cara@sparks.example', '029 2000 1100'],
+      rates: [6200, 9300],
+      terms: 30,
+      preferred: true,
+    },
+    {
+      key: 'severn-gas',
+      name: 'Severn Gas Services',
+      trades: ['Gas', 'Heating'],
+      coverage: ['South Wales', 'South West'],
+      contact: ['Pete Morgan', 'jobs@severngas.example', '0117 400 3300'],
+      rates: [6500, 9800],
+      terms: 30,
+      preferred: true,
+    },
+    {
+      key: 'aquasure',
+      name: 'AquaSure Water Hygiene',
+      trades: ['Legionella', 'Water treatment'],
+      coverage: ['Wales', 'South West'],
+      contact: ['Hannah Bevan', 'office@aquasure.example', '01633 800 800'],
+      rates: [5800, 8700],
+      terms: 30,
+      preferred: false,
+    },
+    {
+      key: 'castle-fire',
+      name: 'Castle Fire & Security',
+      trades: ['Fire alarms', 'Extinguishers', 'Doors'],
+      coverage: ['South Wales'],
+      contact: ['Mo Hassan', 'service@castlefire.example', '029 2000 4400'],
+      rates: [6000, 9000],
+      terms: 45,
+      preferred: false,
+    },
+    {
+      key: 'liftcare',
+      name: 'Liftcare UK',
+      trades: ['Lifts', 'LOLER'],
+      coverage: ['Wales', 'South West'],
+      contact: ['Dan Rees', 'service@liftcare.example', '0117 400 2200'],
+      rates: [6800, 10200],
+      terms: 30,
+      preferred: false,
+    },
+    {
+      key: 'bay-hvac',
+      name: 'Bay HVAC Ltd',
+      trades: ['HVAC', 'F-Gas', 'Chillers'],
+      coverage: ['South Wales'],
+      contact: ['Sian Price', 'jobs@bayhvac.example', '029 2000 5500'],
+      rates: [7200, 10800],
+      terms: 30,
+      preferred: true,
+    },
+    {
+      key: 'dragon-roofing',
+      name: 'Dragon Roofing',
+      trades: ['Roofing', 'Gutters', 'Shutters'],
+      coverage: ['South Wales'],
+      contact: ['Gareth Jones', 'office@dragonroofing.example', '01443 700 700'],
+      rates: [5500, 8200],
+      terms: 30,
+      preferred: false,
+    },
+    {
+      key: 'cleanco',
+      name: 'CleanCo Facilities',
+      trades: ['Cleaning', 'Waste'],
+      coverage: ['Wales'],
+      contact: ['Ruth Evans', 'contracts@cleanco.example', '029 2000 6600'],
+      rates: [2800, 3900],
+      terms: 14,
+      preferred: false,
+    },
+    {
+      key: 'valley-plumbing',
+      name: 'Valley Plumbing',
+      trades: ['Plumbing', 'Drainage'],
+      coverage: ['South Wales'],
+      contact: ['Ian Thomas', 'ian@valleyplumbing.example', '01685 900 900'],
+      rates: [5200, 7800],
+      terms: 30,
+      preferred: false,
+      status: 'suspended',
+    },
+    {
+      key: 'northgate-lighting',
+      name: 'Northgate Lighting',
+      trades: ['Emergency lighting'],
+      coverage: ['South West'],
+      contact: ['Alison Ward', 'hello@northgate.example', '01179 111 222'],
+      rates: [5900, 8800],
+      terms: 30,
+      preferred: false,
+      status: 'onboarding',
+    },
+  ] as const;
+
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+    for (const c of contractors) {
+      const id = seedId(`contractor:${slug}:${c.key}`);
+      const status = 'status' in c ? c.status : 'approved';
+      const data = {
+        name: c.name,
+        status,
+        trades: [...c.trades],
+        coverage: [...c.coverage],
+        contactName: c.contact[0],
+        contactEmail: c.contact[1],
+        contactPhone: c.contact[2],
+        rateDayMinor: c.rates[0],
+        rateOutOfHoursMinor: c.rates[1],
+        paymentTermsDays: c.terms,
+        preferred: c.preferred,
+        approvedAt: status === 'onboarding' ? null : now,
+        suspendedReason: status === 'suspended' ? 'insurance' : null,
+        suspendedAt: status === 'suspended' ? now : null,
+      };
+      const existing = await tx.contractor.findUnique({ where: { id }, select: { id: true } });
+      if (existing) await tx.contractor.update({ where: { id }, data });
+      else
+        await tx.contractor.create({
+          data: { id, tenantId, number: await nextNumber(tx, tenantId, 'contractor'), ...data },
+        });
+    }
+    // The contractor persona works for Sparks Electrical.
+    const membershipId = seedId(`membership:${slug}:contractor`);
+    const contractorId = seedId(`contractor:${slug}:sparks`);
+    await tx.contractorUser.deleteMany({ where: { tenantId, membershipId } });
+    await tx.contractorUser.create({ data: { tenantId, contractorId, membershipId } });
+  });
+}

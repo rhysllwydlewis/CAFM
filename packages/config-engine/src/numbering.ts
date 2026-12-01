@@ -53,4 +53,5 @@ export const DEFAULT_SEQUENCES: Record<string, string> = {
   ppm_schedule: 'PPM-{0000}',
   inspection: 'INS-{0000}',
   contract: 'CON-{0000}',
+  contractor: 'CTR-{0000}',
 };
