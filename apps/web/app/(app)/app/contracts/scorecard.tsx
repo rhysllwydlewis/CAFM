@@ -44,7 +44,8 @@ export function Scorecard({
       : 0;
   // A terminated contract's credits can still be settled, but its KPIs and mechanism are fixed.
   const canEdit = manage && contract.status !== 'terminated';
-  const editable = canEdit && card.status === 'open';
+  // Typing in a figure records what was measured, so it stays open on a terminated contract until the month is final.
+  const editable = manage && card.status === 'open';
 
   return (
     <>
@@ -204,6 +205,13 @@ export function Scorecard({
               </tbody>
             </table>
           </div>
+        )}
+        {card.status === 'open' && card.pendingVisits > 0 && manage && (
+          <p className="card-b sm muted">
+            {card.pendingVisits} planned {card.pendingVisits === 1 ? 'visit is' : 'visits are'} still inside the grace
+            period, so this month can be finalised once {card.pendingVisits === 1 ? 'it is' : 'they are'} done or the
+            grace period has run out.
+          </p>
         )}
         {card.canFinalise && manage && card.results.length > 0 && (
           <div className="card-b stack g2">

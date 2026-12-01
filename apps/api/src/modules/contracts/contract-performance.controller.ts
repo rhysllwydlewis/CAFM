@@ -56,6 +56,14 @@ const missingKpi = () => new NotFoundException({ code: 'contract_kpi_not_found',
 const missingDeduction = () =>
   new NotFoundException({ code: 'contract_deduction_not_found', message: 'Credit not found.' });
 
+/** A month outside the contract's term has nothing to measure, so it can't be typed into or finalised. */
+function assertInTerm(contract: { startsOn: Date; endsOn: Date | null }, period: string) {
+  const { from, to } = periodRange(period);
+  if (to <= dayOf(contract.startsOn) || (contract.endsOn && from > dayOf(contract.endsOn))) {
+    throw new UnprocessableEntityException('That month is outside the term of the contract.');
+  }
+}
+
 function parsePeriod(value: string) {
   const parsed = periodSchema.safeParse(value);
   if (!parsed.success) throw new UnprocessableEntityException('Use a month in the form 2026-10.');
@@ -344,8 +352,10 @@ export class ContractPerformanceController {
     const input = parse(manualValueSchema, body);
     return withContractWrite(this.db, req.auth!, 'contracts.manage', async (tx, auth) => {
       const { tenantId } = auth.membership!;
+      // Typing in a figure records what was measured, so it is still allowed once the contract has been terminated:
+      // the month it ended in may still need finalising.
       const contract = await loadContract(tx, tenantId, id);
-      this.assertOpen(contract.status);
+      assertInTerm(contract, period);
       const kpi = await tx.contractKpi.findFirst({ where: { tenantId, contractId: id, id: kpiId, active: true } });
       if (!kpi) throw missingKpi();
       if (kpi.measure !== 'manual') {
@@ -403,6 +413,7 @@ export class ContractPerformanceController {
       const { tenantId } = auth.membership!;
       const contract = await loadContract(tx, tenantId, id);
       if (contract.status === 'draft') throw new UnprocessableEntityException('Activate the contract first.');
+      assertInTerm(contract, period);
       const day = today();
       if (isAfter(periodRange(period).to, day)) {
         throw new UnprocessableEntityException('A month can only be finalised once it has ended.');

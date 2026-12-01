@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { addDays, addMonths, daysBetween } from './ppm';
+import { addDays, daysBetween } from './ppm';
 
 const uuid = z.string().uuid();
 const shortText = (max: number) => z.string().trim().min(1).max(max);
@@ -279,9 +279,6 @@ export function contractAlertStage(daysLeft: number): string | null {
   const stage = [...CONTRACT_ALERT_DAYS].reverse().find((limit) => daysLeft <= limit);
   return stage === undefined ? null : String(stage);
 }
-
-/** The contract's end date moved on by a renewal term, for the contract to carry on as it was. */
-export const renewedEnd = (endsOn: string, months: number) => addMonths(endsOn, months);
 
 /** How a contract's service levels read when set out for people: "Respond 15 min, attend 1 h, fix 4 h". */
 export function slaSummary(row: Pick<ContractSlaRow, 'respondMinutes' | 'attendMinutes' | 'fixMinutes'>): string {

@@ -858,6 +858,59 @@ describe('measuring faithfully', () => {
   });
 });
 
+describe('terms and terminated contracts', () => {
+  it('refuses a month outside the contract’s term', async () => {
+    const f = await fixture();
+    try {
+      const id = await made(f);
+      const url = `${contracts}/${id}`;
+      const manual = (
+        await f.manager
+          .post(`${url}/kpis`)
+          .send({ name: 'Calls', measure: 'manual', unit: 'percent', target: 90 })
+          .expect(201)
+      ).body;
+      // The contract began 400 days ago, so a month three years back is before it.
+      const early = addMonths(`${thisMonth}-01`, -36).slice(0, 7);
+      await f.manager.post(`${url}/scorecards/${early}/finalise`).send({}).expect(422);
+      await f.manager.put(`${url}/scorecards/${early}/kpis/${manual.id}`).send({ value: 95 }).expect(422);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('still takes a typed figure and finalises the month once the contract has been terminated', async () => {
+    const f = await fixture();
+    try {
+      const id = await made(f);
+      const url = `${contracts}/${id}`;
+      const manual = (
+        await f.manager
+          .post(`${url}/kpis`)
+          .send({ name: 'Calls', measure: 'manual', unit: 'percent', target: 90 })
+          .expect(201)
+      ).body;
+      const current = (await f.manager.get(url).expect(200)).body;
+      await f.manager
+        .put(url)
+        .send({
+          name: current.name,
+          kind: current.kind,
+          counterparty: current.counterparty,
+          startsOn: current.startsOn,
+          endsOn: current.endsOn,
+          version: current.version,
+          status: 'terminated',
+        })
+        .expect(200);
+      await f.manager.put(`${url}/scorecards/${last}/kpis/${manual.id}`).send({ value: 95 }).expect(200);
+      await f.manager.post(`${url}/scorecards/${last}/finalise`).send({}).expect(201);
+    } finally {
+      await f.cleanup();
+    }
+  });
+});
+
 describe('disputing a credit', () => {
   async function proposed(f: Fixture) {
     const id = await made(f);
