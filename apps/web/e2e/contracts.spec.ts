@@ -143,6 +143,8 @@ test('keeps contracts from people who cannot see them', async ({ page }) => {
 });
 
 test('shows the priority names an organisation has chosen, in contracts and in work orders', async ({ page }) => {
+  // It changes a setting for the whole organisation, so it runs once: the desktop and phone runs share one database.
+  test.skip(test.info().project.name !== 'desktop', 'Changes organisation-wide settings');
   await signInAs(page, 'admin');
   await page.goto('/app/admin/terminology');
   const box = page.getByLabel('Your name for P1 Emergency');
