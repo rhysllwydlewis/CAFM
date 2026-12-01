@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient, withTenant } from '@fmstead/db';
 import { addDays, addMonths, localDate } from '@fmstead/shared';
+import { measureKpi } from '../src/modules/contracts/contract-performance';
 import { createTestAccount, createTestTenant, ownerDb, signIn, startApp } from './helpers';
 
 let app: NestExpressApplication;
@@ -738,6 +739,119 @@ describe('finalising a month and its credits', () => {
       // A finalised month's typed figures are fixed.
       await f.manager.put(`${url}/scorecards/${last}/kpis/${manual.id}`).send({ value: 10 }).expect(422);
       await f.finance.post(`${url}/scorecards/${before}/finalise`).send({}).expect(403);
+    } finally {
+      await f.cleanup();
+    }
+  });
+});
+
+describe('measuring faithfully', () => {
+  it('measures every matching job, however many pages it takes', async () => {
+    const f = await fixture();
+    try {
+      const id = await made(f);
+      const ids = await Promise.all([1, 2, 3, 4, 5].map(() => raise(f.manager, f.site.id)));
+      for (const [index, job] of ids.entries()) await setFix(job.id, last, 10, index < 3 ? 9 : 12);
+      const row = await owner.contract.findFirstOrThrow({
+        where: { id },
+        include: { locations: { select: { locationId: true } } },
+      });
+      const result = await withTenant(db, f.tenant.id, (tx) =>
+        measureKpi(tx, row, { measure: 'sla_fix', config: {} }, last, { jobs: new Set(), ranges: [] }, new Date(), 2),
+      );
+      expect(result).toMatchObject({ actual: 60, numerator: 3, denominator: 5 });
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('does not count a job whose clock is stopped as late', async () => {
+    const f = await fixture();
+    try {
+      const id = await made(f);
+      await f.manager.post(`${contracts}/${id}/kpis`).send(kpi()).expect(201);
+      const [paused, ordinary] = await Promise.all([raise(f.manager, f.site.id), raise(f.manager, f.site.id)]);
+      await setFix(paused.id, last, 10, null, {
+        status: 'paused',
+        pauseReason: 'awaiting_access',
+        slaPausedAt: at(last, 9),
+      });
+      await setFix(ordinary.id, last, 10, 9);
+      const card = (await f.manager.get(`${contracts}/${id}/scorecards/${last}`).expect(200)).body;
+      expect(card.results[0]).toMatchObject({ actual: 100, numerator: 1, denominator: 1, failures: [] });
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('waits to finalise a month while a planned visit is still inside its grace period', async () => {
+    const f = await fixture();
+    try {
+      const id = await made(f);
+      const url = `${contracts}/${id}`;
+      const pump = (await f.admin.post('/api/assets').send({ name: 'Pump', locationId: f.site.id }).expect(201)).body;
+      await f.admin
+        .post('/api/ppm/schedules')
+        .send({
+          title: 'Pump check',
+          criticality: 'statutory',
+          discipline: 'Mechanical',
+          frequency: { type: 'calendar', unit: 'month', interval: 1 },
+          mode: 'fixed',
+          startsOn: today,
+          leadDays: 28,
+          durationMinutes: 90,
+          priority: 3,
+          assets: [{ assetId: pump.id }],
+        })
+        .expect(201);
+      await f.admin.post('/api/ppm/generate').send({}).expect(201);
+      const visit = await owner.workOrder.findFirstOrThrow({ where: { tenantId: f.tenant.id, type: 'ppm' } });
+      // The last day of last month, with a long grace period still running.
+      await owner.workOrder.update({
+        where: { id: visit.id },
+        data: { scheduledFor: new Date(`${addDays(`${thisMonth}-01`, -1)}T00:00:00Z`), completedAt: null },
+      });
+      await f.manager
+        .post(`${url}/kpis`)
+        .send(kpi({ name: 'On time', measure: 'ppm_on_time', target: 95, config: { graceDays: 30 } }))
+        .expect(201);
+      const card = (await f.manager.get(`${url}/scorecards/${last}`).expect(200)).body;
+      expect(card).toMatchObject({ canFinalise: false, pendingVisits: 1 });
+      const refused = await f.manager.post(`${url}/scorecards/${last}/finalise`).send({}).expect(422);
+      expect(refused.body.message).toContain('grace period');
+      // Once the visit is done it counts, and the month can be finalised.
+      await owner.workOrder.update({ where: { id: visit.id }, data: { completedAt: at(last, 28) } });
+      expect((await f.manager.get(`${url}/scorecards/${last}`).expect(200)).body).toMatchObject({
+        canFinalise: true,
+        pendingVisits: 0,
+      });
+      await f.manager.post(`${url}/scorecards/${last}/finalise`).send({}).expect(201);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('keeps a finalised month’s targets and outcomes when the KPI is edited afterwards', async () => {
+    const f = await fixture();
+    try {
+      const id = await made(f);
+      const url = `${contracts}/${id}`;
+      const added = (
+        await f.manager
+          .post(`${url}/kpis`)
+          .send(kpi({ name: 'Fix in time', target: 90 }))
+          .expect(201)
+      ).body;
+      const job = await raise(f.manager, f.site.id);
+      await setFix(job.id, last, 10, 12);
+      await f.manager.post(`${url}/scorecards/${last}/finalise`).send({}).expect(201);
+      await f.manager
+        .put(`${url}/kpis/${added.id}`)
+        .send({ name: 'Renamed', measure: 'sla_fix', target: 5, active: false })
+        .expect(200);
+      const [result] = (await f.manager.get(`${url}/scorecards/${last}`).expect(200)).body.results;
+      expect(result).toMatchObject({ name: 'Fix in time', target: 90, comparison: 'at_least', actual: 0, met: false });
     } finally {
       await f.cleanup();
     }

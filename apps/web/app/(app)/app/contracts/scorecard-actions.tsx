@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@fmstead/ui';
 import type { DeductionView } from '@fmstead/shared';
-import { minorToMoney, moneyToMinor } from '@/lib/money';
+import { currencyDigits, minorToMoney, moneyToMinor } from '@/lib/money';
 import { contractMoney } from '@/lib/contracts-format';
 import styles from './contracts.module.css';
 
@@ -145,9 +145,10 @@ export function DeductionActions({
   function resolve(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (outcome === 'reduced') {
-      const minor = moneyToMinor(amount, 2);
+      const digits = currencyDigits(currency);
+      const minor = moneyToMinor(amount, digits);
       if (minor === null || minor >= deduction.amountMinor) {
-        return setProblem(`Enter an amount below ${minorToMoney(deduction.amountMinor)}.`);
+        return setProblem(`Enter an amount below ${minorToMoney(deduction.amountMinor, digits)}.`);
       }
       return void run('resolve', { outcome, amountMinor: minor, note });
     }
