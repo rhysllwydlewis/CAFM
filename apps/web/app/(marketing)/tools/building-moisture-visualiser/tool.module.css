@@ -1927,3 +1927,7 @@
   color: var(--ink);
   line-height: 1.55;
 }
+.preparedBy {
+  width: 100%;
+  max-width: 220px;
+}

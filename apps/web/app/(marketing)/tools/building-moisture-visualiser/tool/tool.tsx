@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEMOS,
   blankInvestigation,
+  buildReport,
   derive,
   explanations as buildExplanations,
   fixed,
@@ -50,8 +51,8 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
-function download(name: string, type: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+function download(name: string, type: string, data: BlobPart) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -76,6 +77,7 @@ export function MoistureTool() {
   const [readingsOpen, setReadingsOpen] = useState(true);
   const [meterUi, setMeterUi] = useState<MeterUi>({ wallId: null, visitId: null });
   const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [preparedBy, setPreparedBy] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   // Marks that the page's scripts are running, so nothing typed before then is lost (and so tests know when to start).
   useEffect(() => setReady(true), []);
@@ -234,6 +236,25 @@ export function MoistureTool() {
       : serialiseInvestigation(investigation);
   };
 
+  const makeReport = (kind: 'technical' | 'client') => {
+    try {
+      const bytes = buildReport({
+        investigation,
+        kind,
+        photos: Object.fromEntries(
+          Object.entries(photos).filter(([id]) => investigation.meter.walls.some((w) => w.id === id)),
+        ),
+        ...(preparedBy.trim() ? { preparedBy: preparedBy.trim() } : {}),
+      });
+      download(`${slug}-${kind}-report.pdf`, 'application/pdf', new Uint8Array(bytes));
+      setMessage(
+        `The ${kind === 'technical' ? 'technical' : 'client'} report was made in your browser and downloaded.`,
+      );
+    } catch {
+      setMessage('The report could not be made. Your readings are unchanged; please try again.');
+    }
+  };
+
   const slug =
     (investigation.title || 'investigation')
       .toLowerCase()
@@ -306,6 +327,26 @@ export function MoistureTool() {
             </button>
             <button type="button" className="btn" onClick={() => window.print()}>
               Print summary
+            </button>
+          </div>
+          <div className={styles.toolbarGroup} role="group" aria-label="Reports">
+            <label htmlFor="prepared-by" className={styles.srOnly}>
+              Prepared by, shown on the reports (optional)
+            </label>
+            <input
+              id="prepared-by"
+              type="text"
+              className={styles.preparedBy}
+              placeholder="Prepared by (optional)"
+              maxLength={80}
+              value={preparedBy}
+              onChange={(e) => setPreparedBy(e.target.value)}
+            />
+            <button type="button" className="btn" onClick={() => makeReport('technical')}>
+              Technical report (PDF)
+            </button>
+            <button type="button" className="btn" onClick={() => makeReport('client')}>
+              Client report (PDF)
             </button>
             {confirmClear ? (
               <>

@@ -162,3 +162,32 @@ for (const width of [320, 768, 1180]) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+for (const [button, name] of [
+  ['Technical report (PDF)', 'technical'],
+  ['Client report (PDF)', 'client'],
+] as const) {
+  test(`the ${name} report downloads as a PDF made in the browser`, async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', (r) => {
+      if (!r.url().startsWith('http://localhost:3000')) requests.push(r.url());
+    });
+    await open(page);
+    await page
+      .getByLabel('Load an example')
+      .selectOption({ label: 'A wall with elevated low-level moisture readings' });
+    await expect(page.getByRole('note').filter({ hasText: 'Illustrative example' })).toBeVisible();
+    await page.getByLabel('Prepared by, shown on the reports (optional)').fill('A. Surveyor');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: button }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(new RegExp(`${name}-report\\.pdf$`));
+    const path = await file.path();
+    const { readFileSync } = await import('node:fs');
+    const bytes = readFileSync(path!);
+    expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(bytes.subarray(-6).toString('latin1')).toBe('%%EOF\n');
+    await expect(page.getByText(/report was made in your browser and downloaded/)).toBeVisible();
+    expect(requests).toEqual([]);
+  });
+}
