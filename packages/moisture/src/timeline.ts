@@ -340,8 +340,15 @@ export function describeTimeline(tl: Timeline, opts: TimelineOptions): string[] 
   );
   if (tl.gaps.length) {
     const longest = tl.gaps.reduce((p, c) => (c.ms > p.ms ? c : p));
+    // Several channels usually stop together, so count the stretches of time rather than every channel's gap.
+    let stretches = 0;
+    let reach = -Infinity;
+    for (const g of tl.gaps) {
+      if (g.start >= reach) stretches += 1;
+      reach = Math.max(reach, g.end);
+    }
     out.push(
-      `${tl.gaps.length} gap${tl.gaps.length === 1 ? '' : 's'} in the record, the longest ${duration(longest.ms)} in “${longest.channel}” from ${clock(longest.start)}.`,
+      `${stretches} gap${stretches === 1 ? '' : 's'} in the record${tl.gaps.length === stretches ? '' : ` (${tl.gaps.length} counting each channel)`}, the longest ${duration(longest.ms)} in “${longest.channel}” from ${clock(longest.start)}.`,
     );
   } else out.push('No gaps were found in the record.');
   if (tl.samples.some((s) => s.insideHumidity !== null)) {

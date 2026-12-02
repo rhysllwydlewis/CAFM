@@ -52,6 +52,20 @@ describe('the timeline from a logger', () => {
     expect(tl.recordedMs).toBe(3 * HOUR + 2 * HOUR); // 0-3 (three intervals) and 9-11 (two intervals)
     expect(tl.coverage).toBeLessThan(50);
   });
+  it('counts channels that stop together as one gap in the summary', () => {
+    const skip = [4, 5, 6, 7, 8];
+    const data: LoggerData = {
+      source: 'x',
+      channels: [
+        channel('a', 'insideTemperature', series(Array(12).fill(18), HOUR, skip)),
+        channel('b', 'insideHumidity', series(Array(12).fill(60), HOUR, skip)),
+      ],
+    };
+    const tl = analyseTimeline(data)!;
+    expect(tl.gaps).toHaveLength(2);
+    const text = describeTimeline(tl, defaultTimelineOptions()).join(' ');
+    expect(text).toContain('1 gap in the record (2 counting each channel)');
+  });
   it('does not join readings across a gap when lining channels up', () => {
     const data: LoggerData = {
       source: 'x',

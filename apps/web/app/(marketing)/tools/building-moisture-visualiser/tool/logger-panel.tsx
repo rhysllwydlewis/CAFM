@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CHANNEL_ROLES,
+  MAX_POINTS_PER_CHANNEL,
   MAX_SURFACES,
   SURFACE_KINDS,
   analyseSurface,
@@ -280,7 +281,7 @@ export function LoggerPanel({
         <div className={styles.importBox}>
           <p>
             A CSV file with a column of times and a column for each reading. You say what each column is, so any logger
-            works. A record can be up to {CHANNEL_ROLES.length > 0 ? '20,000' : ''} readings a channel.
+            works. A record can be up to {MAX_POINTS_PER_CHANNEL.toLocaleString('en-GB')} readings a channel.
           </p>
           <label className={`btn primary ${styles.fileButton}`}>
             Choose a logger file
