@@ -113,7 +113,13 @@ export function LoggerPanel({
     setMessage(null);
     if (file.size > 20_000_000)
       return setMessage('That file is too large. Choose one under 20 MB, or cut it down to the period you want.');
-    const { rows } = parseCsv(await file.text());
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      return setMessage('That file could not be read. Try saving it again from the logger software.');
+    }
+    const { rows } = parseCsv(text);
     if (rows.length < 2) return setMessage('That file has no rows of readings.');
     const first = rows.findIndex((r) =>
       r.some((c) => parseTimestamp(c, 'dmy') !== null || parseTimestamp(c, 'mdy') !== null),
