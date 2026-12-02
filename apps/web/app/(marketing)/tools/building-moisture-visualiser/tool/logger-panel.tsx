@@ -28,6 +28,9 @@ import {
   type Derived,
   type Investigation,
   type SurfaceKind,
+  type TimeBasis,
+  TIME_BASES,
+  forDisplay,
 } from '@fmstead/moisture';
 import { useReducedMotion } from './anim';
 import { Badge, NumField } from './fields';
@@ -42,6 +45,7 @@ interface Pending {
   mapping: ColumnMapping[];
   order: DateOrder;
   certain: boolean;
+  basis: TimeBasis;
 }
 
 const SPEEDS = [
@@ -70,6 +74,9 @@ export function LoggerPanel({
 }) {
   const reduced = useReducedMotion();
   const logger = investigation.logger;
+  // Times are shown the way the file kept them: as written, UTC, or UK clock time with the clock changes applied.
+  const basis = logger.timeBasis ?? 'asWritten';
+  const when = (ms: number) => clock(ms, basis);
   const [pending, setPending] = useState<Pending | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
@@ -165,11 +172,13 @@ export function LoggerPanel({
       mapping,
       order,
       certain,
+      basis: 'asWritten',
     });
   };
 
   const built = useMemo(
-    () => (pending ? buildChannels(pending.rows, pending.headerRow, pending.mapping, pending.order) : null),
+    () =>
+      pending ? buildChannels(pending.rows, pending.headerRow, pending.mapping, pending.order, pending.basis) : null,
     [pending],
   );
 
@@ -230,12 +239,12 @@ export function LoggerPanel({
         inside: air(inv.inside, r.inside),
         outside: air(inv.outside, r.outside),
         surfaces,
-        date: new Date(sample.t).toISOString().slice(0, 10),
+        date: new Date(forDisplay(sample.t, basis)).toISOString().slice(0, 10),
       };
     });
     setConfirmLoad(false);
     setMessage(
-      `Loaded the readings at ${clock(sample.t)} into your investigation. The Room, Condensation, Humidity, What if and Chart views now show that moment.`,
+      `Loaded the readings at ${when(sample.t)} into your investigation. The Room, Condensation, Humidity, What if and Chart views now show that moment.`,
     );
   };
 
@@ -329,7 +338,7 @@ export function LoggerPanel({
         <h2 id="log-title">Logger data</h2>
         <p>
           <Badge kind="measured" /> The readings in the file. <Badge kind="calculated" /> Dew point, water in the air,
-          moisture excess, surface humidity and the periods found. Times are shown as written in the file.
+          moisture excess, surface humidity and the periods found. Times are shown the way the file kept them.
         </p>
       </div>
 
@@ -479,12 +488,27 @@ export function LoggerPanel({
               </p>
             )}
           </div>
+          <div className={styles.field}>
+            <label htmlFor="time-basis">The times in the file are</label>
+            <select
+              id="time-basis"
+              value={pending.basis}
+              onChange={(e) => setPending({ ...pending, basis: e.target.value as TimeBasis })}
+            >
+              {TIME_BASES.map((b) => (
+                <option key={b.basis} value={b.basis}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+            <p className={styles.fieldHint}>{TIME_BASES.find((b) => b.basis === pending.basis)!.note}</p>
+          </div>
           {built.channels.length > 0 && (
             <p className={styles.verdict + ' ' + styles.verdictInfo}>
               {built.channels.length} channel{built.channels.length === 1 ? '' : 's'} from{' '}
               {built.rowsRead.toLocaleString('en-GB')} rows. First reading{' '}
-              {clock(Math.min(...built.channels.map((c) => c.points[0]![0])))}, last{' '}
-              {clock(Math.max(...built.channels.map((c) => c.points[c.points.length - 1]![0])))}.
+              {clock(Math.min(...built.channels.map((c) => c.points[0]![0])), pending.basis)}, last{' '}
+              {clock(Math.max(...built.channels.map((c) => c.points[c.points.length - 1]![0])), pending.basis)}.
             </p>
           )}
           {built.problems.length > 0 && (
@@ -500,7 +524,10 @@ export function LoggerPanel({
               className="btn primary"
               disabled={built.channels.length === 0}
               onClick={() => {
-                update((inv) => ({ ...inv, logger: { source: pending.name, channels: built.channels } }));
+                update((inv) => ({
+                  ...inv,
+                  logger: { source: pending.name, channels: built.channels, timeBasis: pending.basis },
+                }));
                 setPending(null);
                 setIndex(0);
                 setPlaying(false);
@@ -620,10 +647,10 @@ export function LoggerPanel({
                 setPlaying(false);
                 setIndex(Number(e.target.value));
               }}
-              aria-valuetext={clock(sample.t)}
+              aria-valuetext={when(sample.t)}
             />
             <output className={styles.clockReadout} htmlFor="log-scrub">
-              {clock(sample.t)}
+              {when(sample.t)}
             </output>
             <label className={styles.srOnly} htmlFor="log-speed">
               Playback speed
@@ -651,12 +678,12 @@ export function LoggerPanel({
             selectedId={null}
             onSelect={() => undefined}
             threshold={investigation.threshold}
-            label={`The room at ${clock(sample.t)} from the logger readings`}
+            label={`The room at ${when(sample.t)} from the logger readings`}
           />
           <dl className={styles.metrics}>
             <div>
               <dt>Time</dt>
-              <dd>{clock(sample.t)}</dd>
+              <dd>{when(sample.t)}</dd>
             </div>
             {sample.insideTemperature !== null && (
               <div>
@@ -707,7 +734,7 @@ export function LoggerPanel({
             {confirmLoad ? (
               <>
                 <span>
-                  Load the readings at {clock(sample.t)} into your investigation? This replaces the air and surface
+                  Load the readings at {when(sample.t)} into your investigation? This replaces the air and surface
                   readings that are there.
                 </span>
                 <button type="button" className="btn primary" onClick={loadSample}>
@@ -733,6 +760,7 @@ export function LoggerPanel({
             .
           </p>
           <TimeChart
+            basis={basis}
             title="Temperatures"
             unit="°C"
             lines={lines.temps}
@@ -747,6 +775,7 @@ export function LoggerPanel({
           />
           {lines.rh.length > 0 && (
             <TimeChart
+              basis={basis}
               title="Relative humidity"
               unit="%"
               lines={lines.rh}
@@ -763,6 +792,7 @@ export function LoggerPanel({
           )}
           {lines.moisture.length > 0 && (
             <TimeChart
+              basis={basis}
               title="Water in the air"
               unit="g/m³"
               lines={lines.moisture}
@@ -778,6 +808,7 @@ export function LoggerPanel({
           )}
           {lines.surfaceRh.length > 0 && (
             <TimeChart
+              basis={basis}
               title="Surface relative humidity, from the recorded surface temperature"
               unit="%"
               lines={lines.surfaceRh}
@@ -817,8 +848,8 @@ export function LoggerPanel({
                   {tl.gaps.slice(0, 50).map((g, i) => (
                     <tr key={i}>
                       <th scope="row">{g.channel}</th>
-                      <td>{clock(g.start)}</td>
-                      <td>{clock(g.end)}</td>
+                      <td>{when(g.start)}</td>
+                      <td>{when(g.end)}</td>
                       <td>{duration(g.ms)}</td>
                     </tr>
                   ))}

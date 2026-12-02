@@ -10,6 +10,7 @@ import type { Channel, LoggerData } from './logger';
 import { STANDARD_PRESSURE_PA, airState, type AirProperties } from './psychrometrics';
 import { analyseSurface } from './surface';
 import { clock, duration, fixed } from './format';
+import { TIME_BASES, type TimeBasis } from './timezone';
 
 export interface TimelineOptions {
   /** Used when the file has no pressure channel, Pa. */
@@ -88,6 +89,8 @@ export interface SurfaceFinding {
 }
 
 export interface Timeline {
+  /** What the times mean, so they are shown the way the file kept them. */
+  timeBasis: TimeBasis;
   start: number;
   end: number;
   samples: TimelineSample[];
@@ -317,7 +320,7 @@ export function analyseTimeline(data: LoggerData, opts: TimelineOptions = defaul
   }
 
   const notes: string[] = [
-    'Times are shown as they were written in the file: no time zone or daylight saving has been applied.',
+    TIME_BASES.find((b) => b.basis === (data.timeBasis ?? 'asWritten'))!.note,
     'Durations count recorded time only. A gap is not filled or counted, and a reading at one moment is not shown to be a sustained condition.',
   ];
   if (surfacesCh.length === 0)
@@ -330,6 +333,7 @@ export function analyseTimeline(data: LoggerData, opts: TimelineOptions = defaul
     );
 
   return {
+    timeBasis: data.timeBasis ?? 'asWritten',
     start,
     end,
     samples,
@@ -366,7 +370,7 @@ export function sampleIndexAt(tl: Timeline, t: number): number {
 export function describeTimeline(tl: Timeline, opts: TimelineOptions): string[] {
   const out: string[] = [];
   out.push(
-    `The record runs from ${clock(tl.start)} to ${clock(tl.end)}: ${duration(tl.spanMs)}, of which ${duration(tl.recordedMs)} (${fixed(tl.coverage, 0)} %) was recorded.`,
+    `The record runs from ${clock(tl.start, tl.timeBasis)} to ${clock(tl.end, tl.timeBasis)}: ${duration(tl.spanMs)}, of which ${duration(tl.recordedMs)} (${fixed(tl.coverage, 0)} %) was recorded.`,
   );
   if (tl.gaps.length) {
     const longest = tl.gaps.reduce((p, c) => (c.ms > p.ms ? c : p));
@@ -378,7 +382,7 @@ export function describeTimeline(tl: Timeline, opts: TimelineOptions): string[] 
       reach = Math.max(reach, g.end);
     }
     out.push(
-      `${stretches} gap${stretches === 1 ? '' : 's'} in the record${tl.gaps.length === stretches ? '' : ` (${tl.gaps.length} counting each channel)`}, the longest ${duration(longest.ms)} in “${longest.channel}” from ${clock(longest.start)}.`,
+      `${stretches} gap${stretches === 1 ? '' : 's'} in the record${tl.gaps.length === stretches ? '' : ` (${tl.gaps.length} counting each channel)`}, the longest ${duration(longest.ms)} in “${longest.channel}” from ${clock(longest.start, tl.timeBasis)}.`,
     );
   } else out.push('No gaps were found in the record.');
   if (tl.samples.some((s) => s.insideHumidity !== null)) {

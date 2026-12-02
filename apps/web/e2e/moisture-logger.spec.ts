@@ -260,3 +260,26 @@ test('the report uses the humidity level chosen on the logger tab', async ({ pag
   const hex = Buffer.from('at or above 60 %').toString('hex');
   expect(text.replace(/\s/g, '')).toContain(hex);
 });
+
+test('a file kept in UK local time keeps the hour that repeats when the clocks go back', async ({ page }) => {
+  await open(page);
+  await tab(page, 'Logger data');
+  const times = ['00:30', '01:00', '01:30', '01:00', '01:30', '02:00'];
+  const lines = ['Time,Room temp,Room RH', ...times.map((t, i) => `25/10/2026 ${t},${16 + i * 0.2},60`)];
+  await importCsv(page, lines.join('\n'));
+  // Not stated: the repeated times are written over each other, so readings are lost.
+  await expect(page.getByText(/4 channels|2 channels from logger\.csv/)).toHaveCount(0);
+  await expect(page.getByText(/2 channels from 6 rows/)).toBeVisible();
+  await page
+    .getByLabel('The times in the file are')
+    .selectOption({ label: 'UK local time (GMT and British Summer Time)' });
+  await expect(page.getByText(/does not exist/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Import these readings' }).click();
+  await expect(page.getByText('Imported 2 channels from logger.csv.')).toBeVisible();
+  const summary = page.getByRole('list').filter({ hasText: 'The record runs from' });
+  await expect(summary).toContainText('25/10/2026 00:30 to 25/10/2026 02:00');
+  // Six readings half an hour apart across the clock change make two hours, with no gap.
+  await expect(summary).toContainText('2 h');
+  await expect(summary).toContainText('No gaps were found in the record');
+  await expect(page.getByText('The times are UK clock time')).toBeVisible();
+});

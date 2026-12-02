@@ -137,4 +137,24 @@ describe('the reports', () => {
     const text = textOf(buildReport({ investigation: inv, kind: 'technical', created }));
     expect(text).toContain('Logger record');
   });
+  it('draws a map of the measured readings on each wall, with nothing estimated between them', () => {
+    const tech = textOf(buildReport({ investigation: demo('low-level-readings'), kind: 'technical', created }));
+    expect(tech).toContain('Measured readings on South wall');
+    expect(tech).toContain('Nothing is estimated between the circles');
+    expect(tech).toContain('it is not a dry, damp or wet band');
+    const client = textOf(buildReport({ investigation: demo('low-level-readings'), kind: 'client', created }));
+    expect(client).toContain('Measured readings on South wall');
+  });
+  it('maps the latest visit only, and says which visit it is', () => {
+    const text = textOf(buildReport({ investigation: demo('drying-after-leak'), kind: 'technical', created }));
+    expect(text).toContain('Kitchen wall, Week 6');
+    expect(text).not.toContain('Kitchen wall, Week 0, ');
+  });
+  it('maps nothing for a wall with only readings deep in the wall', () => {
+    const inv = demo('low-level-readings');
+    for (const r of inv.meter.readings) r.depthMm = 60;
+    expect(textOf(buildReport({ investigation: inv, kind: 'technical', created }))).not.toContain(
+      'Measured readings on',
+    );
+  });
 });

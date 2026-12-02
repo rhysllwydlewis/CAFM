@@ -13,6 +13,7 @@ import {
   type Channel,
   type LoggerData,
 } from './logger';
+import { isTimeBasis } from './timezone';
 import { METHODS, SCALES, checkReading, type MeterMethod, type MeterReading, type ScaleId } from './meter';
 import type { HumiditySpec } from './psychrometrics';
 import {
@@ -273,7 +274,11 @@ function parseLogger(v: unknown): { ok: true; value: LoggerData } | { ok: false;
     });
   }
   if (total > MAX_TOTAL_POINTS || new Set(channels.map((c) => c.id)).size !== channels.length) return bad;
-  return { ok: true, value: { source: isString(v.source) ? v.source.slice(0, 120) : '', channels } };
+  const timeBasis = isTimeBasis(v.timeBasis) ? v.timeBasis : undefined;
+  return {
+    ok: true,
+    value: { source: isString(v.source) ? v.source.slice(0, 120) : '', channels, ...(timeBasis ? { timeBasis } : {}) },
+  };
 }
 
 /** The photographs in an exported file, by wall id. They are held apart from the record, and only images are accepted. */
