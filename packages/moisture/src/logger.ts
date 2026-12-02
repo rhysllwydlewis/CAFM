@@ -179,7 +179,8 @@ export function guessColumn(header: string): ColumnGuess {
   if (/(date|time|timestamp)/.test(l) && !/(temp|humid|rh)/.test(l))
     return { role: 'timestamp', label: h, fahrenheit: false };
   const outside = /(outside|outdoor|external|\bext\b|\bout\b|weather)/.test(l);
-  const inside = /(inside|indoor|internal|\bint\b|\bin\b|room|ambient|air)/.test(l);
+  // Only a word that names the inside counts against "outside": a header such as "Outside air temperature" has "air" in it too.
+  const inside = /(inside|indoor|internal|\bint\b|room)/.test(l);
   if (/(pressure|\bhpa\b|mbar|millibar)/.test(l)) return { role: 'pressure', label: h, fahrenheit: false };
   if (
     /(surface|surf\b|wall|window|glass|corner|reveal|ceiling|floor|skin|probe)/.test(l) &&
@@ -208,7 +209,8 @@ export interface ImportResult {
   rowsRead: number;
 }
 
-const valid = (role: ChannelRole, v: number): boolean =>
+/** Whether a number is possible for what a channel measures. Anything else is a fault in the logger or the file. */
+export const isValidReading = (role: ChannelRole, v: number): boolean =>
   role === 'pressure'
     ? v >= 500 && v <= 1100
     : role === 'insideHumidity' || role === 'outsideHumidity'
@@ -244,8 +246,9 @@ export function buildChannels(
       const raw = row[c.column] ?? '';
       if (raw.trim() === '') continue;
       let v = parseNumber(raw);
-      if (v !== null && c.fahrenheit) v = ((v - 32) * 5) / 9;
-      if (v === null || !valid(c.role as ChannelRole, v)) {
+      // Only a temperature can be in °F, whatever was ticked before the column was given another meaning.
+      if (v !== null && c.fahrenheit && c.role.endsWith('Temperature')) v = ((v - 32) * 5) / 9;
+      if (v === null || !isValidReading(c.role as ChannelRole, v)) {
         badValue.set(c.column, (badValue.get(c.column) ?? 0) + 1);
         continue;
       }

@@ -85,6 +85,11 @@ export function TimeChart({
   hi += pad;
   const x = (t: number) => L + ((t - start) / Math.max(1, end - start)) * (W - L - R);
   const y = (v: number) => H - B - ((v - lo) / (hi - lo)) * (H - B - T);
+  // A record of a day or two needs the time on its axis; a longer one needs only the date.
+  const tickLabel = (t: number) => {
+    const c = clock(t);
+    return end - start <= 2 * 86400000 ? `${c.slice(0, 5)} ${c.slice(11)}` : c.slice(0, 10);
+  };
   const ticks = Array.from({ length: 5 }, (_, i) => start + ((end - start) * i) / 4);
   const yTicks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
   const label = `${title}: ${lines.map((l) => `${l.label} from ${fixed(Math.min(...l.points.map((p) => p[1])), 1)} to ${fixed(Math.max(...l.points.map((p) => p[1])), 1)} ${unit}`).join('; ')}`;
@@ -136,7 +141,7 @@ export function TimeChart({
             textAnchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}
             className={styles.tick}
           >
-            {clock(t).slice(0, 11)}
+            {tickLabel(t)}
           </text>
         ))}
         <text x="12" y={H / 2} textAnchor="middle" transform={`rotate(-90 12 ${H / 2})`} className={styles.tick}>

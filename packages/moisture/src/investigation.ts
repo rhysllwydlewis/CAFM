@@ -9,6 +9,7 @@ import {
   MAX_POINTS_PER_CHANNEL,
   MAX_TOTAL_POINTS,
   emptyLogger,
+  isValidReading,
   type Channel,
   type LoggerData,
 } from './logger';
@@ -254,7 +255,8 @@ function parseLogger(v: unknown): { ok: true; value: LoggerData } | { ok: false;
         typeof p[1] !== 'number' ||
         !Number.isFinite(p[0]) ||
         !Number.isFinite(p[1]) ||
-        p[0] <= last
+        p[0] <= last ||
+        !isValidReading(c.role as Channel['role'], p[1])
       )
         return bad;
       last = p[0];

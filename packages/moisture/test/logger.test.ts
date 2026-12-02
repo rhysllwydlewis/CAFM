@@ -244,3 +244,32 @@ describe('a file with too many rows', () => {
     expect(parseCsv('t,v\n1,2\n').truncated).toBe(false);
   });
 });
+
+describe('guessing columns from their headers', () => {
+  it('reads an outside air header as outside, not inside', () => {
+    expect(guessColumn('Outside Air Temperature').role).toBe('outsideTemperature');
+    expect(guessColumn('Outdoor air humidity (%)').role).toBe('outsideHumidity');
+    expect(guessColumn('Weather station temp').role).toBe('outsideTemperature');
+  });
+  it('still reads inside headers, and a bare temperature or humidity, as inside', () => {
+    expect(guessColumn('Room Temperature').role).toBe('insideTemperature');
+    expect(guessColumn('Indoor RH %').role).toBe('insideHumidity');
+    expect(guessColumn('Air temperature').role).toBe('insideTemperature');
+    expect(guessColumn('Temperature').role).toBe('insideTemperature');
+  });
+  it('does not convert a humidity column from °F even if it was ticked', () => {
+    const r = buildChannels(
+      [
+        ['t', 'h'],
+        ['03/11/2026 10:00', '60'],
+      ],
+      0,
+      [
+        { column: 0, role: 'timestamp', label: 't', fahrenheit: false },
+        { column: 1, role: 'insideHumidity', label: 'h', fahrenheit: true },
+      ],
+      'dmy',
+    );
+    expect(r.channels[0]!.points[0]![1]).toBe(60);
+  });
+});

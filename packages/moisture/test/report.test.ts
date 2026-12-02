@@ -113,6 +113,7 @@ describe('the reports', () => {
     expect(longDate('2026-11-02')).toBe('2 November 2026');
     expect(longDate('not a date')).toBe('not a date');
     expect(longDate('2026-13-02')).toBe('2026-13-02');
+    expect(longDate('2026-02-31')).toBe('2026-02-31');
   });
   it('uses the humidity level and hypothetical surface the user chose on the screen', () => {
     const inv = demo('logger-week');

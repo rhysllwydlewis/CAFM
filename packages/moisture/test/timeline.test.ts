@@ -125,6 +125,19 @@ describe('the timeline from a logger', () => {
       'Wall was not at or below the dew point of the room air in the 4 h of recorded time that could be compared',
     );
   });
+  it('leaves the air state unknown at 0 % humidity instead of inventing a small value', () => {
+    const data: LoggerData = {
+      source: 'x',
+      channels: [
+        channel('t', 'insideTemperature', series([20, 20, 20])),
+        channel('h', 'insideHumidity', series([60, 0, 60])),
+      ],
+    };
+    const tl = analyseTimeline(data)!;
+    expect(tl.samples[1]!.inside).toBeNull();
+    expect(tl.samples[1]!.insideHumidity).toBe(0);
+    expect(tl.samples[0]!.inside).not.toBeNull();
+  });
   it('does not join readings across a gap when lining channels up', () => {
     const data: LoggerData = {
       source: 'x',
@@ -261,5 +274,19 @@ describe('the example week', () => {
     expect(text).toMatch(/gap/);
     expect(text).toMatch(/this does not show that water formed/);
     expect(text).not.toMatch(/\d+\s?%\s+(certain|likely)/i);
+  });
+});
+
+describe('a saved record with impossible readings', () => {
+  it('is refused when it is loaded, rather than analysed', async () => {
+    const { parseInvestigation, serialiseInvestigation, blankInvestigation } = await import('../src');
+    const inv = blankInvestigation();
+    inv.logger = {
+      source: 'x',
+      channels: [channel('h', 'insideHumidity', series([60, 5000]))],
+    };
+    expect(parseInvestigation(serialiseInvestigation(inv)).ok).toBe(false);
+    inv.logger = { source: 'x', channels: [channel('h', 'insideHumidity', series([60, 61]))] };
+    expect(parseInvestigation(serialiseInvestigation(inv)).ok).toBe(true);
   });
 });

@@ -239,8 +239,9 @@ export function analyseTimeline(data: LoggerData, opts: TimelineOptions = defaul
     const hpa = at(press, t);
     const pressure = hpa === null ? opts.pressurePa : hpa * 100;
     const air = (tc: number | null, rh: number | null) => {
-      if (tc === null || rh === null) return null;
-      const r = airState(tc, { kind: 'relativeHumidity', value: Math.min(100, Math.max(0.1, rh)) }, pressure);
+      // Zero humidity has no dew point, and is not replaced by a small number: the air state is left unknown.
+      if (tc === null || rh === null || rh <= 0) return null;
+      const r = airState(tc, { kind: 'relativeHumidity', value: Math.min(100, rh) }, pressure);
       return r.ok ? r.value : null;
     };
     const inside = air(insideTemperature, insideHumidity);
@@ -397,6 +398,12 @@ export function describeTimeline(tl: Timeline, opts: TimelineOptions): string[] 
           ? `${s.label} was at or below the dew point of the room air for ${duration(s.belowDewPointMs)} of recorded time, in ${s.belowDewPoint.length} period${s.belowDewPoint.length === 1 ? '' : 's'}. Condensation conditions were present then; this does not show that water formed.`
           : `${s.label} was not at or below the dew point of the room air in the ${duration(s.comparedMs)} of recorded time that could be compared.`,
     );
+  }
+  for (const s of tl.surfaces) {
+    if (s.comparedMs > 0 && s.atOrAboveThresholdMs > 0)
+      out.push(
+        `${s.label}: its calculated surface humidity was at or above the ${fixed(opts.surfaceThreshold, 0)} % screening level for ${duration(s.atOrAboveThresholdMs)} of recorded time. That is a screening level, not a measurement of mould or damp.`,
+      );
   }
   if (tl.hypothetical)
     out.push(

@@ -52,7 +52,9 @@ export function longDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;
   const month = MONTHS[Number(m[2]) - 1];
-  return month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
+  const real = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  // A date that does not exist (31 February) is shown as it was written, not as a date it is not.
+  return month && real.getUTCDate() === Number(m[3]) ? `${Number(m[3])} ${month} ${m[1]}` : iso;
 }
 
 const PAIRS: Array<[string, string]> = [
