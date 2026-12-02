@@ -272,7 +272,7 @@ test('every painted picture and texture the steps use is served, and none is mis
   expect([...painted.values()].filter((status) => status !== 200)).toEqual([]);
 });
 
-test('the Mechanisms pictures load their photographic sky and textures', async ({ page }) => {
+test('the Mechanisms pictures load their painted sections', async ({ page }) => {
   const seen = new Map<string, number>();
   page.on('response', (r) => {
     const path = r
@@ -284,9 +284,14 @@ test('the Mechanisms pictures load their photographic sky and textures', async (
   await page.addInitScript(() => localStorage.setItem('fmstead-moisture-view', 'full'));
   await open(page);
   await page.getByRole('tab', { name: 'Mechanisms', exact: true }).click();
-  for (const file of ['sky', 'tex-brick', 'tex-soil']) {
-    await expect.poll(() => seen.get(`/moisture/${file}.webp`)).toBe(200);
-  }
+  await expect.poll(() => seen.get('/moisture/section-standard.webp')).toBe(200);
+  // Each different layout has its own section: a suspended timber floor, and a roof.
+  const picker = page.getByRole('group', { name: 'Choose a mechanism' });
+  await picker.getByRole('button', { name: /Subfloor/ }).click();
+  await expect.poll(() => seen.get('/moisture/section-subfloor.webp')).toBe(200);
+  await picker.getByRole('button', { name: /roof leak/i }).click();
+  await expect.poll(() => seen.get('/moisture/section-roof.webp')).toBe(200);
+  expect([...seen.values()].filter((status) => status !== 200)).toEqual([]);
 });
 
 test('the page declares a share picture that is served', async ({ page, request }) => {
@@ -297,4 +302,49 @@ test('the page declares a share picture that is served', async ({ page, request 
   const response = await request.get('/moisture/og.jpg');
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('image/jpeg');
+});
+
+test('the Mechanisms pictures can be shown in a modern cavity wall, with the layers a surveyor expects', async ({
+  page,
+}) => {
+  const seen = new Map<string, number>();
+  page.on('response', (r) => {
+    const path = r
+      .url()
+      .replace(/^https?:\/\/[^/]+/, '')
+      .split('?')[0]!;
+    if (path.startsWith('/moisture/')) seen.set(path, r.status());
+  });
+  await page.addInitScript(() => localStorage.setItem('fmstead-moisture-view', 'full'));
+  await open(page);
+  await page.getByRole('tab', { name: 'Mechanisms', exact: true }).click();
+  const wall = page.getByRole('group', { name: 'Wall construction' });
+  await expect(wall.getByRole('button', { name: 'Traditional solid wall' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('svg[data-image]').first()).toHaveAttribute('aria-label', /traditional solid brick wall/);
+  await wall.getByRole('button', { name: 'Modern cavity wall' }).click();
+  await expect(wall.getByRole('button', { name: 'Modern cavity wall' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('svg[data-image]').first()).toHaveAttribute('aria-label', /modern cavity wall/);
+  await expect.poll(() => seen.get('/moisture/section-standard-cavity.webp')).toBe(200);
+  // A suspended timber floor and a lean-to roof each have a cavity version too.
+  const picker = page.getByRole('group', { name: 'Choose a mechanism' });
+  await picker.getByRole('button', { name: /Subfloor/ }).click();
+  await expect.poll(() => seen.get('/moisture/section-subfloor-cavity.webp')).toBe(200);
+  await picker.getByRole('button', { name: /roof leak/i }).click();
+  await expect.poll(() => seen.get('/moisture/section-roof-cavity.webp')).toBe(200);
+  // A retained-ground wall is shown solid, and says so.
+  await picker.getByRole('button', { name: /Lateral moisture/ }).click();
+  await expect(page.getByText('retained-ground wall, which is shown solid')).toBeVisible();
+  expect([...seen.values()].filter((status) => status !== 200)).toEqual([]);
+});
+
+test('interstitial condensation always shows the wall in layers, whichever wall is chosen', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('fmstead-moisture-view', 'full'));
+  await open(page);
+  await page.getByRole('tab', { name: 'Mechanisms', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Choose a mechanism' })
+    .getByRole('button', { name: /Interstitial condensation/ })
+    .click();
+  await expect(page.locator('svg[data-image]').first()).toHaveAttribute('aria-label', /modern cavity wall/);
+  await expect(page.getByText('always shows a cavity wall')).toBeVisible();
 });

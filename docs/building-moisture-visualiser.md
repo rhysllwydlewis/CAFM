@@ -55,7 +55,7 @@ The engine is checked against published saturation pressures (−10 °C to 50 °
 
 ## Pictures
 
-The Simple view's air, glass, room, leak, rain and ground scenes, the sky, brick, soil, slate and timber in the Mechanisms pictures, the meter's wall and the page's share image are generated **photographs**, made with Higgsfield's image API, in natural colours.
+The Simple view's air, glass, room, leak, rain and ground scenes, the painted sections behind the Mechanisms pictures, the meter's brick wall and the page's share image are generated **photographs**, made with Higgsfield's image API, in natural colours.
 
 **They have to be right.** This is a damp tool, and a surveyor who sees damp that does not look like damp stops trusting the rest. An earlier set was stylised in the site's blue-teal palette, and it was judged wrong picture by picture: a leak that looked like a tap, a stain like smoke, rain wetting a wall with no defect, rising damp that was blue-black. So a picture is accepted only if it passes these checks, and is regenerated if it does not:
 
@@ -65,15 +65,28 @@ The Simple view's air, glass, room, leak, rain and ground scenes, the sky, brick
 - **Everything has a cause.** The warm wall is warm because a radiator is on it; the radiator has its valve and pipes.
 - **Nothing implies more than the tool says.** The Simple view still labels every picture an illustration, and it does not claim a picture diagnoses anything.
 
-**Models.** Scenes and the misted edit are from Grok Image 2.0 (`POST /xai/grok-imagine-image-2.0`, 2K, about 0.08 USD each); Qwen Image 3 and Recraft V4.1 Pro were tried, and Grok was the most reliably photographic. Textures are asked for as flat, evenly lit and tileable, then blended at the edges so they repeat without a visible seam.
+**Models.** Scenes and the misted edit are from Grok Image 2.0 (`POST /xai/grok-imagine-image-2.0`, 2K, about 0.08 USD each); Qwen Image 3 and Recraft V4.1 Pro were tried, and Grok was the most reliably photographic. The brick texture is asked for as flat, evenly lit and tileable, then blended at the edges so it repeats without a visible seam.
 
-**Files** are WebP in `apps/web/public/moisture/` (under 1 MB in all), plus `og.jpg`, served from the site's own origin. A scene draws the photograph (`Plate` in `scene-kit.tsx`, an `<image>` for the glass, or an `<image>` pattern for a texture) and darkens it a little, so the live parts drawn over it stay clear: molecules, drops, rain and every label and number, which come from the engine. The pins and cards are placed on the photographed landmarks, so a new picture means moving them. The photographs are hidden from assistive technology and each scene's label says what is shown.
+**The Mechanisms sections** (`section-*.webp`) are repainted from the diagrams the scenes are built on, so everything a scene draws still lines up. Each scene's coordinates are turned into a flat colour reference (sky, soil, brick, plaster, slab, and so on), uploaded (`POST /files/generate-upload-url`) and passed to the edit model as `image_urls`, with a prompt that says what each colour is and to keep every boundary where it is. There are six layouts, and three of them (the standard wall, the suspended timber floor and the lean-to roof) also have a **modern cavity wall** version, chosen with a "Traditional solid wall / Modern cavity wall" switch above the picture: the retained-ground and basement walls are shown solid only, and interstitial condensation, which is about a wall's layers, always shows the cavity wall. The solid version is a traditional (pre-1920s) one-brick wall; the cavity version is a modern wall. A technical viewer must find them believable, so each is built as real UK construction and checked against this list:
+
+- a mass concrete strip footing wider than the wall, below ground (a concrete trench fill under the cavity wall)
+- for the cavity wall: a facing-brick outer leaf, an empty air gap with wall ties, an insulation board against the inner leaf, an aircrete blockwork inner leaf with a plaster skin, and a DPC with a cavity tray, with the cavity filled below it
+- a bituminous damp-proof course (DPC) in the wall just above ground level, which the "bridged DPC" scene's red barrier sits on
+- a slab on a damp-proof membrane (DPM) on hardcore, with the membrane lapped to the DPC
+- a suspended timber floor with floorboards on joists over a ventilated void, a sleeper wall, an oversite slab, and an airbrick *above* the outside ground (not below it, as the scene first had it)
+- a lean-to roof of slates on rafters with a plaster ceiling and a gutter at the eaves
+- no concrete slab above timber joists, no green plaster, no features that cannot exist
+- **layers at their real thickness.** The reference diagrams are drawn at one scale from real dimensions, so a 12.5 mm plasterboard or plaster skin is a thin line beside a 102.5 mm brick or a 100 mm block, not the same width. In the solid wall, 100 scene units are 215 mm (the one-brick wall); in the cavity wall they are 316 mm (brick 102.5, air gap 25, insulation 75, block 100, plasterboard 12.5). The slab is 100 mm on a 150 mm hardcore bed, the floor insulation 75 mm, the strip footing 450 mm wide and the trench fill 600 mm. The model drifts from a reference, so each painted plate is measured afterwards and remapped so the wall faces sit at x = 330 and x = 430, the floor top at y = 300 (basement 400) and the DPC at y 296 to 302, which is where the scenes draw. Three things are not to scale and are said so: the DPC is thicker than a real 1 to 2 mm membrane so it can be seen, the footing's depth below ground is shortened to fit the frame, and the lean-to is narrower than a real extension. The suspended-floor plates (both walls) are the earlier repaints, whose layers are only approximately in proportion.
+
+The scenes draw only what changes over a section: the defect, the water, the vapour and the labels.
+
+**Files** are WebP in `apps/web/public/moisture/` (about 1.3 MB in all), plus `og.jpg`, served from the site's own origin. A scene draws the photograph (`Plate` in `scene-kit.tsx`, an `<image>` for the glass, or an `<image>` pattern for a texture) and darkens it a little, so the live parts drawn over it stay clear: molecules, drops, rain and every label and number, which come from the engine. The pins and cards are placed on the photographed landmarks, so a new picture means moving them. The photographs are hidden from assistive technology and each scene's label says what is shown.
 
 **Saved images.** "Save this view as an image" draws an SVG from a data URL, which cannot load files, so the exporter puts each photograph inside the SVG as data first (`inlineImages` in `save-image.ts`).
 
 **Making more.** A request is a `POST` to the model's endpoint, then polling its `status_url`; only successful requests are charged, `POST /estimate/<endpoint>` gives the price first, and the files are kept for seven days, so download them at once. Look at each result against the checks above before using it. Ask for no text, no logos and no people.
 
-**Provenance.** These are AI-generated images of made-up rooms and walls, not photographs of a real building or a real defect, and the Simple view's tag says so ("AI-generated illustration, not a real building"). The Mechanisms pictures are diagrams: a section through a wall with a photographic sky and materials, and they are labelled as illustrations.
+**Provenance.** These are AI-generated images of made-up rooms and walls, not photographs of a real building or a real defect, and the Simple view's tag says so ("AI-generated illustration, not a real building"). The Mechanisms pictures are painted cutaway sections, not photographs, and are labelled as illustrations.
 
 ## What if
 

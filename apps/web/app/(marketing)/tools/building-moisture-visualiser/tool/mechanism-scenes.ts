@@ -684,8 +684,9 @@ export const MECHANISMS: Mechanism[] = [
       { id: 'noMembrane', label: 'No damp-proof membrane', on: true },
     ],
     scene: (on) => [
+      // The outside ground is lower than the floor, so the airbrick in the wall sits above it and at the height of the void.
       { t: 'rect', x: 0, y: 400, w: 800, h: 60, tone: 'ground' },
-      { t: 'rect', x: 0, y: 300, w: 330, h: 160, tone: 'ground' },
+      { t: 'rect', x: 0, y: 372, w: 330, h: 88, tone: 'ground' },
       { t: 'rect', x: 330, y: 80, w: 100, h: 300, tone: 'masonry' },
       { t: 'rect', x: 436, y: 330, w: 360, h: 10, tone: 'finish', label: 'Floorboards' },
       {

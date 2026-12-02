@@ -46,11 +46,48 @@ const FLOW_COLOUR: Partial<Record<Tone, string>> = {
   cold: 'var(--petrol-400)',
 };
 
-function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boolean }) {
+/**
+ * The painted section behind each mechanism. Each is the same simple diagram the scene is built on, repainted as a
+ * realistic cutaway of a traditional UK solid brick wall (a strip footing wider than the wall, a damp-proof course just
+ * above ground, a slab on a damp-proof membrane on hardcore, or a suspended timber floor over a ventilated void), so
+ * everything the scene draws still lines up with it. The scene adds only what changes: the defect, the water, the
+ * vapour and the labels.
+ */
+const PLATE_FOR: Record<string, string> = {
+  condensation: 'standard',
+  thermalBridge: 'standard',
+  penetrating: 'standard',
+  groundMoisture: 'standard',
+  bridgedDpc: 'standard',
+  rainwaterGoods: 'standard',
+  roofLeak: 'roof',
+  plumbing: 'standard',
+  lateral: 'lateral',
+  basement: 'basement',
+  salts: 'standard',
+  interstitial: 'standard',
+  construction: 'standard',
+  trapped: 'standard',
+  subfloor: 'subfloor',
+  residual: 'standard',
+};
+
+/** The layouts that also have a modern cavity-wall version. The retained-ground and basement walls are shown solid only. */
+const HAS_CAVITY = new Set(['standard', 'subfloor', 'roof']);
+
+/** Which section a scene is drawn on. Interstitial condensation is about a wall's layers, so it always shows the cavity wall. */
+function plateFor(id: string, wall: 'solid' | 'cavity'): string {
+  const layout = PLATE_FOR[id] ?? 'standard';
+  const cavity = id === 'interstitial' || wall === 'cavity';
+  return cavity && HAS_CAVITY.has(layout) ? `${layout}-cavity` : layout;
+}
+
+/** What the painted section already shows, so a scene's own flat shape for it is not drawn on top. */
+const IN_THE_PLATE: Tone[] = ['ground', 'masonry', 'plaster', 'finish', 'slate', 'insul', 'timber'];
+
+function Scene({ els, label, reduced, plate }: { els: El[]; label: string; reduced: boolean; plate: string }) {
   const u = useId().replace(/[^a-zA-Z0-9]/g, '');
   const fill = (name: string) => `url(#${u}${name})`;
-  const sky = els.some((e) => e.t === 'rect' && e.tone === 'masonry' && e.x === 330);
-  const room = els.some((e) => e.t === 'rect' && e.x >= 430 && e.y === 300 && e.w >= 300);
   const arrows = Object.keys(FLOW_COLOUR) as Tone[];
   return (
     <svg data-image={label} viewBox="0 0 800 460" className={styles.mechSvg} role="img" aria-label={label}>
@@ -65,16 +102,10 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
           {stop(0, 'graphite-600')}
           {stop(1, 'graphite-800')}
         </linearGradient>
-        <pattern id={`${u}t-soil`} width="330" height="330" patternUnits="userSpaceOnUse">
-          <image href="/moisture/tex-soil.webp" width="330" height="330" />
-        </pattern>
         <linearGradient id={`${u}m-masonry`} x1="0" x2="1" y1="0" y2="0">
           {stop(0, 'graphite-600')}
           {stop(1, 'graphite-700')}
         </linearGradient>
-        <pattern id={`${u}t-brick`} width="200" height="200" patternUnits="userSpaceOnUse">
-          <image href="/moisture/tex-brick.webp" width="200" height="200" />
-        </pattern>
         <linearGradient id={`${u}m-plaster`} x1="0" x2="1" y1="0" y2="0">
           {stop(0, 'graphite-300')}
           {stop(1, 'graphite-200')}
@@ -87,28 +118,14 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
           {stop(0, 'graphite-500')}
           {stop(1, 'graphite-700')}
         </linearGradient>
-        <pattern id={`${u}t-slate`} width="150" height="150" patternUnits="userSpaceOnUse">
-          <image href="/moisture/tex-slate.webp" width="150" height="150" />
-        </pattern>
         <linearGradient id={`${u}m-insul`} x1="0" x2="1" y1="0" y2="0">
           {stop(0, 'amber-100', 0.95)}
           {stop(1, 'amber-100', 0.75)}
         </linearGradient>
-        <pattern id={`${u}t-insul`} width="14" height="14" patternUnits="userSpaceOnUse">
-          <path
-            d="M0 4Q3.5 0 7 4T14 4M0 11Q3.5 7 7 11T14 11"
-            fill="none"
-            style={{ stroke: 'var(--amber-600)', strokeOpacity: 0.45 }}
-            strokeWidth="1.1"
-          />
-        </pattern>
         <linearGradient id={`${u}m-timber`} x1="0" x2="0" y1="0" y2="1">
           {stop(0, 'amber-600')}
           {stop(1, 'amber-700')}
         </linearGradient>
-        <pattern id={`${u}t-grain`} width="170" height="170" patternUnits="userSpaceOnUse">
-          <image href="/moisture/tex-timber.webp" width="170" height="170" />
-        </pattern>
         <linearGradient id={`${u}m-steel`} x1="0" x2="1" y1="0" y2="0">
           {stop(0, 'graphite-500')}
           {stop(0.35, 'graphite-100')}
@@ -163,36 +180,21 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
         ))}
       </defs>
       <rect width="800" height="460" fill={fill('bg')} />
-      {/* The setting. Where a scene has the usual ground to the left of the wall and a floor to its right, they get a
-          sky and a lit room, so the picture reads as a building and not as shapes on black. */}
-      {sky && (
-        <g aria-hidden="true">
-          {/* A real overcast sky, a little dimmed so the labels stay clear. */}
-          <image href="/moisture/sky.webp" x="0" y="0" width="430" height="460" preserveAspectRatio="xMidYMid slice" />
-          <rect x="0" y="0" width="430" height="460" style={{ fill: 'var(--graphite-950)', opacity: 0.45 }} />
-          {/* The wall's footing, in the ground beneath it, so the wall does not hang in the dark. */}
-          {room && els.some((e) => e.t === 'rect' && e.tone === 'ground' && e.x === 0 && e.y === 300) && (
-            <>
-              <rect x="326" y="300" width="108" height="160" fill={fill('t-soil')} />
-              <rect x="326" y="300" width="108" height="160" style={{ fill: 'var(--graphite-950)', opacity: 0.35 }} />
-            </>
-          )}
-        </g>
-      )}
-      {room && (
-        <g aria-hidden="true">
-          <rect x="430" y="0" width="370" height="300" fill={fill('room')} />
-          <ellipse cx="620" cy="200" rx="230" ry="130" fill={`url(#${u}-warm)`} opacity="0.35" />
-          <rect x="430" y="0" width="370" height="70" fill={fill('shadeV')} />
-          <rect x="430" y="284" width="370" height="16" fill="var(--graphite-700)" />
-          <rect x="430" y="284" width="370" height="2" fill="#fff" opacity="0.14" />
-          <rect x="430" y="314" width="370" height="146" fill={fill('t-soil')} />
-          <rect x="430" y="314" width="370" height="146" style={{ fill: 'var(--graphite-950)', opacity: 0.35 }} />
-        </g>
-      )}
+      {/* The painted section. It is drawn at the scene's own size, so every boundary is where the scene expects it. */}
+      <image
+        href={`/moisture/section-${plate}.webp`}
+        x="0"
+        y="0"
+        width="800"
+        height="460"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      />
+      <rect width="800" height="460" style={{ fill: 'var(--graphite-950)', opacity: 0.1 }} />
       {els.map((e, i) => {
         switch (e.t) {
           case 'rect': {
+            if (IN_THE_PLATE.includes(e.tone)) return null;
             const materials: Tone[] = [
               'ground',
               'masonry',
@@ -213,18 +215,6 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
                 : materials.includes(e.tone)
                   ? fill(`m-${e.tone}`)
                   : 'var(--graphite-0)';
-            const texture =
-              e.tone === 'ground'
-                ? fill('t-soil')
-                : e.tone === 'masonry'
-                  ? fill('t-brick')
-                  : e.tone === 'slate'
-                    ? fill('t-slate')
-                    : e.tone === 'insul'
-                      ? fill('t-insul')
-                      : e.tone === 'timber'
-                        ? fill('t-grain')
-                        : null;
             const glows = e.tone === 'defect' || e.tone === 'cold';
             const slab = e.w >= e.h;
             return (
@@ -242,7 +232,6 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
                   />
                 )}
                 <rect x={e.x} y={e.y} width={e.w} height={e.h} rx="2" fill={base} />
-                {texture && <rect x={e.x} y={e.y} width={e.w} height={e.h} rx="2" fill={texture} />}
                 {e.tone === 'water' && (
                   <rect x={e.x} y={e.y} width={e.w} height={Math.min(3, e.h)} fill="#fff" opacity="0.3" />
                 )}
@@ -264,6 +253,7 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
             );
           }
           case 'path': {
+            if (!e.flow && e.tone && IN_THE_PLATE.includes(e.tone)) return null;
             const colour = FLOW_COLOUR[e.tone ?? 'water'];
             const width = e.width ?? 3;
             return (
@@ -460,6 +450,9 @@ export function Mechanisms({ assessments }: { assessments: Assessment[] }) {
   const reduced = useReducedMotion();
   const [id, setId] = useState(MECHANISMS[0]!.id);
   const mech: Mechanism = MECHANISMS.find((m) => m.id === id) ?? MECHANISMS[0]!;
+  const [wall, setWall] = useState<'solid' | 'cavity'>('solid');
+  const plate = plateFor(mech.id, wall);
+  const cavityWall = plate.endsWith('-cavity');
   const [on, setOn] = useState<Record<string, Record<string, boolean>>>({});
   const state = Object.fromEntries(mech.switches.map((s) => [s.id, on[mech.id]?.[s.id] ?? s.on]));
   // On a narrow screen the picture scrolls sideways. It opens with the wall and the room in view, not the empty sky.
@@ -494,6 +487,22 @@ export function Mechanisms({ assessments }: { assessments: Assessment[] }) {
       <div className={styles.mechStage}>
         <div>
           <h3>{mech.title}</h3>
+          <div className={styles.buttonRow}>
+            <div className={styles.segment} role="group" aria-label="Wall construction">
+              <button type="button" aria-pressed={wall === 'solid'} onClick={() => setWall('solid')}>
+                Traditional solid wall
+              </button>
+              <button type="button" aria-pressed={wall === 'cavity'} onClick={() => setWall('cavity')}>
+                Modern cavity wall
+              </button>
+            </div>
+          </div>
+          {mech.id === 'interstitial' && wall === 'solid' && (
+            <p className={styles.fieldHint}>This one is about a wall's layers, so it always shows a cavity wall.</p>
+          )}
+          {!HAS_CAVITY.has(PLATE_FOR[mech.id] ?? 'standard') && wall === 'cavity' && (
+            <p className={styles.fieldHint}>This picture is a retained-ground wall, which is shown solid.</p>
+          )}
           <div
             ref={frame}
             className={styles.mechFrame}
@@ -501,8 +510,9 @@ export function Mechanisms({ assessments }: { assessments: Assessment[] }) {
           >
             <Scene
               els={mech.scene(state)}
-              label={`${mech.title}: ${mech.blurb} ${mech.switches.map((s) => `${s.label}: ${state[s.id] ? 'on' : 'off'}`).join('. ')}`}
+              label={`${mech.title}, in a ${cavityWall ? 'modern cavity wall' : 'traditional solid brick wall'}: ${mech.blurb} ${mech.switches.map((s) => `${s.label}: ${state[s.id] ? 'on' : 'off'}`).join('. ')}`}
               reduced={reduced}
+              plate={plate}
             />
           </div>
           <p className={styles.scrollHint}>Drag sideways to see all of it.</p>
