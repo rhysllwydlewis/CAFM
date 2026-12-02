@@ -12,3 +12,5 @@ export * from './materials';
 export * from './meter';
 export * from './wall';
 export * from './meter-evidence';
+export * from './logger';
+export * from './timeline';
