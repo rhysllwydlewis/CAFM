@@ -8,7 +8,7 @@ import { explanations as explain } from './explain';
 import { clock, fixed } from './format';
 import { HUMIDITY_KINDS, type Investigation } from './investigation';
 import { interpret, STATUS_LABELS, type Assessment } from './interpret';
-import { interpretReading, SCALES } from './meter';
+import { interpretReading, screeningFor, SCALES } from './meter';
 import { PdfBuilder, jpegFromDataUrl, type ChartSeries, type PdfChart, type RGB } from './pdf';
 import {
   analyseTimeline,
@@ -17,7 +17,8 @@ import {
   splitAtGaps,
   type TimelineOptions,
 } from './timeline';
-import { OBSERVATIONS } from './wall';
+import { TIME_BASES } from './timezone';
+import { OBSERVATIONS, seriesKey, seriesOf, usableReadings } from './wall';
 
 export type ReportKind = 'technical' | 'client';
 
@@ -137,8 +138,8 @@ function loggerCharts(inv: Investigation, options: TimelineOptions): { charts: P
         seriesFor(c, { colour: colours[i % colours.length]!, dash: dashes[i % dashes.length] }),
       ),
       bands,
-      formatX: clock,
-      summary: `Temperatures from ${clock(tl.start)} to ${clock(tl.end)}. Hatched bands are gaps in the record; lines stop at a gap.`,
+      formatX: (v: number) => clock(v, tl.timeBasis),
+      summary: `Temperatures from ${clock(tl.start, tl.timeBasis)} to ${clock(tl.end, tl.timeBasis)}. Hatched bands are gaps in the record; lines stop at a gap.`,
     });
   }
   const humid = [...pick(['insideHumidity']), ...pick(['outsideHumidity'])];
@@ -151,7 +152,7 @@ function loggerCharts(inv: Investigation, options: TimelineOptions): { charts: P
       ),
       bands,
       level: { value: options.roomRhThreshold, label: `Level counted: ${fixed(options.roomRhThreshold, 0)} %` },
-      formatX: clock,
+      formatX: (v: number) => clock(v, tl.timeBasis),
       summary: 'Relative humidity of the air. The dashed level is one chosen for counting time, not a standard.',
     });
   }
@@ -177,6 +178,74 @@ function evidence(pdf: PdfBuilder, a: Assessment, kind: ReportKind) {
   list('Against, or not supported', a.against);
   list('Cannot be concluded from these readings', a.cannotConclude);
   list('Next steps', a.next);
+}
+
+const PETROL: RGB = [0.31, 0.6, 0.65];
+const AMBER_RGB: RGB = [0.79, 0.52, 0.06];
+const RED_RGB: RGB = [0.82, 0.24, 0.24];
+const GREEN_RGB: RGB = [0.12, 0.56, 0.33];
+const mixRgb = (a: RGB, b: RGB, t: number): RGB => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+
+/** The same colouring as the wall map on screen: readings compared with each other, or split at a published level. */
+function readingRgb(value: number, min: number, max: number, screening: number | null): RGB {
+  if (screening !== null) return value >= screening ? RED_RGB : GREEN_RGB;
+  const p = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0.5;
+  return p < 0.5 ? mixRgb(PETROL, AMBER_RGB, p * 2) : mixRgb(AMBER_RGB, RED_RGB, (p - 0.5) * 2);
+}
+
+const SURFACE_READING_MM = 30;
+const MAX_MAPS_PER_WALL = 3;
+
+/** One map for each series on a wall, at the latest visit that has surface readings of it. */
+function wallMaps(inv: Investigation, wallId: string) {
+  const m = inv.meter;
+  const wall = m.walls.find((w) => w.id === wallId);
+  if (!wall) return [];
+  const all = usableReadings(m).filter((r) => r.wallId === wallId && (r.depthMm ?? 0) <= SURFACE_READING_MM);
+  const maps: Array<{
+    widthMm: number;
+    heightMm: number;
+    points: Array<{ xMm: number; yMm: number; label: string; colour: RGB }>;
+    caption: string;
+  }> = [];
+  for (const series of seriesOf(all).slice(0, MAX_MAPS_PER_WALL)) {
+    const ofSeries = all.filter((r) => seriesKey(r) === series.key);
+    // The latest by date, the same order the interpretation uses, whatever order the visits were entered in.
+    const visit = [...m.visits]
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+      .reverse()
+      .find((v) => ofSeries.some((r) => r.visitId === v.id));
+    if (!visit) continue;
+    const now = ofSeries.filter((r) => r.visitId === visit.id);
+    const values = ofSeries.map((r) => r.value);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    // A published level applies to a material, so it is used only when every reading on the map is on that one material.
+    const materials = new Set(now.map((r) => r.material));
+    const screening = materials.size === 1 ? (screeningFor(series.scale, [...materials][0]!)?.level ?? null) : null;
+    const scale = SCALES.find((s) => s.id === series.scale);
+    maps.push({
+      widthMm: wall.widthMm,
+      heightMm: wall.heightMm,
+      points: now.map((r) => ({
+        xMm: r.xMm,
+        yMm: r.yMm,
+        label: fixed(r.value, Math.abs(r.value) >= 100 ? 0 : 1).replace(/\.0$/, ''),
+        colour: readingRgb(r.value, min, max, screening),
+      })),
+      caption:
+        `Measured readings on ${wall.name}, ${visit.label}, ${scale?.label ?? series.scale}, drawn where they were taken. ` +
+        (screening !== null
+          ? `Red is at or above the published level for this quantity (${screening} ${scale?.unit ?? ''}), green is below it. `
+          : `Colour compares these readings with each other, from the lowest (petrol) to the highest (red) on this wall and scale: it is not a dry, damp or wet band. ${materials.size > 1 ? 'The readings are on more than one material, so no published level is applied. ' : ''}`) +
+        'Nothing is estimated between the circles.',
+    });
+  }
+  return maps;
 }
 
 /** Builds the report and returns the PDF file's bytes. */
@@ -363,6 +432,7 @@ export function buildReport(input: ReportInput): Uint8Array {
         rows,
         technical ? [2, 3, 2, 3, 2, 4] : [2, 3, 2, 3, 2],
       );
+      for (const map of wallMaps(inv, wall.id)) pdf.wallMap(map);
       if (readings.length > 150)
         pdf.paragraph(
           `The first 150 of ${readings.length} readings on this wall are listed. The full set is in the raw data export.`,
@@ -387,7 +457,7 @@ export function buildReport(input: ReportInput): Uint8Array {
   if (logger) {
     pdf.heading('Logger record');
     pdf.paragraph(
-      `${inv.logger.source ? `From ${inv.logger.source}. ` : ''}Times are shown as written in the file. Gaps are not filled and are not counted as time.`,
+      `${inv.logger.source ? `From ${inv.logger.source}. ` : ''}${TIME_BASES.find((b) => b.basis === (inv.logger.timeBasis ?? 'asWritten'))!.note} Gaps are not filled and are not counted as time.`,
     );
     if (technical || logger.lines.length) pdf.bullets(logger.lines);
     pdf.paragraph(

@@ -5,6 +5,7 @@
  */
 import type { SurfaceKind } from './investigation';
 import { TEMPERATURE_LIMITS } from './psychrometrics';
+import { ukLocalToInstants, type TimeBasis } from './timezone';
 
 export type ChannelRole =
   'insideTemperature' | 'insideHumidity' | 'outsideTemperature' | 'outsideHumidity' | 'surfaceTemperature' | 'pressure';
@@ -32,6 +33,8 @@ export interface Channel {
 export interface LoggerData {
   source: string;
   channels: Channel[];
+  /** What the times mean. Absent means as written. Points hold moments: for UK local time the clock change is already applied. */
+  timeBasis?: TimeBasis;
 }
 
 export const emptyLogger = (): LoggerData => ({ source: '', channels: [] });
@@ -223,6 +226,7 @@ export function buildChannels(
   headerRow: number,
   mapping: ColumnMapping[],
   order: DateOrder,
+  basis: TimeBasis = 'asWritten',
 ): ImportResult {
   const problems: string[] = [];
   const time = mapping.find((c) => c.role === 'timestamp');
@@ -235,13 +239,31 @@ export function buildChannels(
   const series = new Map<number, Map<number, number>>();
   for (const c of data) series.set(c.column, new Map());
   let badTime = 0;
+  let missingHour = 0;
+  let lastInstant = Number.NEGATIVE_INFINITY;
+  let lastWritten: number | null = null;
   const badValue = new Map<number, number>();
   for (const row of body) {
-    const t = parseTimestamp(row[time.column] ?? '', order);
-    if (t === null) {
+    const written = parseTimestamp(row[time.column] ?? '', order);
+    if (written === null) {
       badTime++;
       continue;
     }
+    let t = written;
+    if (basis === 'ukLocal') {
+      // One clock time can be two moments (the hour repeated in October) or none (the hour missing in March). Rows are in
+      // the order they were logged, so a repeated time takes its second moment when the first has just been used.
+      const options = ukLocalToInstants(written);
+      if (options.length === 0) {
+        missingHour++;
+        continue;
+      }
+      // The same clock time again straight after itself is a duplicate row, not the clocks going back: it is the same moment.
+      t =
+        written === lastWritten ? lastInstant : (options.find((o) => o > lastInstant) ?? options[options.length - 1]!);
+    }
+    lastInstant = t;
+    lastWritten = written;
     for (const c of data) {
       const raw = row[c.column] ?? '';
       if (raw.trim() === '') continue;
@@ -256,6 +278,10 @@ export function buildChannels(
     }
   }
   if (badTime) problems.push(`${badTime} row${badTime === 1 ? '' : 's'} left out because the time could not be read.`);
+  if (missingHour)
+    problems.push(
+      `${missingHour} row${missingHour === 1 ? '' : 's'} left out because that UK clock time does not exist: the clocks went forward and skipped it. Check that the file is in UK local time.`,
+    );
   const channels: Channel[] = [];
   let total = 0;
   for (const c of data) {

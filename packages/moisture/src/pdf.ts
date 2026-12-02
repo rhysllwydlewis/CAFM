@@ -604,6 +604,62 @@ export class PdfBuilder {
     this.paragraph(chart.summary, { size: 9, colour: MUTED });
   }
 
+  /**
+   * A wall seen from the front, drawn to scale, with each measured reading as a circle at the place it was taken. Only
+   * measurements are drawn: nothing is estimated between them.
+   */
+  wallMap(map: {
+    widthMm: number;
+    heightMm: number;
+    points: Array<{ xMm: number; yMm: number; label: string; colour: RGB }>;
+    caption: string;
+  }) {
+    const scale = Math.min(CONTENT_W / map.widthMm, 250 / map.heightMm, 0.45);
+    const w = map.widthMm * scale;
+    const h = map.heightMm * scale;
+    const gutter = 34; // room for the height scale on the left
+    const height = h + 40;
+    this.ensure(height + 36);
+    const left = MARGIN + gutter;
+    const top = this.y + 6;
+    this.rect(left, top, w, h, [0.96, 0.97, 0.98], LINE);
+    // A light grid every metre, so positions can be read off.
+    for (let mm = 1000; mm < map.widthMm; mm += 1000)
+      this.line(left + mm * scale, top, left + mm * scale, top + h, [0.88, 0.9, 0.92], 0.4);
+    for (let mm = 1000; mm < map.heightMm; mm += 1000)
+      this.line(left, top + h - mm * scale, left + w, top + h - mm * scale, [0.88, 0.9, 0.92], 0.4);
+    const mmLabel = (text: string, x: number, y: number, anchor: 'start' | 'end' | 'middle') => {
+      const t = toWinAnsiText(text);
+      const tw = textWidth(t, 8);
+      this.text(anchor === 'end' ? x - tw : anchor === 'middle' ? x - tw / 2 : x, y, t, 8, 'regular', MUTED);
+    };
+    mmLabel('0', left, top + h + 12, 'start');
+    mmLabel(`${map.widthMm} mm`, left + w, top + h + 12, 'end');
+    mmLabel('0', left - 4, top + h, 'end');
+    mmLabel(`${map.heightMm} mm`, left - 4, top + 8, 'end');
+    for (const p of map.points) {
+      const cx = left + Math.min(map.widthMm, Math.max(0, p.xMm)) * scale;
+      const cy = top + h - Math.min(map.heightMm, Math.max(0, p.yMm)) * scale;
+      this.page.ops.push(
+        `${rgb(p.colour)} rg ${rgb([1, 1, 1])} RG 1.2 w ${num(cx + 9)} ${num(PAGE_H - cy)} m ${[
+          [cx + 9, PAGE_H - cy + 4.97, cx + 4.97, PAGE_H - cy + 9, cx, PAGE_H - cy + 9],
+          [cx - 4.97, PAGE_H - cy + 9, cx - 9, PAGE_H - cy + 4.97, cx - 9, PAGE_H - cy],
+          [cx - 9, PAGE_H - cy - 4.97, cx - 4.97, PAGE_H - cy - 9, cx, PAGE_H - cy - 9],
+          [cx + 4.97, PAGE_H - cy - 9, cx + 9, PAGE_H - cy - 4.97, cx + 9, PAGE_H - cy],
+        ]
+          .map((c) => `${c.map(num).join(' ')} c`)
+          .join(' ')} B`,
+      );
+      const label = toWinAnsiText(p.label);
+      const lw = textWidth(label, 7.5, 'bold');
+      // White on a dark circle, near-black on a light one, so the number can always be read.
+      const light = 0.299 * p.colour[0] + 0.587 * p.colour[1] + 0.114 * p.colour[2] > 0.62;
+      this.text(cx - lw / 2, cy + 2.6, label, 7.5, 'bold', light ? [0.1, 0.12, 0.15] : [1, 1, 1]);
+    }
+    this.y = top + h + 20;
+    this.paragraph(map.caption, { size: 9, colour: MUTED });
+  }
+
   // ---- output ----
   finish(): Uint8Array {
     const total = this.pages.length;

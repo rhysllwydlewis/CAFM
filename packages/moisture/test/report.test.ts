@@ -137,4 +137,51 @@ describe('the reports', () => {
     const text = textOf(buildReport({ investigation: inv, kind: 'technical', created }));
     expect(text).toContain('Logger record');
   });
+  it('draws a map of the measured readings on each wall, with nothing estimated between them', () => {
+    const tech = textOf(buildReport({ investigation: demo('low-level-readings'), kind: 'technical', created }));
+    expect(tech).toContain('Measured readings on South wall');
+    expect(tech).toContain('Nothing is estimated between the circles');
+    expect(tech).toContain('it is not a dry, damp or wet band');
+    const client = textOf(buildReport({ investigation: demo('low-level-readings'), kind: 'client', created }));
+    expect(client).toContain('Measured readings on South wall');
+  });
+  it('maps the latest visit only, and says which visit it is', () => {
+    const text = textOf(buildReport({ investigation: demo('drying-after-leak'), kind: 'technical', created }));
+    expect(text).toContain('Kitchen wall, Week 6');
+    expect(text).not.toContain('Kitchen wall, Week 0, ');
+  });
+  it('maps nothing for a wall with only readings deep in the wall', () => {
+    const inv = demo('low-level-readings');
+    for (const r of inv.meter.readings) r.depthMm = 60;
+    expect(textOf(buildReport({ investigation: inv, kind: 'technical', created }))).not.toContain(
+      'Measured readings on',
+    );
+  });
+  it('maps the latest visit by date even when visits were entered out of order', () => {
+    const inv = demo('drying-after-leak');
+    inv.meter.visits.reverse();
+    const text = textOf(buildReport({ investigation: inv, kind: 'technical', created }));
+    expect(text).toContain('Kitchen wall, Week 6');
+  });
+  it('applies a published level only when every reading on the map is on the material it is published for', () => {
+    const inv = demo('low-level-readings');
+    const wall = inv.meter.walls[0]!;
+    const visit = inv.meter.visits[0]!;
+    const base = {
+      wallId: wall.id,
+      visitId: visit.id,
+      depthMm: null,
+      method: 'hygrometer' as const,
+      scale: 'insituRH' as const,
+      instrument: '',
+      note: '',
+    };
+    inv.meter.readings = [
+      { ...base, id: 'a', xMm: 500, yMm: 500, value: 80, material: 'concrete' as const },
+      { ...base, id: 'b', xMm: 1500, yMm: 500, value: 60, material: 'brick' as const },
+    ];
+    const text = textOf(buildReport({ investigation: inv, kind: 'technical', created }));
+    expect(text).toContain('more than one material, so no published level is applied');
+    expect(text).not.toContain('is at or above the published level');
+  });
 });

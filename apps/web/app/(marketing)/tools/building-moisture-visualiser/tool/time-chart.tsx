@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useMemo } from 'react';
-import { clock, fixed, splitAtGaps } from '@fmstead/moisture';
+import { clock, fixed, splitAtGaps, type TimeBasis } from '@fmstead/moisture';
 import styles from '../tool.module.css';
 
 export interface ChartLine {
@@ -56,6 +56,7 @@ export function TimeChart({
   onCursor,
   levels = [],
   yFloor,
+  basis = 'asWritten',
 }: {
   title: string;
   unit: string;
@@ -68,6 +69,8 @@ export function TimeChart({
   /** Horizontal reference lines, such as a screening level the user chose. */
   levels?: Array<{ value: number; label: string }>;
   yFloor?: number;
+  /** What the times mean, so the axis shows them the way the file kept them. */
+  basis?: TimeBasis;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   // Each line is drawn in runs that stop at a gap, so it never crosses missing readings.
@@ -87,7 +90,7 @@ export function TimeChart({
   const y = (v: number) => H - B - ((v - lo) / (hi - lo)) * (H - B - T);
   // A record of a day or two needs the time on its axis; a longer one needs only the date.
   const tickLabel = (t: number) => {
-    const c = clock(t);
+    const c = clock(t, basis);
     return end - start <= 2 * 86400000 ? `${c.slice(0, 5)} ${c.slice(11)}` : c.slice(0, 10);
   };
   const ticks = Array.from({ length: 5 }, (_, i) => start + ((end - start) * i) / 4);
