@@ -546,7 +546,6 @@
 .halo[data-reduced='true'],
 .flow[data-reduced='true'] path,
 .mote[data-reduced='true'],
-.jarDot[data-reduced='true'],
 .coolPath[data-reduced='true'] {
   animation: none;
 }
@@ -773,7 +772,7 @@
 /* Humidity jars */
 .jars {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
   gap: var(--space-4);
   margin: var(--space-4) 0;
 }
@@ -783,40 +782,36 @@
 }
 .jar svg {
   width: 100%;
-  max-width: 230px;
+  max-width: 250px;
   height: auto;
 }
-.jarGlass {
-  fill: rgb(255 255 255 / 0.03);
-  stroke: var(--ink-faint);
-  stroke-width: 2;
+.jarMolecule {
+  animation: jarBob 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
 }
-.jarFill {
-  fill: var(--petrol-600);
-  opacity: 0.55;
-}
-.jarDot {
-  fill: var(--petrol-100);
-  animation: twinkle 3s ease-in-out infinite;
-}
-@keyframes twinkle {
+@keyframes jarBob {
   50% {
-    opacity: 0.35;
+    transform: translateY(-3px);
   }
+}
+.scaleCapacity {
+  display: inline-block;
+  width: 26px;
+  height: 0;
+  margin-right: var(--space-2);
+  border-top: 2px dashed var(--amber-500);
+  vertical-align: middle;
 }
 .capacityLine {
   stroke: var(--amber-500);
   stroke-width: 2;
   stroke-dasharray: 6 4;
 }
-.jarText {
-  fill: var(--amber-100);
-  font-size: 10px;
-}
 .jarValue {
   fill: var(--ink);
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 36px;
+  font-weight: 700;
 }
 
 /* Tables */
@@ -1332,7 +1327,7 @@
   .halo,
   .flow path,
   .mote,
-  .jarDot,
+  .jarMolecule,
   .coolPath {
     animation: none;
   }
@@ -1814,7 +1809,7 @@
   color: var(--ink-muted);
   font-size: 14px;
 }
-.timeChart > svg {
+.timeChartFrame > svg {
   display: block;
   width: 100%;
   height: auto;
@@ -2404,5 +2399,54 @@
   }
   .simpleLine {
     font-size: 16px;
+  }
+}
+
+/* Diagrams with type in them stay big enough to read on a phone: they keep a minimum width and scroll sideways inside
+   their own frame, rather than being squeezed until the labels are a few pixels high. */
+.sceneInner {
+  position: relative;
+}
+@media (max-width: 760px) {
+  .sceneFrame,
+  .chartFrame {
+    overflow-x: auto;
+  }
+  .sceneInner {
+    min-width: 720px;
+  }
+  .chartSvg {
+    min-width: 760px;
+  }
+  .labFrame,
+  .mapFrame {
+    overflow-x: auto;
+  }
+  .mapSvg {
+    min-width: 640px;
+  }
+  .timeChartFrame {
+    overflow-x: auto;
+  }
+  .timeChartFrame > svg {
+    min-width: 680px;
+  }
+  .labSvg {
+    min-width: 600px;
+  }
+}
+.labFrame {
+  min-width: 0;
+}
+
+.scrollHint {
+  display: none;
+  margin: var(--space-1) 0 0;
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .scrollHint {
+    display: block;
   }
 }

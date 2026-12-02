@@ -10,7 +10,7 @@ import {
   type Investigation,
 } from '@fmstead/moisture';
 import { useReducedMotion, useTween } from './anim';
-import { Badge, SliderField } from './fields';
+import { Badge, SliderField, scrollable } from './fields';
 import { temperatureColour } from './scales';
 import styles from '../tool.module.css';
 
@@ -131,172 +131,189 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
             </p>
           ) : (
             <>
-              <svg
-                data-image="Air meeting a surface"
-                viewBox="0 0 700 300"
-                className={styles.labSvg}
-                role="img"
-                aria-label={`Air at ${fixed(t, 1)} degrees and ${rh} percent humidity meeting a surface at ${fixed(ts, 1)} degrees. ${saturated ? 'The surface is below the dew point.' : 'The surface is above the dew point.'}`}
+              <div
+                className={styles.labFrame}
+                {...scrollable('Air meeting a surface, scrolls sideways on a narrow screen')}
               >
-                <rect width="590" height="300" fill="var(--graphite-900)" />
-                {bands.map((b, i) => {
-                  const w = 480 / BANDS;
-                  const wet = Math.min(1, b.rh / 100);
-                  return (
-                    <g key={i}>
-                      <rect
-                        x={20 + i * w}
-                        y="30"
-                        width={w + 0.5}
-                        height="200"
-                        fill={temperatureColour(b.temp, 5, 30)}
-                        opacity="0.5"
-                      />
-                      <rect
-                        x={20 + i * w}
-                        y="30"
-                        width={w + 0.5}
-                        height="200"
-                        fill="var(--petrol-100)"
-                        opacity={wet * wet * 0.55}
-                        className={styles.band}
-                      />
-                      <text x={20 + i * w + w / 2} y="252" className={styles.bandText} textAnchor="middle">
-                        {b.rh >= 100 ? '100 %' : `${fixed(b.rh, 0)} %`}
-                      </text>
-                      <text x={20 + i * w + w / 2} y="268" className={styles.bandSub} textAnchor="middle">
-                        {fixed(b.temp, 1)}°
-                      </text>
-                    </g>
-                  );
-                })}
-                {/* Vapour drifting toward the surface (illustrative) */}
-                {Array.from({ length: 26 }, (_, i) => (
-                  <circle
-                    key={i}
-                    cx={30 + ((i * 37) % 460)}
-                    cy={45 + ((i * 53) % 170)}
-                    r="2.5"
-                    className={styles.mote}
-                    data-reduced={reduced}
-                    style={{ animationDelay: `${(i % 7) * 0.5}s` }}
-                  />
-                ))}
-                {crossing !== null && (
-                  <g>
-                    <line
-                      x1={20 + crossing * 480}
-                      x2={20 + crossing * 480}
-                      y1="22"
-                      y2="232"
-                      className={styles.dewLine}
-                    />
-                    <text
-                      x={20 + crossing * 480 + (crossing > 0.5 ? -6 : 6)}
-                      y="16"
-                      textAnchor={crossing > 0.5 ? 'end' : 'start'}
-                      className={styles.dewLabel}
-                    >
-                      Dew point reached: the air here is saturated
-                    </text>
-                  </g>
-                )}
-                {/* The surface */}
-                <rect x="500" y="30" width="70" height="200" fill={temperatureColour(ts, 5, 30)} />
-                <text x="535" y="130" className={styles.sceneValue} textAnchor="middle" transform="rotate(-90 535 130)">
-                  Surface {fixed(ts, 1)} °C
-                </text>
-                {saturated &&
-                  Array.from({ length: 8 }, (_, i) => (
-                    <path
+                <svg
+                  data-image="Air meeting a surface"
+                  viewBox="0 0 700 300"
+                  className={styles.labSvg}
+                  role="img"
+                  aria-label={`Air at ${fixed(t, 1)} degrees and ${rh} percent humidity meeting a surface at ${fixed(ts, 1)} degrees. ${saturated ? 'The surface is below the dew point.' : 'The surface is above the dew point.'}`}
+                >
+                  <rect width="590" height="300" fill="var(--graphite-900)" />
+                  {bands.map((b, i) => {
+                    const w = 480 / BANDS;
+                    const wet = Math.min(1, b.rh / 100);
+                    return (
+                      <g key={i}>
+                        <rect
+                          x={20 + i * w}
+                          y="30"
+                          width={w + 0.5}
+                          height="200"
+                          fill={temperatureColour(b.temp, 5, 30)}
+                          opacity="0.5"
+                        />
+                        <rect
+                          x={20 + i * w}
+                          y="30"
+                          width={w + 0.5}
+                          height="200"
+                          fill="var(--petrol-100)"
+                          opacity={wet * wet * 0.55}
+                          className={styles.band}
+                        />
+                        <text x={20 + i * w + w / 2} y="252" className={styles.bandText} textAnchor="middle">
+                          {b.rh >= 100 ? '100 %' : `${fixed(b.rh, 0)} %`}
+                        </text>
+                        <text x={20 + i * w + w / 2} y="268" className={styles.bandSub} textAnchor="middle">
+                          {fixed(b.temp, 1)}°
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {/* Vapour drifting toward the surface (illustrative) */}
+                  {Array.from({ length: 26 }, (_, i) => (
+                    <circle
                       key={i}
-                      d={`M495 ${48 + i * 24} c3 -4 6 -2 6 2 c0 4 -3 6 -6 4 c-3 -2 -3 -4 0 -6z`}
-                      className={styles.drop}
+                      cx={30 + ((i * 37) % 460)}
+                      cy={45 + ((i * 53) % 170)}
+                      r="2.5"
+                      className={styles.mote}
                       data-reduced={reduced}
-                      style={{ animationDelay: `${i * 0.35}s` }}
+                      style={{ animationDelay: `${(i % 7) * 0.5}s` }}
                     />
                   ))}
-                <text x="20" y="22" className={styles.sceneSub}>
-                  Room air
-                </text>
-                <text x="570" y="22" textAnchor="end" className={styles.sceneSub}>
-                  Cold surface
-                </text>
-              </svg>
-
-              <svg
-                data-image="Saturation vapour pressure"
-                viewBox="0 0 420 300"
-                className={styles.labSvg}
-                role="img"
-                aria-label="Saturation vapour pressure against temperature, with this air's water vapour pressure marked"
-              >
-                <rect width="420" height="300" fill="var(--graphite-900)" />
-                <path d={path} className={styles.curve} />
-                <text x="270" y="60" className={styles.curveLabel}>
-                  Most vapour the air can hold
-                </text>
-                {/* Axes */}
-                <line x1="50" y1="250" x2="390" y2="250" className={styles.axis} />
-                <line x1="50" y1="30" x2="50" y2="250" className={styles.axis} />
-                {[0, 10, 20, 30].map((x) => (
-                  <text key={x} x={gx(x)} y="268" textAnchor="middle" className={styles.tick}>
-                    {x}
+                  {crossing !== null && (
+                    <g>
+                      <line
+                        x1={20 + crossing * 480}
+                        x2={20 + crossing * 480}
+                        y1="22"
+                        y2="232"
+                        className={styles.dewLine}
+                      />
+                      <text
+                        x={20 + crossing * 480 + (crossing > 0.5 ? -6 : 6)}
+                        y="16"
+                        textAnchor={crossing > 0.5 ? 'end' : 'start'}
+                        className={styles.dewLabel}
+                      >
+                        Dew point reached: the air here is saturated
+                      </text>
+                    </g>
+                  )}
+                  {/* The surface */}
+                  <rect x="500" y="30" width="70" height="200" fill={temperatureColour(ts, 5, 30)} />
+                  <text
+                    x="535"
+                    y="130"
+                    className={styles.sceneValue}
+                    textAnchor="middle"
+                    transform="rotate(-90 535 130)"
+                  >
+                    Surface {fixed(ts, 1)} °C
                   </text>
-                ))}
-                {[0, 2, 4, 6].map((y) => (
-                  <text key={y} x="44" y={gy(y) + 4} textAnchor="end" className={styles.tick}>
-                    {y}
-                  </text>
-                ))}
-                <text x="220" y="290" textAnchor="middle" className={styles.tick}>
-                  Temperature, °C
-                </text>
-                <text x="14" y="140" textAnchor="middle" className={styles.tick} transform="rotate(-90 14 140)">
-                  Vapour pressure, kPa
-                </text>
-                {/* The air's actual vapour pressure */}
-                <line
-                  x1="50"
-                  x2="390"
-                  y1={gy(air.vapourPressure / 1000)}
-                  y2={gy(air.vapourPressure / 1000)}
-                  className={styles.vpLine}
-                />
-                <text x="56" y={gy(air.vapourPressure / 1000) - 6} className={styles.curveLabel}>
-                  Water in the air: {fixed(air.vapourPressure / 1000, 2)} kPa
-                </text>
-                <g
-                  className={styles.move}
-                  data-reduced={reduced}
-                  style={{ transform: `translate(${gx(air.dryBulb)}px, ${gy(air.vapourPressure / 1000)}px)` }}
-                >
-                  <circle r="6" className={styles.pointAir} />
-                  <text y="-12" textAnchor="middle" className={styles.tick}>
+                  {saturated &&
+                    Array.from({ length: 8 }, (_, i) => (
+                      <path
+                        key={i}
+                        d={`M495 ${48 + i * 24} c3 -4 6 -2 6 2 c0 4 -3 6 -6 4 c-3 -2 -3 -4 0 -6z`}
+                        className={styles.drop}
+                        data-reduced={reduced}
+                        style={{ animationDelay: `${i * 0.35}s` }}
+                      />
+                    ))}
+                  <text x="20" y="22" className={styles.sceneSub}>
                     Room air
                   </text>
-                </g>
-                <g
-                  className={styles.move}
-                  data-reduced={reduced}
-                  style={{ transform: `translate(${gx(dew)}px, ${gy(air.vapourPressure / 1000)}px)` }}
-                >
-                  <circle r="6" className={styles.pointDew} />
-                  <text y="20" textAnchor="middle" className={styles.tick}>
-                    Dew point {fixed(dew, 1)}°
+                  <text x="570" y="22" textAnchor="end" className={styles.sceneSub}>
+                    Cold surface
                   </text>
-                </g>
-                <g
-                  className={styles.move}
-                  data-reduced={reduced}
-                  style={{ transform: `translate(${gx(ts)}px, 250px)` }}
+                </svg>
+              </div>
+
+              <div
+                className={styles.labFrame}
+                {...scrollable('Saturation vapour pressure, scrolls sideways on a narrow screen')}
+              >
+                <svg
+                  data-image="Saturation vapour pressure"
+                  viewBox="0 0 420 300"
+                  className={styles.labSvg}
+                  role="img"
+                  aria-label="Saturation vapour pressure against temperature, with this air's water vapour pressure marked"
                 >
-                  <path d="M0 0 L-7 12 H7 Z" className={styles.pointSurface} />
-                  <text y="-8" textAnchor="middle" className={styles.tick}>
-                    Surface
+                  <rect width="420" height="300" fill="var(--graphite-900)" />
+                  <path d={path} className={styles.curve} />
+                  <text x="270" y="60" className={styles.curveLabel}>
+                    Most vapour the air can hold
                   </text>
-                </g>
-              </svg>
+                  {/* Axes */}
+                  <line x1="50" y1="250" x2="390" y2="250" className={styles.axis} />
+                  <line x1="50" y1="30" x2="50" y2="250" className={styles.axis} />
+                  {[0, 10, 20, 30].map((x) => (
+                    <text key={x} x={gx(x)} y="268" textAnchor="middle" className={styles.tick}>
+                      {x}
+                    </text>
+                  ))}
+                  {[0, 2, 4, 6].map((y) => (
+                    <text key={y} x="44" y={gy(y) + 4} textAnchor="end" className={styles.tick}>
+                      {y}
+                    </text>
+                  ))}
+                  <text x="220" y="290" textAnchor="middle" className={styles.tick}>
+                    Temperature, °C
+                  </text>
+                  <text x="14" y="140" textAnchor="middle" className={styles.tick} transform="rotate(-90 14 140)">
+                    Vapour pressure, kPa
+                  </text>
+                  {/* The air's actual vapour pressure */}
+                  <line
+                    x1="50"
+                    x2="390"
+                    y1={gy(air.vapourPressure / 1000)}
+                    y2={gy(air.vapourPressure / 1000)}
+                    className={styles.vpLine}
+                  />
+                  <text x="56" y={gy(air.vapourPressure / 1000) - 6} className={styles.curveLabel}>
+                    Water in the air: {fixed(air.vapourPressure / 1000, 2)} kPa
+                  </text>
+                  <g
+                    className={styles.move}
+                    data-reduced={reduced}
+                    style={{ transform: `translate(${gx(air.dryBulb)}px, ${gy(air.vapourPressure / 1000)}px)` }}
+                  >
+                    <circle r="6" className={styles.pointAir} />
+                    <text y="-12" textAnchor="middle" className={styles.tick}>
+                      Room air
+                    </text>
+                  </g>
+                  <g
+                    className={styles.move}
+                    data-reduced={reduced}
+                    style={{ transform: `translate(${gx(dew)}px, ${gy(air.vapourPressure / 1000)}px)` }}
+                  >
+                    <circle r="6" className={styles.pointDew} />
+                    <text y="20" textAnchor="middle" className={styles.tick}>
+                      Dew point {fixed(dew, 1)}°
+                    </text>
+                  </g>
+                  <g
+                    className={styles.move}
+                    data-reduced={reduced}
+                    style={{ transform: `translate(${gx(ts)}px, 250px)` }}
+                  >
+                    <path d="M0 0 L-7 12 H7 Z" className={styles.pointSurface} />
+                    <text y="-8" textAnchor="middle" className={styles.tick}>
+                      Surface
+                    </text>
+                  </g>
+                </svg>
+              </div>
+              <p className={styles.scrollHint}>Drag sideways to see all of each picture.</p>
             </>
           )}
         </div>

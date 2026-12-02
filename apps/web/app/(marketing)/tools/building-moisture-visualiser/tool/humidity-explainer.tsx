@@ -4,54 +4,90 @@ import { useMemo, useState } from 'react';
 import { atTemperature, fixed, type AirProperties, type Derived } from '@fmstead/moisture';
 import { useReducedMotion, useTween } from './anim';
 import { Badge, SliderField } from './fields';
+import { Kit, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
 
-const TOP = 24;
-const HEIGHT = 190;
+const TOP = 26;
+const HEIGHT = 244;
 
-/** A jar of air: the outline is the most water it could hold at this temperature, the fill is the water it holds. */
+/**
+ * A jar of air: the outline is the most water it could hold at this temperature, the dashed line is how much it could
+ * hold, and the water is the molecules in it. Drawn with the same glass, light and molecules as the simple view, and with
+ * type big enough to read when three jars sit side by side on a phone.
+ */
 function Jar({ title, air, scaleMax, note }: { title: string; air: AirProperties; scaleMax: number; note?: string }) {
   const reduced = useReducedMotion();
+  const id = useSceneId();
   const fill = useTween(air.absoluteHumidity);
   const capacity = useTween(air.saturationAbsoluteHumidity);
   const y = (g: number) => TOP + HEIGHT - (Math.min(g, scaleMax) / scaleMax) * HEIGHT;
-  // One dot is about a quarter of a gram per cubic metre. Dots are laid out in a fixed grid, so the same air always looks the same.
-  const dots = Math.round(fill * 4);
-  const cols = 9;
+  // One molecule is about a gram per cubic metre. They are laid out on a fixed grid, so the same air always looks the same.
+  const molecules = Math.round(fill);
+  const cols = 5;
+  const rh = air.relativeHumidity;
   return (
     <div className={styles.jar}>
       <h3>{title}</h3>
       <svg
         data-image={title}
-        viewBox="0 0 150 250"
+        viewBox="0 0 220 340"
         role="img"
         aria-label={`${title}: ${fixed(air.absoluteHumidity, 1)} grams of water per cubic metre, out of ${fixed(air.saturationAbsoluteHumidity, 1)} possible at ${fixed(air.dryBulb, 1)} degrees, which is ${fixed(air.relativeHumidity, 0)} percent relative humidity`}
       >
-        <rect x="20" y={TOP} width="110" height={HEIGHT} rx="6" className={styles.jarGlass} />
-        <rect x="20" y={y(fill)} width="110" height={TOP + HEIGHT - y(fill)} className={styles.jarFill} />
-        {Array.from({ length: dots }, (_, i) => {
-          const col = i % cols;
-          const row = Math.floor(i / cols);
-          const cy = TOP + HEIGHT - 8 - row * 8;
-          if (cy < y(fill) + 3) return null;
-          return (
-            <circle
-              key={i}
-              cx={30 + col * 11 + (row % 2) * 5}
-              cy={cy}
-              r="2.4"
-              className={styles.jarDot}
-              data-reduced={reduced}
-              style={{ animationDelay: `${(i % 9) * 0.25}s` }}
-            />
-          );
-        })}
-        <line x1="14" x2="136" y1={y(capacity)} y2={y(capacity)} className={styles.capacityLine} />
-        <text x="136" y={y(capacity) - 5} textAnchor="end" className={styles.jarText}>
-          Most it could hold
-        </text>
-        <text x="75" y="238" textAnchor="middle" className={styles.jarValue}>
-          {fixed(air.relativeHumidity, 0)} % RH
+        <defs>
+          <Kit id={id} />
+          <clipPath id={`${id}-in`}>
+            <rect x="30" y={TOP} width="160" height={HEIGHT} rx="20" />
+          </clipPath>
+        </defs>
+        <ellipse cx="110" cy={TOP + HEIGHT + 14} rx="90" ry="9" fill="#000" opacity="0.4" filter={`url(#${id}-soft)`} />
+        <rect x="30" y={TOP} width="160" height={HEIGHT} rx="20" fill={`url(#${id}-glass)`} />
+        <g clipPath={`url(#${id}-in)`}>
+          <rect x="30" y={y(fill)} width="160" height={TOP + HEIGHT - y(fill) + 4} fill={`url(#${id}-water)`} />
+          <ellipse cx="110" cy={y(fill)} rx="80" ry="5" style={{ fill: 'var(--petrol-200)' }} opacity="0.5" />
+          {Array.from({ length: molecules }, (_, i) => {
+            const col = i % cols;
+            const row = Math.floor(i / cols);
+            const cy = TOP + HEIGHT - 20 - row * 20;
+            if (cy < y(fill) + 12) return null;
+            return (
+              <g key={i} transform={`translate(${52 + col * 29 + (row % 2) * 12} ${cy}) scale(0.62)`}>
+                <use
+                  href={`#${id}-h2o`}
+                  className={reduced ? undefined : styles.jarMolecule}
+                  style={{ animationDelay: `${(i % 7) * 0.3}s` }}
+                />
+              </g>
+            );
+          })}
+        </g>
+        <rect
+          x="30"
+          y={TOP}
+          width="160"
+          height={HEIGHT}
+          rx="20"
+          fill="none"
+          style={{ stroke: 'var(--graphite-0)', strokeOpacity: 0.34 }}
+          strokeWidth="2"
+        />
+        <rect
+          x="40"
+          y={TOP + 14}
+          width="8"
+          height={HEIGHT * 0.5}
+          rx="4"
+          style={{ fill: 'var(--graphite-0)', opacity: 0.2 }}
+        />
+        <line x1="20" x2="200" y1={y(capacity)} y2={y(capacity)} className={styles.capacityLine} />
+        <text
+          x="110"
+          y="326"
+          textAnchor="middle"
+          className={styles.jarValue}
+          style={{ fill: rh > 85 ? 'var(--amber-100)' : undefined }}
+        >
+          {fixed(rh, 0)} % RH
         </text>
       </svg>
       {note && <p className={styles.fieldHint}>{note}</p>}
@@ -119,6 +155,10 @@ export function HumidityExplainer({ derived }: { derived: Derived }) {
           <Jar key={j.id} title={j.title} air={j.air} scaleMax={scaleMax} note={j.note} />
         ))}
       </div>
+      <p className={styles.legendRow}>
+        <i className={styles.scaleCapacity} aria-hidden="true" /> The dashed line is the most the air could hold at its
+        temperature. The molecules are the water it does hold.
+      </p>
 
       {source && (
         <div className={styles.labControls}>

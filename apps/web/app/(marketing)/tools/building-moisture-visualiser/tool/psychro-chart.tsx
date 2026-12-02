@@ -15,7 +15,7 @@ import {
   type ScenarioResult,
 } from '@fmstead/moisture';
 import { useReducedMotion } from './anim';
-import { Badge } from './fields';
+import { Badge, scrollable } from './fields';
 import styles from '../tool.module.css';
 
 const T_MIN = -10;
@@ -153,7 +153,10 @@ export function PsychroChart({
         </div>
       </div>
 
-      <div className={styles.chartFrame}>
+      <div
+        className={styles.chartFrame}
+        {...scrollable('The psychrometric chart, scrolls sideways on a narrow screen')}
+      >
         <svg
           data-image="Psychrometric chart"
           viewBox="0 0 960 620"
@@ -352,6 +355,7 @@ export function PsychroChart({
           <p className={styles.sceneEmpty}>Enter the inside or outside air to place it on the chart.</p>
         )}
       </div>
+      <p className={styles.scrollHint}>Drag sideways to see all of it.</p>
 
       {current && (
         <div className={styles.pointCard} aria-live="polite">
