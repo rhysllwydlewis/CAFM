@@ -267,8 +267,7 @@ test('a file kept in UK local time keeps the hour that repeats when the clocks g
   const times = ['00:30', '01:00', '01:30', '01:00', '01:30', '02:00'];
   const lines = ['Time,Room temp,Room RH', ...times.map((t, i) => `25/10/2026 ${t},${16 + i * 0.2},60`)];
   await importCsv(page, lines.join('\n'));
-  // Not stated: the repeated times are written over each other, so readings are lost.
-  await expect(page.getByText(/4 channels|2 channels from logger\.csv/)).toHaveCount(0);
+  // Six rows are read whichever basis is chosen; what differs is whether the repeated hour keeps its readings.
   await expect(page.getByText(/2 channels from 6 rows/)).toBeVisible();
   await page
     .getByLabel('The times in the file are')

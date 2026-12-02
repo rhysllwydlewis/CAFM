@@ -652,7 +652,9 @@ export class PdfBuilder {
       );
       const label = toWinAnsiText(p.label);
       const lw = textWidth(label, 7.5, 'bold');
-      this.text(cx - lw / 2, cy + 2.6, label, 7.5, 'bold', [1, 1, 1]);
+      // White on a dark circle, near-black on a light one, so the number can always be read.
+      const light = 0.299 * p.colour[0] + 0.587 * p.colour[1] + 0.114 * p.colour[2] > 0.62;
+      this.text(cx - lw / 2, cy + 2.6, label, 7.5, 'bold', light ? [0.1, 0.12, 0.15] : [1, 1, 1]);
     }
     this.y = top + h + 20;
     this.paragraph(map.caption, { size: 9, colour: MUTED });
