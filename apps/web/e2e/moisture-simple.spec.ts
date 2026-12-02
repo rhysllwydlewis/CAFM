@@ -26,7 +26,7 @@ test('the simple view is shown first, with the full tool kept out of the way', a
   await expect(step(page, 1)).toHaveAttribute('aria-current', 'step');
   await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeHidden();
   // Every picture says it is an illustration.
-  await expect(page.getByText('Illustration, not a real building')).toBeVisible();
+  await expect(page.getByText('AI-generated illustration, not a real building')).toBeVisible();
 });
 
 test('it moves on by itself, and stops when paused', async ({ page }) => {
@@ -270,6 +270,23 @@ test('every painted picture and texture the steps use is served, and none is mis
     await expect.poll(() => painted.get(`/moisture/${file}.webp`)).toBe(200);
   }
   expect([...painted.values()].filter((status) => status !== 200)).toEqual([]);
+});
+
+test('the Mechanisms pictures load their photographic sky and textures', async ({ page }) => {
+  const seen = new Map<string, number>();
+  page.on('response', (r) => {
+    const path = r
+      .url()
+      .replace(/^https?:\/\/[^/]+/, '')
+      .split('?')[0]!;
+    if (path.startsWith('/moisture/')) seen.set(path, r.status());
+  });
+  await page.addInitScript(() => localStorage.setItem('fmstead-moisture-view', 'full'));
+  await open(page);
+  await page.getByRole('tab', { name: 'Mechanisms', exact: true }).click();
+  for (const file of ['sky', 'tex-brick', 'tex-soil']) {
+    await expect.poll(() => seen.get(`/moisture/${file}.webp`)).toBe(200);
+  }
 });
 
 test('the page declares a share picture that is served', async ({ page, request }) => {

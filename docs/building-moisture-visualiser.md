@@ -55,12 +55,12 @@ The engine is checked against published saturation pressures (−10 °C to 50 °
 
 ## Pictures
 
-The Simple view's air, glass, room, leak, rain and ground scenes, the brick, soil, slate and timber in the Mechanisms pictures, the meter's wall and the page's share image are generated **photographs**, made with Higgsfield's image API, in natural colours.
+The Simple view's air, glass, room, leak, rain and ground scenes, the sky, brick, soil, slate and timber in the Mechanisms pictures, the meter's wall and the page's share image are generated **photographs**, made with Higgsfield's image API, in natural colours.
 
 **They have to be right.** This is a damp tool, and a surveyor who sees damp that does not look like damp stops trusting the rest. An earlier set was stylised in the site's blue-teal palette, and it was judged wrong picture by picture: a leak that looked like a tap, a stain like smoke, rain wetting a wall with no defect, rising damp that was blue-black. So a picture is accepted only if it passes these checks, and is regenerated if it does not:
 
 - **Colours are real.** Damp is brown and yellow, not blue. Brick is red-brown, copper is copper, slate is grey, oak is oak.
-- **Each damp type shows its own signs.** A leak comes from a joint or fitting and leaves a stain with a defined, darker, crusted edge and blistered, flaking paint. Rain wets a patch below a defect (here a leaking downpipe joint) while the wall around it stays dry. Rising damp is a dark lower band with a ragged, roughly level tide line and white salt along it, and crumbling mortar, with dry brick above.
+- **Each damp type shows its own signs.** A leak comes from a joint or fitting and leaves an irregular, tapering stain (not a neat circle) with a ragged edge, brown run marks below it and paint just starting to lift. Rain wets a defined patch below a defect (here a leaking downpipe joint, with a little algae and eroded mortar) while the wall around it stays dry. Rising damp is a dark lower band whose upper edge wanders up and down by several bricks (not a ruled line), with patchy white salt, flaking brick faces and crumbling mortar, and dry brick above.
 - **Condensation is on the cold surface.** The glass is the same photograph twice, dry and then misted (an image edit of the dry one, so everything else is identical), and the page fades from one to the other. The room's window glass and sill are where the beads sit.
 - **Everything has a cause.** The warm wall is warm because a radiator is on it; the radiator has its valve and pipes.
 - **Nothing implies more than the tool says.** The Simple view still labels every picture an illustration, and it does not claim a picture diagnoses anything.
@@ -73,7 +73,7 @@ The Simple view's air, glass, room, leak, rain and ground scenes, the brick, soi
 
 **Making more.** A request is a `POST` to the model's endpoint, then polling its `status_url`; only successful requests are charged, `POST /estimate/<endpoint>` gives the price first, and the files are kept for seven days, so download them at once. Look at each result against the checks above before using it. Ask for no text, no logos and no people.
 
-**Provenance.** These are AI-generated images of made-up rooms and walls, not photographs of a real building or a real defect.
+**Provenance.** These are AI-generated images of made-up rooms and walls, not photographs of a real building or a real defect, and the Simple view's tag says so ("AI-generated illustration, not a real building"). The Mechanisms pictures are diagrams: a section through a wall with a photographic sky and materials, and they are labelled as illustrations.
 
 ## What if
 

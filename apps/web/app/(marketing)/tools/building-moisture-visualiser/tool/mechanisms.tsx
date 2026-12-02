@@ -49,7 +49,7 @@ const FLOW_COLOUR: Partial<Record<Tone, string>> = {
 function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boolean }) {
   const u = useId().replace(/[^a-zA-Z0-9]/g, '');
   const fill = (name: string) => `url(#${u}${name})`;
-  const sky = els.some((e) => e.t === 'rect' && e.x === 0 && e.y === 300);
+  const sky = els.some((e) => e.t === 'rect' && e.tone === 'masonry' && e.x === 330);
   const room = els.some((e) => e.t === 'rect' && e.x >= 430 && e.y === 300 && e.w >= 300);
   const arrows = Object.keys(FLOW_COLOUR) as Tone[];
   return (
@@ -167,14 +167,14 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
           sky and a lit room, so the picture reads as a building and not as shapes on black. */}
       {sky && (
         <g aria-hidden="true">
-          <rect x="0" y="0" width="430" height="300" fill={fill('sky')} />
-          <ellipse cx="90" cy="70" rx="90" ry="22" fill="#fff" opacity="0.07" filter={`url(#${u}stain)`} />
-          <ellipse cx="250" cy="120" rx="70" ry="16" fill="#fff" opacity="0.06" filter={`url(#${u}stain)`} />
+          {/* A real overcast sky, a little dimmed so the labels stay clear. */}
+          <image href="/moisture/sky.webp" x="0" y="0" width="430" height="460" preserveAspectRatio="xMidYMid slice" />
+          <rect x="0" y="0" width="430" height="460" style={{ fill: 'var(--graphite-950)', opacity: 0.45 }} />
           {/* The wall's footing, in the ground beneath it, so the wall does not hang in the dark. */}
-          {room && (
+          {room && els.some((e) => e.t === 'rect' && e.tone === 'ground' && e.x === 0 && e.y === 300) && (
             <>
-              <rect x="326" y="372" width="108" height="88" fill={fill('m-ground')} />
-              <rect x="326" y="372" width="108" height="88" fill={fill('t-soil')} />
+              <rect x="326" y="300" width="108" height="160" fill={fill('t-soil')} />
+              <rect x="326" y="300" width="108" height="160" style={{ fill: 'var(--graphite-950)', opacity: 0.35 }} />
             </>
           )}
         </g>
@@ -186,8 +186,8 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
           <rect x="430" y="0" width="370" height="70" fill={fill('shadeV')} />
           <rect x="430" y="284" width="370" height="16" fill="var(--graphite-700)" />
           <rect x="430" y="284" width="370" height="2" fill="#fff" opacity="0.14" />
-          <rect x="430" y="314" width="370" height="146" fill={fill('m-ground')} opacity="0.55" />
-          <rect x="430" y="314" width="370" height="146" fill={fill('t-soil')} opacity="0.55" />
+          <rect x="430" y="314" width="370" height="146" fill={fill('t-soil')} />
+          <rect x="430" y="314" width="370" height="146" style={{ fill: 'var(--graphite-950)', opacity: 0.35 }} />
         </g>
       )}
       {els.map((e, i) => {
@@ -242,7 +242,7 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
                   />
                 )}
                 <rect x={e.x} y={e.y} width={e.w} height={e.h} rx="2" fill={base} />
-                {texture && <rect x={e.x} y={e.y} width={e.w} height={e.h} rx="2" fill={texture} opacity="0.92" />}
+                {texture && <rect x={e.x} y={e.y} width={e.w} height={e.h} rx="2" fill={texture} />}
                 {e.tone === 'water' && (
                   <rect x={e.x} y={e.y} width={e.w} height={Math.min(3, e.h)} fill="#fff" opacity="0.3" />
                 )}

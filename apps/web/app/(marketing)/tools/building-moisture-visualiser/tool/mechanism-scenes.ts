@@ -587,7 +587,10 @@ export const MECHANISMS: Mechanism[] = [
     scene: (on) => [
       ...ground(),
       ...wall(),
-      { t: 'rect', x: 430, y: 280, w: 370, h: 34, tone: 'masonry', label: 'New screed' },
+      // The ground under the new floor and under the wall, so the section has no gap beneath it.
+      { t: 'rect', x: 430, y: 314, w: 370, h: 146, tone: 'ground' },
+      { t: 'rect', x: 330, y: 380, w: 100, h: 80, tone: 'ground' },
+      { t: 'rect', x: 430, y: 280, w: 370, h: 34, tone: 'plaster', label: 'New screed' },
       { t: 'rect', x: 430, y: 272, w: 370, h: 8, tone: 'finish', label: on.sealed ? 'Floor finish' : '' },
       {
         t: 'dots',

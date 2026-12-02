@@ -96,7 +96,7 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
         <p className={styles.simpleCount} aria-hidden="true">
           {step + 1} of {last + 1}
         </p>
-        <span className={styles.simpleTag}>Illustration, not a real building</span>
+        <span className={styles.simpleTag}>AI-generated illustration, not a real building</span>
       </div>
 
       <div className={styles.simpleStageWrap} key={step}>
