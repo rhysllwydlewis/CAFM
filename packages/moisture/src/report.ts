@@ -214,14 +214,19 @@ function wallMaps(inv: Investigation, wallId: string) {
   }> = [];
   for (const series of seriesOf(all).slice(0, MAX_MAPS_PER_WALL)) {
     const ofSeries = all.filter((r) => seriesKey(r) === series.key);
-    const visit = [...m.visits].reverse().find((v) => ofSeries.some((r) => r.visitId === v.id));
+    // The latest by date, the same order the interpretation uses, whatever order the visits were entered in.
+    const visit = [...m.visits]
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+      .reverse()
+      .find((v) => ofSeries.some((r) => r.visitId === v.id));
     if (!visit) continue;
     const now = ofSeries.filter((r) => r.visitId === visit.id);
     const values = ofSeries.map((r) => r.value);
     const min = Math.min(...values);
     const max = Math.max(...values);
-    const material = now[0]!.material;
-    const screening = screeningFor(series.scale, material)?.level ?? null;
+    // A published level applies to a material, so it is used only when every reading on the map is on that one material.
+    const materials = new Set(now.map((r) => r.material));
+    const screening = materials.size === 1 ? (screeningFor(series.scale, [...materials][0]!)?.level ?? null) : null;
     const scale = SCALES.find((s) => s.id === series.scale);
     maps.push({
       widthMm: wall.widthMm,
@@ -236,7 +241,7 @@ function wallMaps(inv: Investigation, wallId: string) {
         `Measured readings on ${wall.name}, ${visit.label}, ${scale?.label ?? series.scale}, drawn where they were taken. ` +
         (screening !== null
           ? `Red is at or above the published level for this quantity (${screening} ${scale?.unit ?? ''}), green is below it. `
-          : `Colour compares these readings with each other, from the lowest (petrol) to the highest (red) on this wall and scale: it is not a dry, damp or wet band. `) +
+          : `Colour compares these readings with each other, from the lowest (petrol) to the highest (red) on this wall and scale: it is not a dry, damp or wet band. ${materials.size > 1 ? 'The readings are on more than one material, so no published level is applied. ' : ''}`) +
         'Nothing is estimated between the circles.',
     });
   }

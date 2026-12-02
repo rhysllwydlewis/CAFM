@@ -241,6 +241,7 @@ export function buildChannels(
   let badTime = 0;
   let missingHour = 0;
   let lastInstant = Number.NEGATIVE_INFINITY;
+  let lastWritten: number | null = null;
   const badValue = new Map<number, number>();
   for (const row of body) {
     const written = parseTimestamp(row[time.column] ?? '', order);
@@ -257,9 +258,12 @@ export function buildChannels(
         missingHour++;
         continue;
       }
-      t = options.find((o) => o > lastInstant) ?? options[options.length - 1]!;
+      // The same clock time again straight after itself is a duplicate row, not the clocks going back: it is the same moment.
+      t =
+        written === lastWritten ? lastInstant : (options.find((o) => o > lastInstant) ?? options[options.length - 1]!);
     }
     lastInstant = t;
+    lastWritten = written;
     for (const c of data) {
       const raw = row[c.column] ?? '';
       if (raw.trim() === '') continue;

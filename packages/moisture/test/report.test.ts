@@ -157,4 +157,31 @@ describe('the reports', () => {
       'Measured readings on',
     );
   });
+  it('maps the latest visit by date even when visits were entered out of order', () => {
+    const inv = demo('drying-after-leak');
+    inv.meter.visits.reverse();
+    const text = textOf(buildReport({ investigation: inv, kind: 'technical', created }));
+    expect(text).toContain('Kitchen wall, Week 6');
+  });
+  it('applies a published level only when every reading on the map is on the material it is published for', () => {
+    const inv = demo('low-level-readings');
+    const wall = inv.meter.walls[0]!;
+    const visit = inv.meter.visits[0]!;
+    const base = {
+      wallId: wall.id,
+      visitId: visit.id,
+      depthMm: null,
+      method: 'hygrometer' as const,
+      scale: 'insituRH' as const,
+      instrument: '',
+      note: '',
+    };
+    inv.meter.readings = [
+      { ...base, id: 'a', xMm: 500, yMm: 500, value: 80, material: 'concrete' as const },
+      { ...base, id: 'b', xMm: 1500, yMm: 500, value: 60, material: 'brick' as const },
+    ];
+    const text = textOf(buildReport({ investigation: inv, kind: 'technical', created }));
+    expect(text).toContain('more than one material, so no published level is applied');
+    expect(text).not.toContain('is at or above the published level');
+  });
 });

@@ -78,6 +78,22 @@ describe('importing a file with a time basis', () => {
     // Half an hour apart all the way through: nothing is lost and nothing looks like a gap.
     for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBe(30 * 60000);
   });
+  it('treats a duplicate row in the first pass of the repeated hour as a duplicate, not as the clocks going back', () => {
+    const rows = rowsFor([
+      '25/10/2026 00:30',
+      '25/10/2026 01:00',
+      '25/10/2026 01:00',
+      '25/10/2026 01:30',
+      '25/10/2026 01:00',
+      '25/10/2026 01:30',
+      '25/10/2026 02:00',
+    ]);
+    const uk = buildChannels(rows, 0, mapping, 'dmy', 'ukLocal');
+    // Six moments, half an hour apart: the duplicate takes the same moment as the row before it.
+    const times = uk.channels[0]!.points.map((p) => p[0]);
+    expect(times).toHaveLength(6);
+    for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBe(30 * 60000);
+  });
   it('leaves out, and says so for, a clock time that never happened', () => {
     const rows = rowsFor(['29/03/2026 00:30', '29/03/2026 01:30', '29/03/2026 02:00']);
     const uk = buildChannels(rows, 0, mapping, 'dmy', 'ukLocal');
