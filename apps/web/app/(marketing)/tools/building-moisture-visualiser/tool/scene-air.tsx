@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties, memo } from 'react';
 import { Kit, Molecule, Stage, seeded, stop, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
 
@@ -8,7 +8,7 @@ import styles from '../tool.module.css';
  * Step 1: air carries water. A shaft of window light shows what is always there and never seen: water vapour, drawn as
  * molecules drifting in the beam, and fainter ones in the dark around it.
  */
-export function AirScene({ label = true }: { label?: boolean }) {
+function AirSceneDrawing({ label = true }: { label?: boolean }) {
   const id = useSceneId();
   const lit = useMemo(() => {
     // Molecules are placed one at a time, and a place too close to one already there is passed over, so they do not pile up.
@@ -228,7 +228,7 @@ export function AirScene({ label = true }: { label?: boolean }) {
                 style={{ fill: 'var(--graphite-900)', stroke: 'var(--amber-500)' }}
                 strokeWidth="1.6"
               />
-              <text x="-64" y="-4" textAnchor="middle" className={styles.scChip}>
+              <text x="-88" y="0" textAnchor="middle" className={styles.scChip}>
                 Water vapour
               </text>
             </g>
@@ -239,3 +239,6 @@ export function AirScene({ label = true }: { label?: boolean }) {
     </Stage>
   );
 }
+
+/** Held as it is while the view around it changes, so Pause and Play do not restart its animations. */
+export const AirScene = memo(AirSceneDrawing);

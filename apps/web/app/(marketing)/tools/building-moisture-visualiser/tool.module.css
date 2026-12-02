@@ -1971,8 +1971,15 @@
   font-size: 13px;
 }
 .simpleStageWrap {
-  min-height: 360px;
   animation: simpleIn 0.5s ease-out;
+}
+.simpleCaption {
+  min-height: 7.6em; /* room for a two-line heading and line, so the controls stay put from step to step */
+}
+@media (min-width: 700px) {
+  .simpleCaption {
+    min-height: 5.6em;
+  }
 }
 @keyframes simpleIn {
   from {
@@ -1983,11 +1990,6 @@
 .simpleScene {
   max-width: 880px;
   margin: var(--space-3) auto 0;
-}
-.simpleSvg {
-  display: block;
-  width: 100%;
-  height: auto;
 }
 .simpleTitle {
   margin: var(--space-4) 0 var(--space-1);
@@ -2034,7 +2036,10 @@
   margin-top: var(--space-4);
 }
 .simpleDots {
+  order: -1;
   display: flex;
+  justify-content: center;
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2114,7 +2119,7 @@
 }
 .scChip {
   fill: var(--ink);
-  font-size: 15px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -2126,26 +2131,26 @@
 }
 .scSmall {
   fill: var(--ink-muted);
-  font-size: 15px;
+  font-size: 24px;
 }
 .scBig {
   fill: var(--ink);
-  font-size: 24px;
+  font-size: 34px;
   font-weight: 600;
 }
 .scHuge {
   fill: var(--ink);
-  font-size: 46px;
+  font-size: 60px;
   font-weight: 700;
 }
 .scBigAccent {
   fill: var(--petrol-200);
-  font-size: 24px;
+  font-size: 34px;
   font-weight: 700;
 }
 .scAccentSmall {
   fill: var(--petrol-200);
-  font-size: 15px;
+  font-size: 24px;
   font-weight: 600;
 }
 .scFlow {
@@ -2335,7 +2340,7 @@
 }
 .scLcdSmall {
   fill: var(--petrol-300);
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2345,5 +2350,29 @@
   .simple [data-once],
   .simpleStageWrap {
     animation: none;
+  }
+  /* These start invisible and only show while they move, so a still picture shows them where they would be. */
+  .scFall {
+    opacity: 0.95;
+    transform: translateY(56px);
+  }
+  .scRainDrop {
+    opacity: 0.85;
+    transform: translate(-8px, 70px);
+  }
+  .scBubble {
+    opacity: 0.7;
+    transform: translateY(-60px);
+  }
+  .scRun {
+    opacity: 0.6;
+    transform: translateY(70px);
+  }
+}
+
+@media (min-width: 700px) {
+  .simpleDots {
+    order: 0;
+    width: auto;
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties, memo } from 'react';
 import { coolingStory, fixed } from '@fmstead/moisture';
 import { Kit, Molecule, Stage, seeded, stop, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
@@ -17,7 +17,7 @@ const edge = (y: number) => {
  * Step 3: cool it and it lets go. Room air drifts towards a cold glass. The ladder shows its humidity climbing as it cools,
  * to 100 % at the dew point, and past that water forms on the glass as beads that grow and run.
  */
-export function DewScene() {
+function DewSceneDrawing() {
   const id = useSceneId();
   const story = useMemo(() => coolingStory(6), []);
   const beads = useMemo(
@@ -229,3 +229,6 @@ export function DewScene() {
     </Stage>
   );
 }
+
+/** Held as it is while the view around it changes, so Pause and Play do not restart its animations. */
+export const DewScene = memo(DewSceneDrawing);

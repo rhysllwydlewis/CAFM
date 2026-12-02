@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties, memo } from 'react';
 import { fixed, simpleRoom } from '@fmstead/moisture';
 import { Kit, Molecule, Stage, seeded, stop, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
@@ -17,11 +17,62 @@ const poly = (pts: Pt[]) => pts.map((p) => p.join(',')).join(' ');
 const quad = (w: Wall, u0: number, v0: number, u1: number, v1: number) =>
   [onWall(w, u0, v0), onWall(w, u1, v0), onWall(w, u1, v1), onWall(w, u0, v1)] as Pt[];
 
+function Card({
+  id,
+  x,
+  y,
+  temp,
+  line,
+  ok,
+}: {
+  id: string;
+  x: number;
+  y: number;
+  temp: number;
+  line: string;
+  ok: boolean;
+}) {
+  return (
+    <g transform={`translate(${x} ${y})`} filter={`url(#${id}-shadow)`}>
+      <rect
+        width="256"
+        height="86"
+        rx="16"
+        style={{ fill: 'var(--graphite-900)', fillOpacity: 0.94, stroke: ok ? 'var(--green-500)' : 'var(--red-500)' }}
+        strokeWidth="1.8"
+      />
+      <circle cx="22" cy="40" r="7" style={{ fill: ok ? 'var(--green-500)' : 'var(--red-500)' }} />
+      <text x="40" y="38" className={styles.scBig}>
+        {fixed(temp, 1)} °C
+      </text>
+      <text x="40" y="68" className={styles.scSmall}>
+        {line}
+      </text>
+    </g>
+  );
+}
+
+function Pin({ at }: { at: Pt }) {
+  return (
+    <g transform={`translate(${at[0]} ${at[1]})`}>
+      <circle
+        r="9"
+        fill="none"
+        className={styles.scPulse}
+        data-loop=""
+        style={{ stroke: 'var(--graphite-0)' }}
+        strokeWidth="2"
+      />
+      <circle r="4.5" style={{ fill: 'var(--graphite-0)' }} />
+    </g>
+  );
+}
+
 /**
  * Step 4: cold spots go first. A room seen into a corner, with the cold shown as a cool glow around the corner and the
  * window, and each marked surface labelled from the engine's numbers for the same made-up room.
  */
-export function RoomStep() {
+function RoomStepDrawing() {
   const id = useSceneId();
   const room = useMemo(() => simpleRoom(80), []);
   const by = (k: string) => room.surfaces.find((s) => s.id === k)!;
@@ -58,38 +109,6 @@ export function RoomStep() {
       d: 1.6 + seeded(i + 9, 3) * 2,
     })),
   ];
-
-  const Card = ({ x, y, temp, line, ok }: { x: number; y: number; temp: number; line: string; ok: boolean }) => (
-    <g transform={`translate(${x} ${y})`} filter={`url(#${id}-shadow)`}>
-      <rect
-        width="170"
-        height="56"
-        rx="14"
-        style={{ fill: 'var(--graphite-900)', fillOpacity: 0.94, stroke: ok ? 'var(--green-500)' : 'var(--red-500)' }}
-        strokeWidth="1.8"
-      />
-      <circle cx="20" cy="28" r="6" style={{ fill: ok ? 'var(--green-500)' : 'var(--red-500)' }} />
-      <text x="36" y="26" className={styles.scBig}>
-        {fixed(temp, 1)} °C
-      </text>
-      <text x="36" y="45" className={styles.scSmall}>
-        {line}
-      </text>
-    </g>
-  );
-  const Pin = ({ at }: { at: Pt }) => (
-    <g transform={`translate(${at[0]} ${at[1]})`}>
-      <circle
-        r="9"
-        fill="none"
-        className={styles.scPulse}
-        data-loop=""
-        style={{ stroke: 'var(--graphite-0)' }}
-        strokeWidth="2"
-      />
-      <circle r="4.5" style={{ fill: 'var(--graphite-0)' }} />
-    </g>
-  );
 
   return (
     <Stage label="A room seen into a corner, with the cold shown as a glow around the external corner and the window. The corner and window reveal are below the dew point, so water can form there; the internal wall is warmer and stays dry.">
@@ -270,7 +289,7 @@ export function RoomStep() {
       <line
         x1={cornerTop[0]}
         y1={cornerTop[1] + 20}
-        x2="470"
+        x2="440"
         y2="70"
         style={{ stroke: 'var(--graphite-0)' }}
         strokeOpacity="0.6"
@@ -280,7 +299,7 @@ export function RoomStep() {
         x1={winBottom[0]}
         y1={winBottom[1]}
         x2="140"
-        y2="352"
+        y2="330"
         style={{ stroke: 'var(--graphite-0)' }}
         strokeOpacity="0.6"
         strokeWidth="1.4"
@@ -288,8 +307,8 @@ export function RoomStep() {
       <line
         x1={innerSpot[0]}
         y1={innerSpot[1]}
-        x2="590"
-        y2="300"
+        x2="620"
+        y2="298"
         style={{ stroke: 'var(--graphite-0)' }}
         strokeOpacity="0.6"
         strokeWidth="1.4"
@@ -297,15 +316,12 @@ export function RoomStep() {
       <Pin at={[cornerTop[0], cornerTop[1] + 20]} />
       <Pin at={winBottom} />
       <Pin at={innerSpot} />
-      <Card x={446} y={34} temp={corner.temperature} line="Water can form here" ok={false} />
-      <Card x={44} y={346} temp={reveal.temperature} line="Water can form here" ok={false} />
-      <Card
-        x={520}
-        y={298}
-        temp={inner.temperature}
-        line={`${fixed(inner.analysis.surfaceRelativeHumidity, 0)} % humidity, stays dry`}
-        ok
-      />
+      <Card id={id} x={404} y={26} temp={corner.temperature} line="Below dew point" ok={false} />
+      <Card id={id} x={40} y={330} temp={reveal.temperature} line="Below dew point" ok={false} />
+      <Card id={id} x={490} y={298} temp={inner.temperature} line="Above dew point" ok />
     </Stage>
   );
 }
+
+/** Held as it is while the view around it changes, so Pause and Play do not restart its animations. */
+export const RoomStep = memo(RoomStepDrawing);

@@ -72,6 +72,46 @@ test('Pause holds the pictures still as well as the steps, and Play carries on',
   expect(await readout.textContent()).toBe(held);
 });
 
+test('pausing does not redraw a picture, so its animations carry on from where they were', async ({ page }) => {
+  await open(page);
+  await step(page, 5).click();
+  const bead = page.locator('svg [data-loop]').first();
+  await expect(bead).toBeAttached();
+  const handle = await bead.elementHandle();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Play' }).click();
+  // The very same element is still on the page: nothing was torn down and rebuilt.
+  expect(await handle!.evaluate((n) => n.isConnected)).toBe(true);
+  await step(page, 4).click();
+  const pin = page.locator('svg [data-loop]').first();
+  const pinHandle = await pin.elementHandle();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  expect(await pinHandle!.evaluate((n) => n.isConnected)).toBe(true);
+});
+
+test('stepping through every picture, and the full tool, logs no errors', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('console', (m) => {
+    // Content-security reports and the like are not this page's drawing; anything about React or the page's script is.
+    if (m.type() === 'error' && !/csp|Content Security Policy|Failed to load resource/i.test(m.text()))
+      problems.push(m.text());
+  });
+  await open(page);
+  for (let n = 1; n <= 7; n++) await step(page, n).click();
+  await page.getByRole('button', { name: 'Full tool', exact: true }).click();
+  expect(problems).toEqual([]);
+});
+
+test('the meter picture compares readings with each other and carries no dry, damp or wet bands', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await step(page, 6).click();
+  const label = await page.getByRole('img', { name: /moisture meter/ }).getAttribute('aria-label');
+  expect(label).toMatch(/not a percentage of water/);
+  expect(label).not.toMatch(/\b(dry|damp|wet)\b.*\b(band|level|limit)\b/i);
+});
+
 test('it stops on the last step instead of looping', async ({ page }) => {
   await page.clock.install();
   await open(page);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useReducedMotion } from './anim';
 import { AirScene } from './scene-air';
 import { DewScene } from './scene-dew';
@@ -58,7 +58,6 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [announce, setAnnounce] = useState('');
-  const root = useRef<HTMLDivElement>(null);
   const auto = playing && !reduced && step < last;
 
   // Moves on by itself, once per step, until the last. A person who steps, pauses or leaves it alone is never fought.
@@ -82,10 +81,8 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
 
   return (
     <section
-      ref={root}
       className={styles.simple}
       aria-labelledby="simple-title"
-      aria-roledescription="carousel"
       data-paused={!playing}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') go(step + 1);
@@ -106,8 +103,10 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
         {current ? (
           <>
             <div className={styles.simpleScene}>{current.scene(!playing)}</div>
-            <h3 className={styles.simpleTitle}>{current.title}</h3>
-            <p className={styles.simpleLine}>{current.line}</p>
+            <div className={styles.simpleCaption}>
+              <h3 className={styles.simpleTitle}>{current.title}</h3>
+              <p className={styles.simpleLine}>{current.line}</p>
+            </div>
           </>
         ) : (
           <div className={`${styles.simpleScene} ${styles.simpleEndScene}`}>
@@ -157,7 +156,6 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
           <button
             type="button"
             className="btn"
-            aria-pressed={!playing}
             onClick={() => {
               setPlaying(!playing);
               setAnnounce(playing ? 'Paused' : 'Playing');

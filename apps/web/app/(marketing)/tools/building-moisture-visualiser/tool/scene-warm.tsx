@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, memo } from 'react';
 import { fixed, warmCool } from '@fmstead/moisture';
 import { useReducedMotion } from './anim';
 import { Kit, Molecule, Stage, seeded, stop, useSceneId } from './scene-kit';
@@ -151,13 +151,13 @@ function Panel({ id, t }: { id: string; t: number }) {
           style={{ stroke: rh > 85 ? 'var(--amber-500)' : 'var(--petrol-300)' }}
         />
         <circle r="56" fill={`url(#${id}-glass)`} opacity="0.5" />
-        <text y="12" textAnchor="middle" className={styles.scHuge}>
+        <text y="22" textAnchor="middle" className={styles.scHuge}>
           {fixed(rh, 0)}
         </text>
-        <text y="-34" textAnchor="middle" className={styles.scSmall}>
+        <text y="-30" textAnchor="middle" className={styles.scSmall}>
           full
         </text>
-        <text x="32" y="12" className={styles.scSmall}>
+        <text x="40" y="22" className={styles.scSmall}>
           %
         </text>
       </g>
@@ -166,7 +166,7 @@ function Panel({ id, t }: { id: string; t: number }) {
 }
 
 /** Step 2: the same water in air that warms and cools. The space it could fill grows and the percentage full falls. */
-export function WarmScene({ paused }: { paused: boolean }) {
+function WarmSceneDrawing({ paused }: { paused: boolean }) {
   const id = useSceneId();
   const reduced = useReducedMotion();
   const [t, setT] = useState(COLD);
@@ -211,3 +211,6 @@ export function WarmScene({ paused }: { paused: boolean }) {
     </Stage>
   );
 }
+
+/** Held as it is while the view around it changes, so Pause and Play do not restart its animations. */
+export const WarmScene = memo(WarmSceneDrawing);

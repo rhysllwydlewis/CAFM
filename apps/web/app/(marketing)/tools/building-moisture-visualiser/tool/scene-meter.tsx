@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, memo } from 'react';
 import { useTween } from './anim';
+import { readingColour } from './scales';
 import { Kit, Stage, stop, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
 
@@ -12,14 +13,14 @@ const SPOTS = [
   { v: 41, y: 178 },
   { v: 26, y: 106 },
 ];
-const colourOf = (v: number) =>
-  v >= 70 ? 'var(--red-500)' : v >= 50 ? 'var(--amber-500)' : v >= 35 ? 'var(--green-500)' : 'var(--petrol-400)';
+// Colour compares the readings with each other, lowest to highest, as the wall map does. It is not a dry, damp or wet band.
+const colourOf = (v: number) => readingColour(v, 26, 78);
 
 /**
  * Step 6: a meter compares, it does not count. A hand-held meter counts up to a reading on a relative scale, and four
  * places on a wall are compared with each other. A label says plainly that the number is not a percentage of water.
  */
-export function MeterStep() {
+function MeterStepDrawing() {
   const id = useSceneId();
   const [target, setTarget] = useState(0);
   useEffect(() => setTarget(78), []);
@@ -95,7 +96,7 @@ export function MeterStep() {
           style={{ fill: 'var(--graphite-900)', stroke: 'var(--amber-500)' }}
           strokeWidth="2"
         />
-        <text x="66" y="27" textAnchor="middle" className={styles.scChip}>
+        <text x="75" y="35" textAnchor="middle" className={styles.scChip}>
           % water
         </text>
         <line
@@ -156,14 +157,7 @@ export function MeterStep() {
             height="26"
             rx="4"
             style={{
-              fill:
-                i < lit
-                  ? i < 4
-                    ? 'var(--green-500)'
-                    : i < 7
-                      ? 'var(--amber-500)'
-                      : 'var(--red-500)'
-                  : 'var(--graphite-900)',
+              fill: i < lit ? 'var(--petrol-300)' : 'var(--graphite-900)',
               stroke: 'var(--graphite-950)',
             }}
             strokeWidth="1.5"
@@ -191,3 +185,6 @@ export function MeterStep() {
     </Stage>
   );
 }
+
+/** Held as it is while the view around it changes, so Pause and Play do not restart its animations. */
+export const MeterStep = memo(MeterStepDrawing);

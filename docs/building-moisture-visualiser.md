@@ -57,11 +57,19 @@ The engine is checked against published saturation pressures (−10 °C to 50 °
 
 The page opens on a **Simple | Full tool** switch set to Simple. The simple view is a few animated pictures, one heading and one short line each, that move on by themselves and stop at the last step. It can be paused, stepped with Back and Next or the arrow keys, or jumped around with the step markers; the last step offers the full tool or an example to start from. The choice is remembered in the browser, so someone who chooses the full tool lands in it next time and can switch back.
 
-- **Numbers** (`packages/moisture/src/basic.ts`): the jar that grows as air warms, the bands of air cooling to the dew point and the room with its cold corner come from the same engine as the full tool, with made-up readings (20 °C and 65 % in the room). They are tested: the water in the jar does not change as it warms, humidity reaches 100 % at the dew point of about 13.2 °C, and the corner and window reveal are below the dew point while the internal wall and ceiling are not. Nothing is drawn by hand to look right.
+- **The pictures**: each is drawn in SVG from the design tokens, lit with gradients, glass highlights, soft glows and shadows, and animated with transform and opacity only so they stay smooth. A water molecule (one oxygen, two hydrogens at the real angle) stands for vapour throughout.
+  1. A shaft of window light across a room, lit up with drifting molecules (`scene-air.tsx`).
+  2. A glass box of air whose size is what it could hold, with the same molecules in it, a thermometer and a ring showing how full it is. The temperature swings between 10 and 24 °C and the ring falls from about 90 % to about 38 % (`scene-warm.tsx`).
+  3. Room air drifting towards a cold glass while a ladder shows its humidity climbing to 100 % at the dew point, and beads form on the glass and run (`scene-dew.tsx`).
+  4. A room seen into a corner, with a cold glow at the corner and window and labels on three surfaces (`scene-room.tsx`).
+  5. A leak, rain and the ground each wetting a brick wall (`scene-sources.tsx`).
+  6. A hand-held meter counting up to 78 on a relative scale beside four places on a wall, with a struck-through "% water" (`scene-meter.tsx`).
+  `scene-kit.tsx` holds the shared gradients, filters and molecule.
+- **Numbers** (`packages/moisture/src/basic.ts`): the percentages, temperatures, dew point and the status of each surface in pictures 2, 3 and 4 come from the same engine as the full tool, with made-up readings (20 °C and 65 % in the room). They are tested: the water does not change as it warms, humidity reaches 100 % at the dew point of about 13.2 °C, and the corner and window reveal are below the dew point while the internal wall and ceiling are not. Nothing is typed in to look right.
 - **Honesty**: every step is tagged "Illustration, not a real building". The meter step says a reading compares places and is not a percentage of water. The other-sources step shows a leak, rain and ground moisture as possibilities, not as a diagnosis.
-- **Pause**: Pause stops the steps moving on and holds the pictures that keep moving (drifting dots, falling water, the jar's cycle, the room's particles) still. Stepping by hand while paused still shows the new step.
+- **Pause**: Pause stops the steps moving on and holds the pictures that keep moving (drifting molecules, falling water, rain, the warm and cool cycle) still. Every looping animation is marked `data-loop`, which is what the pause rule targets. Stepping by hand while paused still shows the new step.
 - **Motion**: with reduced motion nothing moves and nothing advances by itself; the pictures show their finished state. Moving on by hand is announced to screen readers, and moving on by itself is not.
-- **Where**: `tool/simple-view.tsx` (steps, controls, timing) and `tool/simple-scenes.tsx` (pictures). Tests: `apps/web/e2e/moisture-simple.spec.ts`. The other moisture specs start in the full tool.
+- **Where**: `tool/simple-view.tsx` (steps, controls, timing) and the `tool/scene-*.tsx` files (pictures). Tests: `apps/web/e2e/moisture-simple.spec.ts`. The other moisture specs start in the full tool.
 
 ## Logger data
 

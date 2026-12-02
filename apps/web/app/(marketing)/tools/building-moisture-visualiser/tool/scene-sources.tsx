@@ -1,14 +1,48 @@
 'use client';
 
-import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, type CSSProperties, type ReactNode, memo } from 'react';
 import { Kit, Stage, seeded, stop, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
 
 const PANEL_W = 236;
 const PANELS = [22, 282, 542];
 
+function Card({ id, x, label, children }: { id: string; x: number; label: string; children: ReactNode }) {
+  return (
+    <g transform={`translate(${x} 26)`}>
+      <rect
+        width={PANEL_W}
+        height="392"
+        rx="22"
+        fill={`url(#${id}-card)`}
+        style={{ stroke: 'var(--graphite-0)', strokeOpacity: 0.12 }}
+        strokeWidth="1.4"
+        filter={`url(#${id}-shadow)`}
+      />
+      <clipPath id={`${id}-clip-${x}`}>
+        <rect width={PANEL_W} height="392" rx="22" />
+      </clipPath>
+      <g clipPath={`url(#${id}-clip-${x})`}>
+        {children}
+        <rect y="250" width={PANEL_W} height="142" fill={`url(#${id}-fade)`} />
+      </g>
+      <rect
+        x="40"
+        y="346"
+        width={PANEL_W - 80}
+        height="30"
+        rx="15"
+        style={{ fill: 'var(--graphite-900)', fillOpacity: 0.9, stroke: 'var(--graphite-0)', strokeOpacity: 0.16 }}
+      />
+      <text x={PANEL_W / 2} y="366" textAnchor="middle" className={styles.scChip}>
+        {label}
+      </text>
+    </g>
+  );
+}
+
 /** Step 5: not all damp is condensation. A leak, rain and the ground each get a wall wet in their own way. */
-export function SourcesScene() {
+function SourcesSceneDrawing() {
   const id = useSceneId();
   const rain = useMemo(
     () =>
@@ -37,38 +71,6 @@ export function SourcesScene() {
         dur: 3.6 + seeded(i, 10) * 2.6,
       })),
     [],
-  );
-
-  const Card = ({ x, label, children }: { x: number; label: string; children: ReactNode }) => (
-    <g transform={`translate(${x} 26)`}>
-      <rect
-        width={PANEL_W}
-        height="392"
-        rx="22"
-        fill={`url(#${id}-card)`}
-        style={{ stroke: 'var(--graphite-0)', strokeOpacity: 0.12 }}
-        strokeWidth="1.4"
-        filter={`url(#${id}-shadow)`}
-      />
-      <clipPath id={`${id}-clip-${x}`}>
-        <rect width={PANEL_W} height="392" rx="22" />
-      </clipPath>
-      <g clipPath={`url(#${id}-clip-${x})`}>
-        {children}
-        <rect y="250" width={PANEL_W} height="142" fill={`url(#${id}-fade)`} />
-      </g>
-      <rect
-        x="40"
-        y="346"
-        width={PANEL_W - 80}
-        height="30"
-        rx="15"
-        style={{ fill: 'var(--graphite-900)', fillOpacity: 0.9, stroke: 'var(--graphite-0)', strokeOpacity: 0.16 }}
-      />
-      <text x={PANEL_W / 2} y="367" textAnchor="middle" className={styles.scChip}>
-        {label}
-      </text>
-    </g>
   );
 
   return (
@@ -125,7 +127,7 @@ export function SourcesScene() {
       <rect width="800" height="440" style={{ fill: 'var(--graphite-950)' }} />
 
       {/* A leak */}
-      <Card x={PANELS[0]!} label="A leak">
+      <Card id={id} x={PANELS[0]!} label="A leak">
         <rect x="0" y="104" width={PANEL_W} height="242" fill={`url(#${id}-brick)`} />
         <ellipse cx="118" cy="190" rx="70" ry="64" fill={`url(#${id}-stain)`} className={styles.scStain} data-loop="" />
         <rect x="0" y="64" width={PANEL_W} height="30" fill={`url(#${id}-copper)`} />
@@ -143,7 +145,7 @@ export function SourcesScene() {
       </Card>
 
       {/* Rain */}
-      <Card x={PANELS[1]!} label="Rain">
+      <Card id={id} x={PANELS[1]!} label="Rain">
         <rect x="0" y="150" width={PANEL_W} height="196" fill={`url(#${id}-brick)`} />
         <ellipse
           cx="118"
@@ -183,7 +185,7 @@ export function SourcesScene() {
       </Card>
 
       {/* The ground */}
-      <Card x={PANELS[2]!} label="The ground">
+      <Card id={id} x={PANELS[2]!} label="The ground">
         <rect x="0" y="40" width={PANEL_W} height="224" fill={`url(#${id}-brick)`} />
         <rect x="0" y="264" width={PANEL_W} height="82" fill={`url(#${id}-soil)`} />
         {soil.map((s, i) => (
@@ -220,3 +222,6 @@ export function SourcesScene() {
     </Stage>
   );
 }
+
+/** Held as it is while the view around it changes, so Pause and Play do not restart its animations. */
+export const SourcesScene = memo(SourcesSceneDrawing);
