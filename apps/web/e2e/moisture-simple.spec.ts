@@ -266,7 +266,7 @@ test('every painted picture and texture the steps use is served, and none is mis
     await expect(step(page, n)).toHaveAttribute('aria-current', 'step');
   }
   // The steps use the plates for the air, the glass, a room corner, the three sources and the brick of the meter's wall.
-  for (const file of ['air', 'glass', 'room', 'leak', 'rain', 'ground', 'tex-brick']) {
+  for (const file of ['air', 'glass', 'glass-misted', 'room', 'leak', 'rain', 'ground', 'tex-brick']) {
     await expect.poll(() => painted.get(`/moisture/${file}.webp`)).toBe(200);
   }
   expect([...painted.values()].filter((status) => status !== 200)).toEqual([]);

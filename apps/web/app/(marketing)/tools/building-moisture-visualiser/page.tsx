@@ -31,7 +31,7 @@ export function generateMetadata(): Metadata {
           url: '/moisture/og.jpg',
           width: 1200,
           height: 630,
-          alt: 'A brick wall at night, with a window glowing amber and a faint haze of condensation at its cold corners',
+          alt: 'The inside corner of a bedroom with a window and a radiator',
         },
       ],
     },

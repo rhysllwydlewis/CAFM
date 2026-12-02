@@ -140,6 +140,7 @@ export function Plate({
   y = 0,
   w = 800,
   h = 440,
+  dim = 0,
 }: {
   id: string;
   src: string;
@@ -147,10 +148,13 @@ export function Plate({
   y?: number;
   w?: number;
   h?: number;
+  /** How much the picture is darkened, 0 to 1, so the live parts drawn over it stay clear on a light photograph. */
+  dim?: number;
 }) {
   return (
     <g aria-hidden="true">
       <image href={src} x={x} y={y} width={w} height={h} preserveAspectRatio="xMidYMid slice" />
+      {dim > 0 && <rect x={x} y={y} width={w} height={h} style={{ fill: 'var(--graphite-950)', opacity: dim }} />}
       <rect x={x} y={y} width={w} height={h} fill={`url(#${id}-plateShade)`} />
     </g>
   );

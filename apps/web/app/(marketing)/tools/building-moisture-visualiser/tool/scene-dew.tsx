@@ -6,35 +6,24 @@ import { Kit, Molecule, Stage, seeded, stop, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
 
 // The tumbler as painted in the plate (the plate sits in the upper band, so these are in the scene's own space).
-const TOP = 125;
-const BOTTOM = 287;
+const TOP = 47;
+const BOTTOM = 290;
 const edge = (y: number) => {
   const t = (y - TOP) / (BOTTOM - TOP);
-  return { left: 352 + t * 6, right: 444 - t * 6 };
+  return { left: 335 + t * 4, right: 465 - t * 4 };
 };
 
 /**
  * Step 3: cool it and it lets go. Room air drifts towards a cold glass. The ladder shows its humidity climbing as it cools,
- * to 100 % at the dew point, and past that water forms on the glass as beads that grow and run.
+ * to 100 % at the dew point, and past that the glass mists over, a photograph of the same glass fading in over the dry one.
  */
 function DewSceneDrawing() {
   const id = useSceneId();
   const story = useMemo(() => coolingStory(6), []);
-  const beads = useMemo(
-    () =>
-      Array.from({ length: 44 }, (_, i) => {
-        const y = TOP + 14 + seeded(i, 1) * (BOTTOM - TOP - 30);
-        const e = edge(y);
-        const x = e.left + 12 + seeded(i, 2) * (e.right - e.left - 24);
-        return { x, y, s: 0.55 + seeded(i, 3) * 0.95, delay: 3.4 + seeded(i, 4) * 3.6 };
-      }),
-    [],
-  );
   const runs = useMemo(
     () => [
-      { x: 372, y: 150, delay: 6.0, len: 80 },
-      { x: 400, y: 165, delay: 7.5, len: 70 },
-      { x: 428, y: 155, delay: 9.0, len: 85 },
+      { x: 366, y: 128, delay: 6.5, len: 110 },
+      { x: 436, y: 118, delay: 8.5, len: 120 },
     ],
     [],
   );
@@ -93,7 +82,8 @@ function DewSceneDrawing() {
 
       <rect width="800" height="440" fill={`url(#${id}-bg)`} />
 
-      {/* The painted glass, faded into the card at the sides and the foot. */}
+      {/* The glass, as photographed dry and then misted, faded into the card at the sides and the foot. The misted one comes in
+          over the dry one as the glass chills, and with reduced motion only the misted one is seen. */}
       <g aria-hidden="true">
         <image
           href="/moisture/glass.webp"
@@ -102,6 +92,26 @@ function DewSceneDrawing() {
           width="600"
           height="343"
           preserveAspectRatio="xMidYMid slice"
+          mask={`url(#${id}-fade)`}
+        />
+        <image
+          href="/moisture/glass-misted.webp"
+          x="100"
+          y="-6"
+          width="600"
+          height="343"
+          preserveAspectRatio="xMidYMid slice"
+          mask={`url(#${id}-fade)`}
+          className={styles.scReveal}
+          data-once=""
+          style={{ animationDelay: '3s', animationDuration: '4s' }}
+        />
+        <rect
+          x="0"
+          y="-6"
+          width="800"
+          height="343"
+          style={{ fill: 'var(--graphite-950)', opacity: 0.32 }}
           mask={`url(#${id}-fade)`}
         />
         <rect x="0" y="240" width="800" height="92" fill={`url(#${id}-floorFade)`} />
@@ -130,15 +140,8 @@ function DewSceneDrawing() {
         </g>
       ))}
 
-      {/* Water forming on the glass: beads that come up one by one, and a few that grow and run. */}
+      {/* Two drops that run down the misted glass. The rest of the water on it is in the photograph. */}
       <g clipPath={`url(#${id}-clip)`}>
-        {beads.map((b, i) => (
-          <g key={i} transform={`translate(${b.x} ${b.y}) scale(${b.s})`}>
-            <g className={styles.scBead} data-once="" style={{ animationDelay: `${b.delay}s` }}>
-              <use href={`#${id}-bead-shape`} />
-            </g>
-          </g>
-        ))}
         {runs.map((r, i) => (
           <g key={`r${i}`} transform={`translate(${r.x} ${r.y})`}>
             <g
@@ -162,7 +165,7 @@ function DewSceneDrawing() {
         ))}
       </g>
 
-      <text x="400" y="104" textAnchor="middle" className={styles.scSmall}>
+      <text x="400" y="30" textAnchor="middle" className={styles.scSmall}>
         Cold glass, {fixed(story.surfaceTemperature, 1)} °C
       </text>
 

@@ -59,7 +59,7 @@ function Pin({ at }: { at: Pt }) {
 }
 
 /**
- * Step 4: cold spots go first. A painted corner inside a room, with a window set in its wall, the cold shown where it is coldest, and each
+ * Step 4: cold spots go first. A photograph of the inside corner of a room, with a window and a radiator, the cold shown where it is coldest, and each
  * marked surface labelled from the engine's numbers for the same made-up room. The pins sit on the painted landmarks:
  * the corner where the two walls meet, the bottom of the window reveal, and the warm wall.
  */
@@ -71,14 +71,14 @@ function RoomStepDrawing() {
   const reveal = by('windowReveal');
   const inner = by('internalWall');
   // Where each pin sits on the painted plate: the corner of the two walls, the foot of the window reveal, and the warm wall.
-  const cornerPin: Pt = [395, 150];
-  const sillPin: Pt = [262, 283];
-  const wallPin: Pt = [545, 222];
+  const cornerPin: Pt = [375, 175];
+  const sillPin: Pt = [300, 228];
+  const wallPin: Pt = [636, 150];
   const air = useMemo(
     () =>
       Array.from({ length: 11 }, (_, i) => ({
-        x: 240 + seeded(i + 60, 1) * 300,
-        y: 60 + seeded(i + 60, 2) * 170,
+        x: 330 + seeded(i + 60, 1) * 300,
+        y: 60 + seeded(i + 60, 2) * 160,
         size: 0.7 + seeded(i + 60, 3) * 0.4,
         dx: (seeded(i + 60, 4) - 0.5) * 60,
         dy: (seeded(i + 60, 5) - 0.5) * 40,
@@ -88,16 +88,16 @@ function RoomStepDrawing() {
       })),
     [],
   );
-  // Water forming where it is coldest: along the foot of the window reveal and down the cold side of the corner.
+  // Water forming where it really does first: along the foot of the cold window glass, and on the sill beneath it.
   const beads: Array<{ p: Pt; s: number; d: number }> = [
-    { p: [196, 288], s: 0.8, d: 1.2 },
-    { p: [222, 292], s: 0.7, d: 2.1 },
-    { p: [248, 290], s: 0.9, d: 1.6 },
-    { p: [288, 292], s: 0.7, d: 2.8 },
-    { p: [384, 110], s: 0.7, d: 1.4 },
-    { p: [387, 170], s: 0.8, d: 2.3 },
-    { p: [383, 230], s: 0.7, d: 1.9 },
-    { p: [386, 290], s: 0.8, d: 3.0 },
+    { p: [62, 193], s: 0.7, d: 1.2 },
+    { p: [112, 195], s: 0.6, d: 2.1 },
+    { p: [160, 192], s: 0.7, d: 1.6 },
+    { p: [214, 194], s: 0.6, d: 2.8 },
+    { p: [262, 191], s: 0.7, d: 1.4 },
+    { p: [96, 232], s: 0.6, d: 2.3 },
+    { p: [170, 236], s: 0.7, d: 1.9 },
+    { p: [248, 233], s: 0.6, d: 3.0 },
   ];
 
   return (
@@ -108,7 +108,7 @@ function RoomStepDrawing() {
       </defs>
 
       <rect width="800" height="440" style={{ fill: 'var(--graphite-950)' }} />
-      <Plate id={id} src="/moisture/room.webp" />
+      <Plate id={id} src="/moisture/room.webp" dim={0.3} />
 
       {/* Vapour in the room */}
       {air.map((m, i) => (

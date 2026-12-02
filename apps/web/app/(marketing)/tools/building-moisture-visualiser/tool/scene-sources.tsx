@@ -56,7 +56,7 @@ function SourcesSceneDrawing() {
   const id = useSceneId();
   const rain = useMemo(
     () =>
-      Array.from({ length: 16 }, (_, i) => ({
+      Array.from({ length: 8 }, (_, i) => ({
         x: 22 + seeded(i, 1) * 190,
         delay: -seeded(i, 2) * 1.4,
         dur: 0.9 + seeded(i, 3) * 0.6,
@@ -65,17 +65,6 @@ function SourcesSceneDrawing() {
       })),
     [],
   );
-  const rise = useMemo(
-    () =>
-      Array.from({ length: 9 }, (_, i) => ({
-        x: 40 + seeded(i, 8) * 156,
-        delay: -seeded(i, 9) * 5,
-        dur: 3.6 + seeded(i, 10) * 2.6,
-        rest: 10 + seeded(i, 12) * 100,
-      })),
-    [],
-  );
-
   return (
     <Stage label="Three ways a wall gets wet besides condensation: a leaking pipe dripping onto a wall, rain driven against it, and moisture drawn up from the ground.">
       <defs>
@@ -92,28 +81,12 @@ function SourcesSceneDrawing() {
           {stop(0, 'petrol-200', 0)}
           {stop(1, 'petrol-200', 0.9)}
         </linearGradient>
-        <radialGradient id={`${id}-drop`} cx="0.38" cy="0.3" r="0.8">
-          {stop(0, 'graphite-0', 0.9)}
-          {stop(0.5, 'petrol-200', 0.9)}
-          {stop(1, 'petrol-400')}
-        </radialGradient>
       </defs>
       <rect width="800" height="440" style={{ fill: 'var(--graphite-950)' }} />
 
       {/* A leak */}
       <Card id={id} x={PANELS[0]!} label="A leak">
         <Painted src="/moisture/leak.webp" />
-        {[0, 1, 2].map((i) => (
-          <g key={i} transform="translate(137 214)">
-            <g
-              className={styles.scFall}
-              data-loop=""
-              style={{ animationDelay: `${-i * 0.8}s`, '--rest': `${20 + i * 38}px` } as CSSProperties}
-            >
-              <ellipse rx="4.6" ry="6.4" fill={`url(#${id}-drop)`} />
-            </g>
-          </g>
-        ))}
       </Card>
 
       {/* Rain */}
@@ -149,24 +122,6 @@ function SourcesSceneDrawing() {
       {/* The ground */}
       <Card id={id} x={PANELS[2]!} label="The ground">
         <Painted src="/moisture/ground.webp" />
-        {rise.map((r, i) => (
-          <circle
-            key={i}
-            cx={r.x}
-            cy="318"
-            r="3"
-            className={styles.scBubble}
-            data-loop=""
-            style={
-              {
-                fill: 'var(--petrol-200)',
-                animationDelay: `${r.delay}s`,
-                animationDuration: `${r.dur}s`,
-                '--rest': `${r.rest}px`,
-              } as CSSProperties
-            }
-          />
-        ))}
       </Card>
     </Stage>
   );
