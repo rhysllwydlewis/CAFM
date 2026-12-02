@@ -447,13 +447,6 @@
   height: auto;
   background: var(--graphite-900);
 }
-.vapour {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
 .sceneLabel {
   fill: var(--ink-faint);
   font-size: 14px;
@@ -463,10 +456,23 @@
   fill: var(--ink);
   font-size: 15px;
   font-weight: 600;
-  paint-order: stroke;
-  stroke: var(--graphite-900);
-  stroke-width: 4px;
   pointer-events: none;
+}
+.sceneChip {
+  fill: var(--graphite-950);
+  fill-opacity: 0.78;
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.16;
+}
+.sceneEdge {
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.12;
+}
+.sceneFrameLine {
+  fill: none;
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.4;
+  stroke-width: 1.6;
 }
 .sceneSub {
   fill: var(--ink-muted);
@@ -515,6 +521,10 @@
   stroke: var(--graphite-0);
   stroke-width: 3;
 }
+/* The glow and the highlight strip are decoration: only the surface itself takes the focus ring. */
+.surface:focus-visible .surfaceFx {
+  stroke: none;
+}
 .noReading {
   opacity: 0.5;
   stroke-dasharray: 3 3;
@@ -526,26 +536,47 @@
   pointer-events: none;
   animation: pulse 2.4s ease-in-out infinite;
 }
-.drop {
-  fill: var(--petrol-100);
-  stroke: var(--petrol-300);
-  stroke-width: 0.6;
-  transform-box: fill-box;
-  transform-origin: center top;
-  animation: drip 3.4s ease-in infinite;
-  pointer-events: none;
-}
 .flow path {
   fill: none;
   stroke: var(--amber-500);
-  stroke-width: 3;
-  stroke-dasharray: 10 8;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 10 9;
   animation: dash var(--flow-seconds, 3s) linear infinite;
 }
-.drop[data-reduced='true'],
+.flow .flowGlow {
+  stroke-width: 10;
+  opacity: 0.4;
+}
+/* Water molecules in the room air: they fade in, then drift slowly about where they rest. */
+.sceneMolecule {
+  animation:
+    scReveal 0.6s ease-out backwards,
+    sceneDrift 9s ease-in-out infinite alternate;
+}
+.sceneSvg:not([data-moving]) .sceneMolecule,
+.labSvg:not([data-moving]) .sceneMolecule {
+  /* Only the drift stops when the picture is off screen. The fade-in always runs, so nothing is left invisible. */
+  animation-play-state: running, paused;
+}
+@keyframes sceneDrift {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(var(--dx, 20px), var(--dy, 10px));
+  }
+}
+/* A bead of condensation: it forms, runs a little way and is gone, then forms again. */
+.sceneBead {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: drip 3.4s ease-in infinite;
+}
 .halo[data-reduced='true'],
 .flow[data-reduced='true'] path,
-.mote[data-reduced='true'],
+.sceneMolecule[data-reduced='true'],
+.sceneBead[data-reduced='true'],
 .coolPath[data-reduced='true'] {
   animation: none;
 }
@@ -575,14 +606,6 @@
 @keyframes dash {
   to {
     stroke-dashoffset: -36;
-  }
-}
-@keyframes drift {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(34px);
   }
 }
 .callout {
@@ -673,16 +696,27 @@
 .band {
   transition: opacity 0.4s;
 }
-.mote {
-  fill: var(--petrol-200);
-  opacity: 0.55;
-  animation: drift 5s ease-in-out infinite alternate;
-}
 .dewLine {
   stroke: var(--amber-500);
   stroke-width: 2;
   stroke-dasharray: 5 4;
 }
+.dewGlow {
+  stroke-width: 8;
+  stroke-dasharray: none;
+  opacity: 0.25;
+}
+.gridLine {
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.06;
+}
+.guideLine {
+  stroke: var(--amber-500);
+  stroke-opacity: 0.55;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 4;
+}
+
 .dewLabel {
   fill: var(--amber-100);
   font-size: 12px;
@@ -1180,9 +1214,12 @@
 .tiles small {
   color: var(--ink-muted);
   font-size: 15px;
+  line-height: 1.4;
 }
 .tiles strong {
   font-size: clamp(30px, 4vw, 48px);
+  /* The page's own line height is a fixed 20px, which would squash a figure this size onto the label above it. */
+  line-height: 1.1;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -1323,10 +1360,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .drop,
+  .sceneMolecule,
+  .sceneBead,
   .halo,
   .flow path,
-  .mote,
   .jarMolecule,
   .coolPath {
     animation: none;
@@ -1377,12 +1414,6 @@
 }
 .chips small {
   color: var(--ink-muted);
-}
-@media (max-width: 700px) {
-  .sceneSvg .sceneValue,
-  .sceneSvg .sceneSub {
-    display: none;
-  }
 }
 
 .confirm {
@@ -2413,7 +2444,7 @@
     overflow-x: auto;
   }
   .sceneInner {
-    min-width: 720px;
+    min-width: 820px;
   }
   .chartSvg {
     min-width: 760px;

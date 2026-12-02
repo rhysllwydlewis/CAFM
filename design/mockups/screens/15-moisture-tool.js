@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 // The public Building Moisture Visualiser (docs/building-moisture-visualiser.md). Each screen is a snapshot of the built
 // page with an example investigation loaded ("A cold bedroom with high humidity", illustrative data): the markup from
 // mockups/fragments/moisture, styled by the page's own stylesheet so the mockup cannot drift from it. The moving parts
-// (particles, droplets, arrows) are drawn in their resting state. The page was built to the owner's brief and this
+// (molecules, droplets, arrows) are drawn in their resting state. The page was built to the owner's brief and this
 // mockup records it; change the page and refresh the fragments together.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const stylesheet = fs.readFileSync(

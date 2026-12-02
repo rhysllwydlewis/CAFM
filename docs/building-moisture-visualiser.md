@@ -39,7 +39,7 @@ The engine is checked against published saturation pressures (−10 °C to 50 °
 ## Honesty rules the tool keeps
 
 - Blank is `null`, never zero. Results that cannot be worked out say what is missing.
-- Each view marks what is **calculated** and what is **illustrative** (particles, droplets, arrows, wall shading). Scenarios are marked as not a prediction. Warming the room air never warms a surface by itself; surfaces are changed on their own.
+- Each view marks what is **calculated** and what is **illustrative** (water molecules, droplets, arrows, wall shading). Scenarios are marked as not a prediction. Warming the room air never warms a surface by itself; surfaces are changed on their own.
 - No condensation rate, heat flow or moisture movement is calculated or implied.
 - The evidence view never gives percentages, never forces a conclusion, and never attributes moisture to occupants.
 
@@ -87,7 +87,7 @@ The room view, the condensation lab, the psychrometric chart, the wall map and t
 
 - **PDF reports** (`pdf.ts`, `report.ts`): a technical report (inputs, calculated air properties, surface table with fRsi, what each value means, the evidence with what supports, weighs against and cannot be concluded, meter readings with photographs and a to-scale map of each wall's measured readings, logger charts, limits) and a shorter client report in plain words. They are made in the browser with a small PDF writer (built-in Helvetica, A4, JPEG photographs, no dependency and no network request). An example is marked as illustrative on the page and in every footer. The "prepared by" name is only written if it is entered.
 - **Print summary**: unchanged, uses the browser's print dialog.
-- **Images** (`save-image.ts`): "Save this view as an image" saves the pictures on the current tab as one PNG with its legend, the investigation title and a footer that says if it is an example or an illustration of a mechanism. The moving particles in the room view are not in the image.
+- **Images** (`save-image.ts`): "Save this view as an image" saves the pictures on the current tab as one PNG with its legend, the investigation title and a footer that says if it is an example or an illustration of a mechanism. The room view's water molecules and droplets are drawn in the picture as they are at that moment (droplets in full).
 - **Raw data**: readings as CSV and the full investigation as JSON, including photographs.
 
 ## Not built

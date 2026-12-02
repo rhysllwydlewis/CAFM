@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   airState,
   analyseSurface,
@@ -9,12 +9,30 @@ import {
   type Derived,
   type Investigation,
 } from '@fmstead/moisture';
-import { useReducedMotion, useTween } from './anim';
+import { useInView, useReducedMotion, useTween } from './anim';
 import { Badge, SliderField, scrollable } from './fields';
 import { temperatureColour } from './scales';
+import { Kit, Molecule, seeded, stop, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
 
 const BANDS = 8;
+
+// The vapour-pressure graph covers every value the sliders allow: air and surface from -10 to 40 °C, and a dew point that
+// can fall well below that in dry air. 40 °C air at saturation holds about 7.4 kPa.
+const T_MIN = -40;
+const T_MAX = 40;
+const P_MAX = 8;
+
+/** Where each molecule in the lab's air rests, fixed so the picture is the same every time. */
+const LAB_MOLECULES = Array.from({ length: 20 }, (_, i) => ({
+  x: 44 + seeded(i + 40, 1) * 420,
+  y: 56 + seeded(i + 40, 2) * 150,
+  size: 0.6 + seeded(i + 40, 3) * 0.35,
+  dx: 14 + seeded(i + 40, 4) * 40,
+  dy: (seeded(i + 40, 5) - 0.5) * 36,
+  dur: 6 + seeded(i + 40, 6) * 5,
+  delay: -seeded(i + 40, 7) * 8,
+}));
 
 /** Starting values for the lab: the inside air and the coldest surface measured (a reading in range), if there are readings. */
 function seed(inv: Investigation, d: Derived) {
@@ -32,6 +50,9 @@ function seed(inv: Investigation, d: Derived) {
 
 export function CondensationLab({ investigation, derived }: { investigation: Investigation; derived: Derived }) {
   const reduced = useReducedMotion();
+  const uid = useSceneId();
+  const airRef = useRef<SVGSVGElement>(null);
+  const airInView = useInView(airRef);
   const start = useMemo(() => seed(investigation, derived), [investigation, derived]);
   const [t, setT] = useState(start.t);
   const [rh, setRh] = useState(Math.round(start.rh * 10) / 10);
@@ -67,11 +88,12 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
   // Saturation vapour pressure curve (kPa) for the graph.
   const curve = useMemo(() => {
     const pts: Array<[number, number]> = [];
-    for (let x = 0; x <= 35; x += 1) pts.push([x, saturationPressureWater(x) / 1000]);
+    for (let x = T_MIN; x <= T_MAX; x += 1) pts.push([x, saturationPressureWater(x) / 1000]);
     return pts;
   }, []);
-  const gx = (temp: number) => 50 + (temp / 35) * 330;
-  const gy = (kpa: number) => 250 - (kpa / 6) * 220;
+  // Positions are held inside the graph, so a value outside it sits on its edge and is never lost off the side.
+  const gx = (temp: number) => 50 + ((Math.min(T_MAX, Math.max(T_MIN, temp)) - T_MIN) / (T_MAX - T_MIN)) * 330;
+  const gy = (kpa: number) => 250 - (Math.min(P_MAX, Math.max(0, kpa)) / P_MAX) * 220;
   const path = curve.map(([x, y], i) => `${i ? 'L' : 'M'}${gx(x).toFixed(1)} ${gy(y).toFixed(1)}`).join(' ');
 
   return (
@@ -136,68 +158,140 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
                 {...scrollable('Air meeting a surface, scrolls sideways on a narrow screen')}
               >
                 <svg
+                  ref={airRef}
                   data-image="Air meeting a surface"
-                  viewBox="0 0 700 300"
+                  data-moving={!reduced && airInView ? '' : undefined}
+                  viewBox="0 0 600 300"
                   className={styles.labSvg}
                   role="img"
                   aria-label={`Air at ${fixed(t, 1)} degrees and ${rh} percent humidity meeting a surface at ${fixed(ts, 1)} degrees. ${saturated ? 'The surface is below the dew point.' : 'The surface is above the dew point.'}`}
                 >
-                  <rect width="590" height="300" fill="var(--graphite-900)" />
+                  <defs>
+                    <Kit id={uid} />
+                    <linearGradient id={`${uid}bg`} x1="0" x2="0" y1="0" y2="1">
+                      {stop(0, 'graphite-800')}
+                      {stop(1, 'graphite-950')}
+                    </linearGradient>
+                    <linearGradient id={`${uid}sheen`} x1="0" x2="0" y1="0" y2="1">
+                      {stop(0, 'graphite-0', 0.14)}
+                      {stop(0.35, 'graphite-0', 0)}
+                    </linearGradient>
+                    <pattern
+                      id={`${uid}hatch`}
+                      width="9"
+                      height="9"
+                      patternUnits="userSpaceOnUse"
+                      patternTransform="rotate(45)"
+                    >
+                      <line x1="0" y1="0" x2="0" y2="9" stroke="var(--graphite-950)" strokeWidth="1.6" opacity="0.35" />
+                    </pattern>
+                    <clipPath id={`${uid}slab`}>
+                      <rect x="20" y="30" width="482" height="200" rx="14" />
+                    </clipPath>
+                  </defs>
+                  <rect width="600" height="300" fill={`url(#${uid}bg)`} />
+                  {/* The cold (or warmth) the surface gives off into the room */}
+                  <ellipse
+                    cx="500"
+                    cy="130"
+                    rx="250"
+                    ry="160"
+                    fill={`url(#${uid}-${ts < t ? 'cold' : 'warm'})`}
+                    opacity="0.7"
+                  />
+                  <g clipPath={`url(#${uid}slab)`}>
+                    {bands.map((b, i) => {
+                      const w = 480 / BANDS;
+                      const wet = Math.min(1, b.rh / 100);
+                      return (
+                        <g key={i}>
+                          <rect
+                            x={20 + i * w}
+                            y="30"
+                            width={w + 0.5}
+                            height="200"
+                            fill={temperatureColour(b.temp, 5, 30)}
+                            opacity="0.5"
+                          />
+                          <rect
+                            x={20 + i * w}
+                            y="30"
+                            width={w + 0.5}
+                            height="200"
+                            fill="var(--petrol-100)"
+                            opacity={wet * wet * 0.55}
+                            className={styles.band}
+                          />
+                          {i > 0 && (
+                            <line x1={20 + i * w} x2={20 + i * w} y1="30" y2="230" className={styles.sceneEdge} />
+                          )}
+                        </g>
+                      );
+                    })}
+                    <rect x="20" y="30" width="482" height="200" fill={`url(#${uid}sheen)`} />
+                    {/* Water vapour in the air, drifting towards the surface (illustrative) */}
+                    <g aria-hidden="true">
+                      {LAB_MOLECULES.map((m, i) => (
+                        <g key={i} transform={`translate(${m.x} ${m.y})`}>
+                          <g
+                            className={styles.sceneMolecule}
+                            data-reduced={reduced}
+                            style={
+                              {
+                                '--dx': `${m.dx}px`,
+                                '--dy': `${m.dy}px`,
+                                animationDuration: `0.6s, ${m.dur}s`,
+                                animationDelay: `0s, ${m.delay}s`,
+                              } as CSSProperties
+                            }
+                          >
+                            <Molecule id={uid} x={0} y={0} size={m.size} opacity={0.9} loop={false} />
+                          </g>
+                        </g>
+                      ))}
+                    </g>
+                  </g>
                   {bands.map((b, i) => {
                     const w = 480 / BANDS;
-                    const wet = Math.min(1, b.rh / 100);
+                    const cx = 20 + i * w + w / 2;
                     return (
                       <g key={i}>
-                        <rect
-                          x={20 + i * w}
-                          y="30"
-                          width={w + 0.5}
-                          height="200"
-                          fill={temperatureColour(b.temp, 5, 30)}
-                          opacity="0.5"
-                        />
-                        <rect
-                          x={20 + i * w}
-                          y="30"
-                          width={w + 0.5}
-                          height="200"
-                          fill="var(--petrol-100)"
-                          opacity={wet * wet * 0.55}
-                          className={styles.band}
-                        />
-                        <text x={20 + i * w + w / 2} y="252" className={styles.bandText} textAnchor="middle">
+                        <text x={cx} y="254" className={styles.bandText} textAnchor="middle">
                           {b.rh >= 100 ? '100 %' : `${fixed(b.rh, 0)} %`}
                         </text>
-                        <text x={20 + i * w + w / 2} y="268" className={styles.bandSub} textAnchor="middle">
+                        <text x={cx} y="270" className={styles.bandSub} textAnchor="middle">
                           {fixed(b.temp, 1)}°
                         </text>
                       </g>
                     );
                   })}
-                  {/* Vapour drifting toward the surface (illustrative) */}
-                  {Array.from({ length: 26 }, (_, i) => (
-                    <circle
-                      key={i}
-                      cx={30 + ((i * 37) % 460)}
-                      cy={45 + ((i * 53) % 170)}
-                      r="2.5"
-                      className={styles.mote}
-                      data-reduced={reduced}
-                      style={{ animationDelay: `${(i % 7) * 0.5}s` }}
-                    />
-                  ))}
                   {crossing !== null && (
                     <g>
                       <line
                         x1={20 + crossing * 480}
                         x2={20 + crossing * 480}
-                        y1="22"
-                        y2="232"
+                        y1="30"
+                        y2="230"
+                        className={`${styles.dewLine} ${styles.dewGlow}`}
+                      />
+                      <line
+                        x1={20 + crossing * 480}
+                        x2={20 + crossing * 480}
+                        y1="30"
+                        y2="230"
                         className={styles.dewLine}
                       />
+                      <rect
+                        x={crossing > 0.5 ? 20 + crossing * 480 - 292 : 20 + crossing * 480 + 4}
+                        y="2"
+                        width="288"
+                        height="22"
+                        rx="9"
+                        className={styles.sceneChip}
+                      />
                       <text
-                        x={20 + crossing * 480 + (crossing > 0.5 ? -6 : 6)}
-                        y="16"
+                        x={crossing > 0.5 ? 20 + crossing * 480 - 12 : 20 + crossing * 480 + 14}
+                        y="17"
                         textAnchor={crossing > 0.5 ? 'end' : 'start'}
                         className={styles.dewLabel}
                       >
@@ -205,32 +299,41 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
                       </text>
                     </g>
                   )}
-                  {/* The surface */}
-                  <rect x="500" y="30" width="70" height="200" fill={temperatureColour(ts, 5, 30)} />
-                  <text
-                    x="535"
-                    y="130"
-                    className={styles.sceneValue}
-                    textAnchor="middle"
-                    transform="rotate(-90 535 130)"
-                  >
-                    Surface {fixed(ts, 1)} °C
-                  </text>
+                  {/* The surface: a block of the construction, coloured by its temperature, with a bright face. */}
+                  <rect x="500" y="30" width="72" height="200" rx="6" fill={temperatureColour(ts, 5, 30)} />
+                  <rect x="500" y="30" width="72" height="200" rx="6" fill={`url(#${uid}hatch)`} />
+                  <rect x="500" y="30" width="5" height="200" rx="2" fill="#fff" opacity="0.28" />
+                  <g transform="translate(540 130) rotate(-90)">
+                    <rect
+                      x={-(`Surface ${fixed(ts, 1)} °C`.length * 4.4 + 12)}
+                      y="-14"
+                      width={`Surface ${fixed(ts, 1)} °C`.length * 8.8 + 24}
+                      height="28"
+                      rx="9"
+                      className={styles.sceneChip}
+                    />
+                    <text y="5" className={styles.sceneValue} textAnchor="middle">
+                      Surface {fixed(ts, 1)} °C
+                    </text>
+                  </g>
                   {saturated &&
                     Array.from({ length: 8 }, (_, i) => (
-                      <path
-                        key={i}
-                        d={`M495 ${48 + i * 24} c3 -4 6 -2 6 2 c0 4 -3 6 -6 4 c-3 -2 -3 -4 0 -6z`}
-                        className={styles.drop}
-                        data-reduced={reduced}
-                        style={{ animationDelay: `${i * 0.35}s` }}
-                      />
+                      <g key={i} transform={`translate(493 ${52 + i * 23}) scale(1.05)`} aria-hidden="true">
+                        <g
+                          className={styles.sceneBead}
+                          data-rest=""
+                          data-reduced={reduced}
+                          style={{ animationDelay: `${i * 0.35}s` }}
+                        >
+                          <use href={`#${uid}-bead-shape`} />
+                        </g>
+                      </g>
                     ))}
-                  <text x="20" y="22" className={styles.sceneSub}>
+                  <text x="22" y="22" className={styles.sceneSub}>
                     Room air
                   </text>
-                  <text x="570" y="22" textAnchor="end" className={styles.sceneSub}>
-                    Cold surface
+                  <text x="572" y="22" textAnchor="end" className={styles.sceneSub}>
+                    Surface
                   </text>
                 </svg>
               </div>
@@ -246,20 +349,39 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
                   role="img"
                   aria-label="Saturation vapour pressure against temperature, with this air's water vapour pressure marked"
                 >
-                  <rect width="420" height="300" fill="var(--graphite-900)" />
+                  <defs>
+                    <linearGradient id={`${uid}gbg`} x1="0" x2="0" y1="0" y2="1">
+                      {stop(0, 'graphite-800')}
+                      {stop(1, 'graphite-950')}
+                    </linearGradient>
+                    <linearGradient id={`${uid}garea`} x1="0" x2="0" y1="0" y2="1">
+                      {stop(0, 'petrol-300', 0.28)}
+                      {stop(1, 'petrol-300', 0)}
+                    </linearGradient>
+                    <filter id={`${uid}gglow`} x="-20%" y="-20%" width="140%" height="140%">
+                      <feGaussianBlur stdDeviation="4" />
+                    </filter>
+                  </defs>
+                  <rect width="420" height="300" fill={`url(#${uid}gbg)`} />
+                  {[0, 2, 4, 6, 8].map((y) => (
+                    <line key={`h${y}`} x1="50" x2="390" y1={gy(y)} y2={gy(y)} className={styles.gridLine} />
+                  ))}
+                  {[-40, -20, 0, 20, 40].map((x) => (
+                    <line key={`v${x}`} x1={gx(x)} x2={gx(x)} y1="30" y2="250" className={styles.gridLine} />
+                  ))}
+                  {/* Below the curve the air can hold its water; the area is only there to show which side is which. */}
+                  <path d={`${path} L${gx(T_MAX).toFixed(1)} 250 L50 250 Z`} fill={`url(#${uid}garea)`} />
+                  <path d={path} className={styles.curve} style={{ opacity: 0.45 }} filter={`url(#${uid}gglow)`} />
                   <path d={path} className={styles.curve} />
-                  <text x="270" y="60" className={styles.curveLabel}>
-                    Most vapour the air can hold
-                  </text>
                   {/* Axes */}
                   <line x1="50" y1="250" x2="390" y2="250" className={styles.axis} />
                   <line x1="50" y1="30" x2="50" y2="250" className={styles.axis} />
-                  {[0, 10, 20, 30].map((x) => (
+                  {[-40, -20, 0, 20, 40].map((x) => (
                     <text key={x} x={gx(x)} y="268" textAnchor="middle" className={styles.tick}>
                       {x}
                     </text>
                   ))}
-                  {[0, 2, 4, 6].map((y) => (
+                  {[0, 2, 4, 6, 8].map((y) => (
                     <text key={y} x="44" y={gy(y) + 4} textAnchor="end" className={styles.tick}>
                       {y}
                     </text>
@@ -278,16 +400,37 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
                     y2={gy(air.vapourPressure / 1000)}
                     className={styles.vpLine}
                   />
-                  <text x="56" y={gy(air.vapourPressure / 1000) - 6} className={styles.curveLabel}>
-                    Water in the air: {fixed(air.vapourPressure / 1000, 2)} kPa
-                  </text>
+                  {/* What the two lines are, in the empty corner at the top left where nothing is plotted */}
+                  <g>
+                    <line x1="58" x2="82" y1="40" y2="40" className={styles.vpLine} />
+                    <text x="90" y="44" className={styles.curveLabel}>
+                      Water in the air: {fixed(air.vapourPressure / 1000, 2)} kPa
+                    </text>
+                    <line x1="58" x2="82" y1="58" y2="58" className={styles.curve} />
+                    <text x="90" y="62" className={styles.curveLabel}>
+                      Most vapour the air can hold
+                    </text>
+                  </g>
+                  <line
+                    x1={gx(dew)}
+                    x2={gx(dew)}
+                    y1={gy(air.vapourPressure / 1000)}
+                    y2="250"
+                    className={styles.guideLine}
+                  />
                   <g
                     className={styles.move}
                     data-reduced={reduced}
                     style={{ transform: `translate(${gx(air.dryBulb)}px, ${gy(air.vapourPressure / 1000)}px)` }}
                   >
                     <circle r="6" className={styles.pointAir} />
-                    <text y="-12" textAnchor="middle" className={styles.tick}>
+                    {/* To the right of its marker, or below it when the marker is so far right that the label would run off the graph. */}
+                    <text
+                      x={gx(air.dryBulb) > 340 ? 0 : 8}
+                      y={gx(air.dryBulb) > 340 ? 20 : -12}
+                      textAnchor={gx(air.dryBulb) > 340 ? 'middle' : 'start'}
+                      className={styles.tick}
+                    >
                       Room air
                     </text>
                   </g>
@@ -297,7 +440,15 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
                     style={{ transform: `translate(${gx(dew)}px, ${gy(air.vapourPressure / 1000)}px)` }}
                   >
                     <circle r="6" className={styles.pointDew} />
-                    <text y="20" textAnchor="middle" className={styles.tick}>
+                    {/* The two labels flank their markers, above them: the dew point's to the left and the room air's to the
+                        right, so they never meet and the space below is left for the surface. A dew point so far to the left
+                        that its label would run off the graph has its label on the right instead. */}
+                    <text
+                      x={gx(dew) >= 100 ? -8 : 8}
+                      y="-12"
+                      textAnchor={gx(dew) >= 100 ? 'end' : 'start'}
+                      className={styles.tick}
+                    >
                       Dew point {fixed(dew, 1)}°
                     </text>
                   </g>

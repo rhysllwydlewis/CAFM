@@ -76,24 +76,6 @@ function DewSceneDrawing() {
           {stop(0.55, 'amber-600', 0.5)}
           {stop(1, 'petrol-400', 0.9)}
         </linearGradient>
-        <radialGradient id={`${id}-bead`} cx="0.38" cy="0.3" r="0.8">
-          {stop(0, 'graphite-0', 0.08)}
-          {stop(0.6, 'petrol-200', 0.22)}
-          {stop(1, 'graphite-0', 0.55)}
-        </radialGradient>
-        <g id={`${id}-bead-shape`}>
-          <ellipse cx="0" cy="1.5" rx="5" ry="6" fill="#000" opacity="0.28" />
-          <ellipse
-            cx="0"
-            cy="0"
-            rx="5"
-            ry="6"
-            fill={`url(#${id}-bead)`}
-            style={{ stroke: 'var(--graphite-0)', strokeOpacity: 0.5 }}
-            strokeWidth="0.7"
-          />
-          <ellipse cx="-1.7" cy="-2.2" rx="1.5" ry="1.1" fill="#fff" opacity="0.85" />
-        </g>
         <linearGradient id={`${id}-mist`} x1="0" x2="0" y1="0" y2="1">
           {stop(0, 'graphite-0', 0.2)}
           {stop(1, 'graphite-0', 0.04)}

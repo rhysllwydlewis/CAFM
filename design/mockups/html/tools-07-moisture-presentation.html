@@ -447,13 +447,6 @@
   height: auto;
   background: var(--graphite-900);
 }
-.mm-vapour {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
 .mm-sceneLabel {
   fill: var(--ink-faint);
   font-size: 14px;
@@ -463,10 +456,23 @@
   fill: var(--ink);
   font-size: 15px;
   font-weight: 600;
-  paint-order: stroke;
-  stroke: var(--graphite-900);
-  stroke-width: 4px;
   pointer-events: none;
+}
+.mm-sceneChip {
+  fill: var(--graphite-950);
+  fill-opacity: 0.78;
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.16;
+}
+.mm-sceneEdge {
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.12;
+}
+.mm-sceneFrameLine {
+  fill: none;
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.4;
+  stroke-width: 1.6;
 }
 .mm-sceneSub {
   fill: var(--ink-muted);
@@ -515,6 +521,10 @@
   stroke: var(--graphite-0);
   stroke-width: 3;
 }
+/* The glow and the highlight strip are decoration: only the surface itself takes the focus ring. */
+.mm-surface:focus-visible .mm-surfaceFx {
+  stroke: none;
+}
 .mm-noReading {
   opacity: 0.5;
   stroke-dasharray: 3 3;
@@ -526,27 +536,47 @@
   pointer-events: none;
   animation: pulse 2.4s ease-in-out infinite;
 }
-.mm-drop {
-  fill: var(--petrol-100);
-  stroke: var(--petrol-300);
-  stroke-width: 0.6;
-  transform-box: fill-box;
-  transform-origin: center top;
-  animation: drip 3.4s ease-in infinite;
-  pointer-events: none;
-}
 .mm-flow path {
   fill: none;
   stroke: var(--amber-500);
-  stroke-width: 3;
-  stroke-dasharray: 10 8;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 10 9;
   animation: dash var(--flow-seconds, 3s) linear infinite;
 }
-.mm-drop[data-reduced='true'],
+.mm-flow .mm-flowGlow {
+  stroke-width: 10;
+  opacity: 0.4;
+}
+/* Water molecules in the room air: they fade in, then drift slowly about where they rest. */
+.mm-sceneMolecule {
+  animation:
+    scReveal 0.6s ease-out backwards,
+    sceneDrift 9s ease-in-out infinite alternate;
+}
+.mm-sceneSvg:not([data-moving]) .mm-sceneMolecule,
+.mm-labSvg:not([data-moving]) .mm-sceneMolecule {
+  /* Only the drift stops when the picture is off screen. The fade-in always runs, so nothing is left invisible. */
+  animation-play-state: running, paused;
+}
+@keyframes sceneDrift {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(var(--dx, 20px), var(--dy, 10px));
+  }
+}
+/* A bead of condensation: it forms, runs a little way and is gone, then forms again. */
+.mm-sceneBead {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: drip 3.4s ease-in infinite;
+}
 .mm-halo[data-reduced='true'],
 .mm-flow[data-reduced='true'] path,
-.mm-mote[data-reduced='true'],
-.mm-jarDot[data-reduced='true'],
+.mm-sceneMolecule[data-reduced='true'],
+.mm-sceneBead[data-reduced='true'],
 .mm-coolPath[data-reduced='true'] {
   animation: none;
 }
@@ -576,14 +606,6 @@
 @keyframes dash {
   to {
     stroke-dashoffset: -36;
-  }
-}
-@keyframes drift {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(34px);
   }
 }
 .mm-callout {
@@ -674,16 +696,27 @@
 .mm-band {
   transition: opacity 0.4s;
 }
-.mm-mote {
-  fill: var(--petrol-200);
-  opacity: 0.55;
-  animation: drift 5s ease-in-out infinite alternate;
-}
 .mm-dewLine {
   stroke: var(--amber-500);
   stroke-width: 2;
   stroke-dasharray: 5 4;
 }
+.mm-dewGlow {
+  stroke-width: 8;
+  stroke-dasharray: none;
+  opacity: 0.25;
+}
+.mm-gridLine {
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.06;
+}
+.mm-guideLine {
+  stroke: var(--amber-500);
+  stroke-opacity: 0.55;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 4;
+}
+
 .mm-dewLabel {
   fill: var(--amber-100);
   font-size: 12px;
@@ -773,7 +806,7 @@
 /* Humidity jars */
 .mm-jars {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
   gap: var(--space-4);
   margin: var(--space-4) 0;
 }
@@ -783,40 +816,36 @@
 }
 .mm-jar svg {
   width: 100%;
-  max-width: 230px;
+  max-width: 250px;
   height: auto;
 }
-.mm-jarGlass {
-  fill: rgb(255 255 255 / 0.03);
-  stroke: var(--ink-faint);
-  stroke-width: 2;
+.mm-jarMolecule {
+  animation: jarBob 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
 }
-.mm-jarFill {
-  fill: var(--petrol-600);
-  opacity: 0.55;
-}
-.mm-jarDot {
-  fill: var(--petrol-100);
-  animation: twinkle 3s ease-in-out infinite;
-}
-@keyframes twinkle {
+@keyframes jarBob {
   50% {
-    opacity: 0.35;
+    transform: translateY(-3px);
   }
+}
+.mm-scaleCapacity {
+  display: inline-block;
+  width: 26px;
+  height: 0;
+  margin-right: var(--space-2);
+  border-top: 2px dashed var(--amber-500);
+  vertical-align: middle;
 }
 .mm-capacityLine {
   stroke: var(--amber-500);
   stroke-width: 2;
   stroke-dasharray: 6 4;
 }
-.mm-jarText {
-  fill: var(--amber-100);
-  font-size: 10px;
-}
 .mm-jarValue {
   fill: var(--ink);
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 36px;
+  font-weight: 700;
 }
 
 /* Tables */
@@ -1185,9 +1214,12 @@
 .mm-tiles small {
   color: var(--ink-muted);
   font-size: 15px;
+  line-height: 1.4;
 }
 .mm-tiles strong {
   font-size: clamp(30px, 4vw, 48px);
+  /* The page's own line height is a fixed 20px, which would squash a figure this size onto the label above it. */
+  line-height: 1.1;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -1328,11 +1360,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mm-drop,
+  .mm-sceneMolecule,
+  .mm-sceneBead,
   .mm-halo,
   .mm-flow path,
-  .mm-mote,
-  .mm-jarDot,
+  .mm-jarMolecule,
   .mm-coolPath {
     animation: none;
   }
@@ -1382,12 +1414,6 @@
 }
 .mm-chips small {
   color: var(--ink-muted);
-}
-@media (max-width: 700px) {
-  .mm-sceneSvg .mm-sceneValue,
-  .mm-sceneSvg .mm-sceneSub {
-    display: none;
-  }
 }
 
 .mm-confirm {
@@ -1814,7 +1840,7 @@
   color: var(--ink-muted);
   font-size: 14px;
 }
-.mm-timeChart > svg {
+.mm-timeChartFrame > svg {
   display: block;
   width: 100%;
   height: auto;
@@ -2407,4 +2433,53 @@
   }
 }
 
-.mm-simple *, .mm-simple { animation: none !important; }</style><div class="mm-presentation" role="dialog" aria-modal="true" aria-label="Client presentation" tabindex="-1"><header class="mm-presBar"><svg role="img" aria-label="FM Stead" width="92" height="20" viewBox="-7.07 23.36 303.17 65.57"><path fill="currentColor" d="M29.47 65.41Q28.51 63.26 27.18 61.28Q25.86 59.3 24.13 58.03Q22.4 56.77 20.26 56.77H16.1V55.49H20.26Q22.4 55.49 24.13 54.3Q25.86 53.12 27.18 51.23Q28.51 49.34 29.47 47.2H30.72V65.41ZM39.04 32V45.12H37.76Q36.8 41.7 34.98 39.01Q33.15 36.32 30.5 34.78Q27.84 33.25 24.42 33.25H20.48V78.75H26.88V80H0.93V78.75H6.72V33.25H0.93V32Z M64.54 80.64 46.75 32H60.58L71.36 60.93L81.31 32H82.69L65.95 80.64ZM47.42 32V78.75H52.13V80H41.54V78.75H46.08V33.25H41.18V32ZM100.58 32V33.25H96.06V78.75H100.58V80H77.22V78.75H82.34V32Z"></path><path fill="currentColor" d="M131.46 80.93Q127.71 80.93 124.98 79.34Q122.24 77.76 120.32 75.18Q118.4 72.61 117.17 69.58Q115.94 66.56 115.2 63.68H116.45Q117.12 66.11 118.21 68.86Q119.3 71.62 120.96 74.03Q122.62 76.45 125.04 77.97Q127.46 79.49 130.78 79.49Q133.86 79.49 136 78.45Q138.14 77.41 139.26 75.57Q140.38 73.73 140.38 71.36Q140.38 68.9 139.3 67.28Q138.21 65.66 136.4 64.54Q134.59 63.42 132.45 62.5Q130.3 61.57 128.16 60.5Q126.02 59.42 124.21 57.89Q122.4 56.35 121.31 54.05Q120.22 51.74 120.22 48.32Q120.22 44.22 121.89 41.07Q123.55 37.92 126.26 35.76Q128.96 33.6 132.19 32.48Q135.42 31.36 138.56 31.36Q142.66 31.36 145.55 33.54Q148.45 35.71 150.32 39.3Q152.19 42.88 153.15 47.07H151.9Q150.91 43.23 149.3 39.98Q147.68 36.74 145.22 34.77Q142.75 32.8 139.23 32.8Q137.12 32.8 135.26 33.6Q133.41 34.4 132.26 35.86Q131.1 37.31 131.1 39.36Q131.1 41.28 132.21 42.66Q133.31 44.03 135.14 45.1Q136.96 46.18 139.15 47.22Q141.34 48.26 143.54 49.49Q145.73 50.72 147.55 52.38Q149.38 54.05 150.48 56.4Q151.58 58.75 151.58 62.05Q151.58 65.41 150.08 68.75Q148.58 72.1 145.86 74.85Q143.14 77.6 139.46 79.26Q135.78 80.93 131.46 80.93ZM111.49 80.64 115.2 63.68H116.45L117.6 68.7Q118.56 71.2 119.6 73.2Q120.64 75.2 121.95 76.86L112.58 80.64ZM151.9 47.07 151.1 43.07Q150.24 40.93 149.31 39.02Q148.38 37.12 146.75 34.85L155.71 31.36H156.8L153.15 47.07Z M162.91 80.64Q159.97 80.64 158.3 79.9Q156.64 79.17 155.95 78.02Q155.26 76.86 155.26 75.62Q155.26 74.62 155.6 73.47Q155.94 72.32 156.16 71.36L163.23 44.16H174.75L166.4 75.58Q166.3 75.94 166.21 76.35Q166.11 76.77 166.11 77.22Q166.11 78.21 166.88 78.21Q167.26 78.21 168 77.87Q168.74 77.54 169.7 76.61Q170.66 75.68 171.79 73.89Q172.93 72.1 174.18 69.18L175.42 69.57Q173.73 73.41 172.05 75.86Q170.37 78.3 168.21 79.47Q166.05 80.64 162.91 80.64ZM155.39 51.84V50.56H179.07V51.84Z M189.22 80.64Q185.34 80.64 182.82 79.22Q180.29 77.79 179.04 75.46Q177.79 73.12 177.79 70.4Q177.79 66.21 179.39 62.5Q180.99 58.78 183.79 55.95Q186.59 53.12 190.24 51.52Q193.89 49.92 197.98 49.92Q203.62 49.92 206.75 52.18Q209.89 54.43 209.89 57.66Q209.89 59.71 208.77 61.47Q207.65 63.23 205.23 64.59Q202.82 65.95 198.93 66.82Q195.04 67.68 189.47 67.94V67.04Q191.26 66.94 192.93 65.6Q194.59 64.26 195.97 62.27Q197.34 60.29 198.38 58.19Q199.42 56.1 199.98 54.42Q200.54 52.74 200.54 52.1Q200.54 51.65 200.38 51.38Q200.22 51.1 199.68 51.1Q198.66 51.1 197.49 52.48Q196.32 53.86 195.14 56.13Q193.95 58.4 192.88 61.17Q191.81 63.94 190.96 66.78Q190.11 69.63 189.62 72.14Q189.12 74.66 189.12 76.35Q189.12 77.82 189.86 78.4Q190.59 78.98 191.87 78.98Q193.66 78.98 195.89 78.02Q198.11 77.06 200.37 75.25Q202.62 73.44 204.51 70.94L205.6 71.71Q203.87 73.79 201.6 75.86Q199.33 77.92 196.3 79.28Q193.28 80.64 189.22 80.64Z M219.62 80.64Q214.98 80.64 212.99 77.78Q211.01 74.91 211.01 70.24Q211.01 66.56 212.37 62.96Q213.73 59.36 216.05 56.42Q218.37 53.47 221.26 51.7Q224.16 49.92 227.23 49.92Q228.86 49.92 230.14 50.66Q231.42 51.39 232.16 52.9Q232.9 54.4 232.9 56.74Q232.9 57.73 232.58 59.87Q232.26 62.02 231.57 64.72Q230.88 67.42 229.82 70.21Q228.77 72.99 227.3 75.36Q225.82 77.73 223.9 79.18Q221.98 80.64 219.62 80.64ZM224.19 76.9Q224.99 76.9 226.02 75.46Q227.04 74.02 228.06 71.66Q229.09 69.31 229.97 66.54Q230.85 63.78 231.38 61.07Q231.9 58.37 231.9 56.26Q231.9 55.46 231.74 54.88Q231.58 54.3 231.31 54Q231.04 53.7 230.62 53.7Q229.76 53.7 228.72 55.17Q227.68 56.64 226.64 59.02Q225.6 61.41 224.74 64.19Q223.87 66.98 223.34 69.65Q222.82 72.32 222.82 74.34Q222.82 75.42 223.15 76.16Q223.49 76.9 224.19 76.9ZM235.62 80.64Q231.94 80.64 230.27 79.15Q228.61 77.66 228.61 74.91Q228.61 74.24 228.66 73.76Q228.7 73.28 228.77 72.96L229.79 68.22L231.46 63.01L232.32 57.82L234.08 50.56H245.89L239.01 76.45Q238.88 76.93 238.88 77.38Q238.88 77.63 239.04 77.82Q239.2 78.02 239.52 78.02Q240.06 78.02 241.07 77.39Q242.08 76.77 243.47 74.91Q244.86 73.06 246.56 69.44L247.81 69.86Q246.11 73.54 244.27 75.92Q242.43 78.3 240.32 79.47Q238.21 80.64 235.62 80.64Z M272.9 80.64Q269.28 80.64 267.58 79.15Q265.89 77.66 265.89 74.91Q265.89 74.43 265.92 73.92Q265.95 73.41 266.05 72.96L267.07 68.22L269.09 63.01L269.28 59.14L276.26 33.25H271.42V32H288.1L276.29 76.45Q276.16 76.96 276.16 77.38Q276.16 77.63 276.32 77.82Q276.48 78.02 276.8 78.02Q277.38 78.02 278.37 77.39Q279.36 76.77 280.75 74.91Q282.14 73.06 283.84 69.44L285.09 69.86Q283.39 73.54 281.57 75.92Q279.74 78.3 277.63 79.47Q275.52 80.64 272.9 80.64ZM256.93 80.64Q252.29 80.64 250.29 77.78Q248.29 74.91 248.29 70.24Q248.29 66.56 249.65 62.96Q251.01 59.36 253.33 56.42Q255.65 53.47 258.54 51.7Q261.44 49.92 264.51 49.92Q266.14 49.92 267.42 50.66Q268.7 51.39 269.44 52.9Q270.18 54.4 270.18 56.74Q270.18 57.7 269.86 59.81Q269.54 61.92 268.85 64.62Q268.16 67.33 267.1 70.13Q266.05 72.93 264.58 75.31Q263.1 77.7 261.2 79.17Q259.3 80.64 256.93 80.64ZM261.47 76.9Q262.27 76.9 263.3 75.46Q264.32 74.02 265.34 71.65Q266.37 69.28 267.25 66.51Q268.13 63.74 268.66 61.04Q269.18 58.34 269.18 56.22Q269.18 55.42 269.02 54.86Q268.86 54.3 268.59 54Q268.32 53.7 267.9 53.7Q267.04 53.7 266 55.17Q264.96 56.64 263.92 59.02Q262.88 61.41 262.02 64.19Q261.15 66.98 260.62 69.65Q260.1 72.32 260.1 74.34Q260.1 75.42 260.43 76.16Q260.77 76.9 261.47 76.9Z"></path></svg><ol class="mm-dots" aria-label="Steps"><li><button type="button" aria-label="1. What we measured"></button></li><li><button type="button" aria-label="2. What the measurements mean"></button></li><li><button type="button" aria-label="3. What is happening at the surfaces" aria-current="step"></button></li><li><button type="button" aria-label="4. What could be going on"></button></li><li><button type="button" aria-label="5. What changing conditions could achieve"></button></li><li><button type="button" aria-label="6. What needs further investigation"></button></li></ol><div class="mm-presActions"><button type="button" class="btn">Full screen</button><button type="button" class="btn primary">Back to the tool</button></div></header><main class="mm-presMain"><p class="mm-presStep">3 of 6</p><h1>What is happening at the surfaces</h1><div class="mm-presSplit"><div><div class="mm-segment" role="group" aria-label="What to show on the surfaces"><button type="button" aria-pressed="true">Surface humidity</button><button type="button" aria-pressed="false">Temperature</button></div><figure class="mm-scene"><div class="mm-sceneFrame"><svg viewBox="0 0 920 540" role="group" aria-label="The room, with each surface coloured by what the air does to it" class="mm-sceneSvg"><defs><linearGradient id="rdwall" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="color-mix(in srgb, var(--petrol-400) 100%, var(--amber-500))"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--amber-500) 95%, var(--red-500))"></stop></linearGradient><pattern id="rdhatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--graphite-800)"></rect><line x1="0" y1="0" x2="0" y2="8" stroke="var(--graphite-600)" stroke-width="1.5"></line></pattern><radialGradient id="rdcorner" cx="0" cy="0" r="1"><stop offset="0" stop-color="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stop-opacity="0.9"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stop-opacity="0"></stop></radialGradient></defs><rect x="0" y="0" width="920" height="540" fill="var(--graphite-900)"></rect><rect x="0" y="100" width="70" height="340" fill="var(--graphite-800)"></rect><text x="35" y="272" class="mm-sceneLabel" text-anchor="middle" transform="rotate(-90 35 272)">Outside 4.0 °C</text><rect x="70" y="100" width="90" height="340" fill="url(#rdwall)"></rect><rect x="70" y="192" width="90" height="156" fill="var(--graphite-900)" opacity="0.35"></rect><rect x="108" y="192" width="6" height="156" fill="var(--petrol-200)" opacity="0.7"></rect><rect x="160" y="70" width="720" height="30" fill="url(#rdhatch)"></rect><rect x="160" y="440" width="720" height="30" fill="url(#rdhatch)"></rect><rect x="840" y="100" width="40" height="340" fill="url(#rdhatch)"></rect><rect x="172" y="112" width="656" height="316" fill="var(--graphite-900)"></rect><rect x="172" y="112" width="656" height="316" fill="var(--petrol-900)" opacity="0.35"></rect><g class="mm-flow" data-reduced="false" aria-hidden="true" style="--flow-seconds: 2.962962962962963s;"><path d="M156 130 H76" marker-end="url(#rdarrow)"></path><path d="M156 270 H76" marker-end="url(#rdarrow)"></path><path d="M156 400 H76" marker-end="url(#rdarrow)"></path></g><defs><marker id="rdarrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--amber-500)"></path></marker></defs><g class="mm-surface" role="button" tabindex="0" aria-label="Main external wall, 15.0 degrees" aria-pressed="false"><g><rect x="152" y="104" width="28" height="88" fill="transparent"></rect><rect x="160" y="112" width="12" height="72" rx="3" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g><g><rect x="152" y="358" width="28" height="78" fill="transparent"></rect><rect x="160" y="366" width="12" height="62" rx="3" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Window reveal, 10.8 degrees" aria-pressed="false"><g><rect x="100" y="176" width="68" height="24" fill="transparent"></rect><rect x="108" y="184" width="52" height="8" rx="3" fill="var(--red-500)" stroke="none" stroke-width="2"></rect></g><g><rect x="100" y="340" width="68" height="24" fill="transparent"></rect><rect x="108" y="348" width="52" height="8" rx="3" fill="var(--red-500)" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Ceiling, 16.8 degrees" aria-pressed="false"><g><rect x="164" y="92" width="672" height="28" fill="transparent"></rect><rect x="172" y="100" width="656" height="12" rx="3" fill="color-mix(in srgb, var(--green-500) 45%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Internal wall, 17.2 degrees" aria-pressed="false"><g><rect x="820" y="104" width="28" height="332" fill="transparent"></rect><rect x="828" y="112" width="12" height="316" rx="3" fill="color-mix(in srgb, var(--green-500) 53%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="-1" style="display: none;"><g><rect x="164" y="420" width="672" height="28" fill="transparent"></rect><rect x="172" y="428" width="656" height="12" rx="3" fill="var(--graphite-500)" stroke="none" stroke-width="2" class="mm-noReading"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="External corner, 12.4 degrees" aria-pressed="false"><path d="M160 100 h52 a52 52 0 0 1 -52 52 z" fill="url(#rdcorner)"></path><rect x="160" y="100" width="52" height="52" fill="transparent"></rect><circle cx="172" cy="112" r="7" fill="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stroke="var(--graphite-900)" stroke-width="2"></circle></g><path d="M124 190 C128 196 128 200 124 201 C120 200 120 196 124 190 Z" class="mm-drop" data-reduced="false" aria-hidden="true" style="animation-delay: 0s;"></path><path d="M140 190 C144 196 144 200 140 201 C136 200 136 196 140 190 Z" class="mm-drop" data-reduced="false" aria-hidden="true" style="animation-delay: 0.6s;"></path><path d="M124 339 C128 345 128 349 124 350 C120 349 120 345 124 339 Z" class="mm-drop" data-reduced="false" aria-hidden="true" style="animation-delay: 1.2s;"></path><path d="M140 339 C144 345 144 349 140 350 C136 349 136 345 140 339 Z" class="mm-drop" data-reduced="false" aria-hidden="true" style="animation-delay: 1.8s;"></path><path d="M152 190 C156 196 156 200 152 201 C148 200 148 196 152 190 Z" class="mm-drop" data-reduced="false" aria-hidden="true" style="animation-delay: 2.4s;"></path><text x="184" y="304" text-anchor="start" class="mm-sceneValue"><tspan x="184" dy="0">15.0 °C</tspan><tspan x="184" dy="16" class="mm-sceneSub">80 % RH</tspan></text><text x="222" y="150" text-anchor="start" class="mm-sceneValue"><tspan x="222" dy="0">12.4 °C</tspan><tspan x="222" dy="16" class="mm-sceneSub">94 % RH</tspan></text><text x="118" y="232" text-anchor="start" class="mm-sceneValue"><tspan x="118" dy="0">10.8 °C</tspan><tspan x="118" dy="16" class="mm-sceneSub">above 100 %</tspan></text><text x="816" y="304" text-anchor="end" class="mm-sceneValue"><tspan x="816" dy="0">17.2 °C</tspan><tspan x="816" dy="16" class="mm-sceneSub">69 % RH</tspan></text><text x="500" y="140" text-anchor="middle" class="mm-sceneValue"><tspan x="500" dy="0">16.8 °C</tspan><tspan x="500" dy="16" class="mm-sceneSub">71 % RH</tspan></text></svg></div><figcaption class="mm-sceneCaption"><span><span class="mm-badge mm-badge_calculated">Calculated</span> Surface colours, values and which surfaces are at or below the dew point.</span><span><span class="mm-badge mm-badge_illustrative">Illustrative</span> Moving particles (more when the air holds more water), droplets and arrows. Their speed and number are not a rate or a model of heat or moisture movement. The wall shading is a straight line between the two temperatures measured, not a measured profile.</span><span class="mm-legendRow"><i class="mm-scaleRh" aria-hidden="true"></i> Surface humidity: green well below 80 %, amber approaching it, red from 80 % up to saturation</span></figcaption></figure></div><ol class="mm-surfaceList"><li data-state="bad"><strong>Window reveal</strong> 10.8 °C<span>Colder than the dew point: water can form here.</span></li><li data-state="warn"><strong>External corner</strong> 12.4 °C<span>Air next to it is at about 94 % humidity: damp enough to watch.</span></li><li data-state="ok"><strong>Main external wall</strong> 15.0 °C<span>Air next to it is at about 80 % humidity.</span></li><li data-state="ok"><strong>Ceiling</strong> 16.8 °C<span>Air next to it is at about 71 % humidity.</span></li><li data-state="ok"><strong>Internal wall</strong> 17.2 °C<span>Air next to it is at about 69 % humidity.</span></li></ol></div></main><footer class="mm-presNav"><button type="button" class="btn lg">Back</button><button type="button" class="btn primary lg">Next</button></footer></div></body></html>
+/* Diagrams with type in them stay big enough to read on a phone: they keep a minimum width and scroll sideways inside
+   their own frame, rather than being squeezed until the labels are a few pixels high. */
+.mm-sceneInner {
+  position: relative;
+}
+@media (max-width: 760px) {
+  .mm-sceneFrame,
+  .mm-chartFrame {
+    overflow-x: auto;
+  }
+  .mm-sceneInner {
+    min-width: 820px;
+  }
+  .mm-chartSvg {
+    min-width: 760px;
+  }
+  .mm-labFrame,
+  .mm-mapFrame {
+    overflow-x: auto;
+  }
+  .mm-mapSvg {
+    min-width: 640px;
+  }
+  .mm-timeChartFrame {
+    overflow-x: auto;
+  }
+  .mm-timeChartFrame > svg {
+    min-width: 680px;
+  }
+  .mm-labSvg {
+    min-width: 600px;
+  }
+}
+.mm-labFrame {
+  min-width: 0;
+}
+
+.mm-scrollHint {
+  display: none;
+  margin: var(--space-1) 0 0;
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .mm-scrollHint {
+    display: block;
+  }
+}
+
+.mm-simple *, .mm-simple { animation: none !important; }</style><div class="mm-presentation" role="dialog" aria-modal="true" aria-label="Client presentation" tabindex="-1"><header class="mm-presBar"><svg role="img" aria-label="FM Stead" width="92" height="20" viewBox="-7.07 23.36 303.17 65.57"><path fill="currentColor" d="M29.47 65.41Q28.51 63.26 27.18 61.28Q25.86 59.3 24.13 58.03Q22.4 56.77 20.26 56.77H16.1V55.49H20.26Q22.4 55.49 24.13 54.3Q25.86 53.12 27.18 51.23Q28.51 49.34 29.47 47.2H30.72V65.41ZM39.04 32V45.12H37.76Q36.8 41.7 34.98 39.01Q33.15 36.32 30.5 34.78Q27.84 33.25 24.42 33.25H20.48V78.75H26.88V80H0.93V78.75H6.72V33.25H0.93V32Z M64.54 80.64 46.75 32H60.58L71.36 60.93L81.31 32H82.69L65.95 80.64ZM47.42 32V78.75H52.13V80H41.54V78.75H46.08V33.25H41.18V32ZM100.58 32V33.25H96.06V78.75H100.58V80H77.22V78.75H82.34V32Z"></path><path fill="currentColor" d="M131.46 80.93Q127.71 80.93 124.98 79.34Q122.24 77.76 120.32 75.18Q118.4 72.61 117.17 69.58Q115.94 66.56 115.2 63.68H116.45Q117.12 66.11 118.21 68.86Q119.3 71.62 120.96 74.03Q122.62 76.45 125.04 77.97Q127.46 79.49 130.78 79.49Q133.86 79.49 136 78.45Q138.14 77.41 139.26 75.57Q140.38 73.73 140.38 71.36Q140.38 68.9 139.3 67.28Q138.21 65.66 136.4 64.54Q134.59 63.42 132.45 62.5Q130.3 61.57 128.16 60.5Q126.02 59.42 124.21 57.89Q122.4 56.35 121.31 54.05Q120.22 51.74 120.22 48.32Q120.22 44.22 121.89 41.07Q123.55 37.92 126.26 35.76Q128.96 33.6 132.19 32.48Q135.42 31.36 138.56 31.36Q142.66 31.36 145.55 33.54Q148.45 35.71 150.32 39.3Q152.19 42.88 153.15 47.07H151.9Q150.91 43.23 149.3 39.98Q147.68 36.74 145.22 34.77Q142.75 32.8 139.23 32.8Q137.12 32.8 135.26 33.6Q133.41 34.4 132.26 35.86Q131.1 37.31 131.1 39.36Q131.1 41.28 132.21 42.66Q133.31 44.03 135.14 45.1Q136.96 46.18 139.15 47.22Q141.34 48.26 143.54 49.49Q145.73 50.72 147.55 52.38Q149.38 54.05 150.48 56.4Q151.58 58.75 151.58 62.05Q151.58 65.41 150.08 68.75Q148.58 72.1 145.86 74.85Q143.14 77.6 139.46 79.26Q135.78 80.93 131.46 80.93ZM111.49 80.64 115.2 63.68H116.45L117.6 68.7Q118.56 71.2 119.6 73.2Q120.64 75.2 121.95 76.86L112.58 80.64ZM151.9 47.07 151.1 43.07Q150.24 40.93 149.31 39.02Q148.38 37.12 146.75 34.85L155.71 31.36H156.8L153.15 47.07Z M162.91 80.64Q159.97 80.64 158.3 79.9Q156.64 79.17 155.95 78.02Q155.26 76.86 155.26 75.62Q155.26 74.62 155.6 73.47Q155.94 72.32 156.16 71.36L163.23 44.16H174.75L166.4 75.58Q166.3 75.94 166.21 76.35Q166.11 76.77 166.11 77.22Q166.11 78.21 166.88 78.21Q167.26 78.21 168 77.87Q168.74 77.54 169.7 76.61Q170.66 75.68 171.79 73.89Q172.93 72.1 174.18 69.18L175.42 69.57Q173.73 73.41 172.05 75.86Q170.37 78.3 168.21 79.47Q166.05 80.64 162.91 80.64ZM155.39 51.84V50.56H179.07V51.84Z M189.22 80.64Q185.34 80.64 182.82 79.22Q180.29 77.79 179.04 75.46Q177.79 73.12 177.79 70.4Q177.79 66.21 179.39 62.5Q180.99 58.78 183.79 55.95Q186.59 53.12 190.24 51.52Q193.89 49.92 197.98 49.92Q203.62 49.92 206.75 52.18Q209.89 54.43 209.89 57.66Q209.89 59.71 208.77 61.47Q207.65 63.23 205.23 64.59Q202.82 65.95 198.93 66.82Q195.04 67.68 189.47 67.94V67.04Q191.26 66.94 192.93 65.6Q194.59 64.26 195.97 62.27Q197.34 60.29 198.38 58.19Q199.42 56.1 199.98 54.42Q200.54 52.74 200.54 52.1Q200.54 51.65 200.38 51.38Q200.22 51.1 199.68 51.1Q198.66 51.1 197.49 52.48Q196.32 53.86 195.14 56.13Q193.95 58.4 192.88 61.17Q191.81 63.94 190.96 66.78Q190.11 69.63 189.62 72.14Q189.12 74.66 189.12 76.35Q189.12 77.82 189.86 78.4Q190.59 78.98 191.87 78.98Q193.66 78.98 195.89 78.02Q198.11 77.06 200.37 75.25Q202.62 73.44 204.51 70.94L205.6 71.71Q203.87 73.79 201.6 75.86Q199.33 77.92 196.3 79.28Q193.28 80.64 189.22 80.64Z M219.62 80.64Q214.98 80.64 212.99 77.78Q211.01 74.91 211.01 70.24Q211.01 66.56 212.37 62.96Q213.73 59.36 216.05 56.42Q218.37 53.47 221.26 51.7Q224.16 49.92 227.23 49.92Q228.86 49.92 230.14 50.66Q231.42 51.39 232.16 52.9Q232.9 54.4 232.9 56.74Q232.9 57.73 232.58 59.87Q232.26 62.02 231.57 64.72Q230.88 67.42 229.82 70.21Q228.77 72.99 227.3 75.36Q225.82 77.73 223.9 79.18Q221.98 80.64 219.62 80.64ZM224.19 76.9Q224.99 76.9 226.02 75.46Q227.04 74.02 228.06 71.66Q229.09 69.31 229.97 66.54Q230.85 63.78 231.38 61.07Q231.9 58.37 231.9 56.26Q231.9 55.46 231.74 54.88Q231.58 54.3 231.31 54Q231.04 53.7 230.62 53.7Q229.76 53.7 228.72 55.17Q227.68 56.64 226.64 59.02Q225.6 61.41 224.74 64.19Q223.87 66.98 223.34 69.65Q222.82 72.32 222.82 74.34Q222.82 75.42 223.15 76.16Q223.49 76.9 224.19 76.9ZM235.62 80.64Q231.94 80.64 230.27 79.15Q228.61 77.66 228.61 74.91Q228.61 74.24 228.66 73.76Q228.7 73.28 228.77 72.96L229.79 68.22L231.46 63.01L232.32 57.82L234.08 50.56H245.89L239.01 76.45Q238.88 76.93 238.88 77.38Q238.88 77.63 239.04 77.82Q239.2 78.02 239.52 78.02Q240.06 78.02 241.07 77.39Q242.08 76.77 243.47 74.91Q244.86 73.06 246.56 69.44L247.81 69.86Q246.11 73.54 244.27 75.92Q242.43 78.3 240.32 79.47Q238.21 80.64 235.62 80.64Z M272.9 80.64Q269.28 80.64 267.58 79.15Q265.89 77.66 265.89 74.91Q265.89 74.43 265.92 73.92Q265.95 73.41 266.05 72.96L267.07 68.22L269.09 63.01L269.28 59.14L276.26 33.25H271.42V32H288.1L276.29 76.45Q276.16 76.96 276.16 77.38Q276.16 77.63 276.32 77.82Q276.48 78.02 276.8 78.02Q277.38 78.02 278.37 77.39Q279.36 76.77 280.75 74.91Q282.14 73.06 283.84 69.44L285.09 69.86Q283.39 73.54 281.57 75.92Q279.74 78.3 277.63 79.47Q275.52 80.64 272.9 80.64ZM256.93 80.64Q252.29 80.64 250.29 77.78Q248.29 74.91 248.29 70.24Q248.29 66.56 249.65 62.96Q251.01 59.36 253.33 56.42Q255.65 53.47 258.54 51.7Q261.44 49.92 264.51 49.92Q266.14 49.92 267.42 50.66Q268.7 51.39 269.44 52.9Q270.18 54.4 270.18 56.74Q270.18 57.7 269.86 59.81Q269.54 61.92 268.85 64.62Q268.16 67.33 267.1 70.13Q266.05 72.93 264.58 75.31Q263.1 77.7 261.2 79.17Q259.3 80.64 256.93 80.64ZM261.47 76.9Q262.27 76.9 263.3 75.46Q264.32 74.02 265.34 71.65Q266.37 69.28 267.25 66.51Q268.13 63.74 268.66 61.04Q269.18 58.34 269.18 56.22Q269.18 55.42 269.02 54.86Q268.86 54.3 268.59 54Q268.32 53.7 267.9 53.7Q267.04 53.7 266 55.17Q264.96 56.64 263.92 59.02Q262.88 61.41 262.02 64.19Q261.15 66.98 260.62 69.65Q260.1 72.32 260.1 74.34Q260.1 75.42 260.43 76.16Q260.77 76.9 261.47 76.9Z"></path></svg><ol class="mm-dots" aria-label="Steps"><li><button type="button" aria-label="1. What we measured"></button></li><li><button type="button" aria-label="2. What the measurements mean"></button></li><li><button type="button" aria-label="3. What is happening at the surfaces" aria-current="step"></button></li><li><button type="button" aria-label="4. What could be going on"></button></li><li><button type="button" aria-label="5. What changing conditions could achieve"></button></li><li><button type="button" aria-label="6. What needs further investigation"></button></li></ol><div class="mm-presActions"><button type="button" class="btn">Full screen</button><button type="button" class="btn primary">Back to the tool</button></div></header><main class="mm-presMain"><p class="mm-presStep">3 of 6</p><h1>What is happening at the surfaces</h1><div class="mm-presSplit"><div><div class="mm-segment" role="group" aria-label="What to show on the surfaces"><button type="button" aria-pressed="true">Surface humidity</button><button type="button" aria-pressed="false">Temperature</button></div><figure class="mm-scene"><div class="mm-sceneFrame" role="region" aria-label="The room view, scrolls sideways on a narrow screen" tabindex="0"><div class="mm-sceneInner"><svg data-image="Room view" data-image-notes="r4cap" data-moving="" viewBox="0 0 920 540" role="group" aria-label="The room, with each surface coloured by what the air does to it" class="mm-sceneSvg"><defs><linearGradient id="r4-glass" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color: var(--graphite-0); stop-opacity: 0.5;"></stop><stop offset="0.08" style="stop-color: var(--graphite-0); stop-opacity: 0.14;"></stop><stop offset="0.5" style="stop-color: var(--graphite-0); stop-opacity: 0.03;"></stop><stop offset="0.92" style="stop-color: var(--graphite-0); stop-opacity: 0.1;"></stop><stop offset="1" style="stop-color: var(--graphite-0); stop-opacity: 0.32;"></stop></linearGradient><linearGradient id="r4-water" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color: var(--petrol-200); stop-opacity: 0.55;"></stop><stop offset="0.35" style="stop-color: var(--petrol-400); stop-opacity: 0.5;"></stop><stop offset="1" style="stop-color: var(--petrol-600); stop-opacity: 0.7;"></stop></linearGradient><radialGradient id="r4-warm" cx="0.5" cy="0.5" r="0.5"><stop offset="0" style="stop-color: var(--amber-500); stop-opacity: 0.55;"></stop><stop offset="0.5" style="stop-color: var(--amber-500); stop-opacity: 0.16;"></stop><stop offset="1" style="stop-color: var(--amber-500); stop-opacity: 0;"></stop></radialGradient><radialGradient id="r4-cold" cx="0.5" cy="0.5" r="0.5"><stop offset="0" style="stop-color: var(--petrol-300); stop-opacity: 0.6;"></stop><stop offset="0.5" style="stop-color: var(--petrol-400); stop-opacity: 0.2;"></stop><stop offset="1" style="stop-color: var(--petrol-400); stop-opacity: 0;"></stop></radialGradient><radialGradient id="r4-oxygen" cx="0.35" cy="0.3" r="0.8"><stop offset="0" style="stop-color: var(--petrol-100); stop-opacity: 1;"></stop><stop offset="0.45" style="stop-color: var(--petrol-300); stop-opacity: 1;"></stop><stop offset="1" style="stop-color: var(--petrol-500); stop-opacity: 1;"></stop></radialGradient><radialGradient id="r4-hydrogen" cx="0.35" cy="0.3" r="0.8"><stop offset="0" style="stop-color: var(--graphite-0); stop-opacity: 1;"></stop><stop offset="1" style="stop-color: var(--petrol-200); stop-opacity: 1;"></stop></radialGradient><radialGradient id="r4-bead" cx="0.38" cy="0.3" r="0.8"><stop offset="0" style="stop-color: var(--graphite-0); stop-opacity: 0.08;"></stop><stop offset="0.6" style="stop-color: var(--petrol-200); stop-opacity: 0.22;"></stop><stop offset="1" style="stop-color: var(--graphite-0); stop-opacity: 0.55;"></stop></radialGradient><g id="r4-bead-shape"><ellipse cx="0" cy="1.5" rx="5" ry="6" fill="#000" opacity="0.28"></ellipse><ellipse cx="0" cy="0" rx="5" ry="6" fill="url(#r4-bead)" stroke-width="0.7" style="stroke: var(--graphite-0); stroke-opacity: 0.5;"></ellipse><ellipse cx="-1.7" cy="-2.2" rx="1.5" ry="1.1" fill="#fff" opacity="0.85"></ellipse></g><filter id="r4-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"></feGaussianBlur></filter><filter id="r4-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5"></feGaussianBlur></filter><filter id="r4-shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#000" flood-opacity="0.45"></feDropShadow></filter><g id="r4-h2o"><circle cx="-10.5" cy="8" r="6.2" fill="url(#r4-hydrogen)"></circle><circle cx="10.5" cy="8" r="6.2" fill="url(#r4-hydrogen)"></circle><circle cx="0" cy="-2" r="10" fill="url(#r4-oxygen)"></circle><ellipse cx="-3.2" cy="-5.6" rx="3.2" ry="2" fill="#fff" opacity="0.55"></ellipse></g><linearGradient id="r4bg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color: var(--graphite-800); stop-opacity: 1;"></stop><stop offset="1" style="stop-color: var(--graphite-950); stop-opacity: 1;"></stop></linearGradient><linearGradient id="r4wall" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="color-mix(in srgb, var(--petrol-400) 100%, var(--amber-500))"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--amber-500) 95%, var(--red-500))"></stop></linearGradient><linearGradient id="r4outside" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="var(--graphite-900)"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--petrol-400) 100%, var(--amber-500))" stop-opacity="0.4"></stop></linearGradient><linearGradient id="r4room" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color: var(--graphite-900); stop-opacity: 1;"></stop><stop offset="1" style="stop-color: var(--graphite-950); stop-opacity: 1;"></stop></linearGradient><linearGradient id="r4shade" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color: var(--graphite-950); stop-opacity: 0.55;"></stop><stop offset="1" style="stop-color: var(--graphite-950); stop-opacity: 0;"></stop></linearGradient><linearGradient id="r4shadeV" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color: var(--graphite-950); stop-opacity: 0.5;"></stop><stop offset="1" style="stop-color: var(--graphite-950); stop-opacity: 0;"></stop></linearGradient><pattern id="r4hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="var(--graphite-800)"></rect><line x1="0" y1="0" x2="0" y2="9" stroke="var(--graphite-600)" stroke-width="1.4"></line></pattern><radialGradient id="r4corner" cx="0" cy="0" r="1"><stop offset="0" stop-color="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stop-opacity="0.9"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stop-opacity="0"></stop></radialGradient><marker id="r4arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--amber-500)"></path></marker><clipPath id="r4airclip"><rect x="172" y="112" width="656" height="316"></rect></clipPath></defs><rect x="0" y="0" width="920" height="540" fill="url(#r4bg)"></rect><rect x="0" y="0" width="70" height="540" fill="url(#r4outside)"></rect><ellipse cx="30" cy="272" rx="150" ry="230" fill="url(#r4-cold)" opacity="0.55"></ellipse><text x="35" y="272" class="mm-sceneLabel" text-anchor="middle" transform="rotate(-90 35 272)">Outside 4.0 °C</text><rect x="70" y="100" width="90" height="340" fill="url(#r4wall)"></rect><rect x="70" y="100" width="90" height="340" fill="url(#r4hatch)" opacity="0.28"></rect><rect x="70" y="100" width="90" height="340" fill="none" class="mm-sceneEdge"></rect><rect x="160" y="70" width="720" height="30" fill="url(#r4hatch)"></rect><rect x="160" y="440" width="720" height="30" fill="url(#r4hatch)"></rect><rect x="840" y="100" width="40" height="340" fill="url(#r4hatch)"></rect><rect x="70" y="192" width="90" height="156" fill="var(--graphite-950)" opacity="0.62"></rect><rect x="70" y="192" width="90" height="6" fill="url(#r4shadeV)"></rect><rect x="98" y="196" width="26" height="148" rx="3" class="mm-sceneFrameLine"></rect><rect x="104" y="200" width="14" height="140" rx="2" fill="url(#r4-glass)"></rect><rect x="104" y="200" width="14" height="140" rx="2" fill="var(--petrol-300)" opacity="0.22"></rect><rect x="106" y="206" width="2.5" height="86" rx="1.2" fill="#fff" opacity="0.5"></rect><g transform="translate(111 232) scale(0.8)"><g class="mm-sceneBead" data-rest="" data-reduced="false" aria-hidden="true" style="animation-delay: 0s;"><use href="#r4-bead-shape"></use></g></g><g transform="translate(111 268) scale(0.8)"><g class="mm-sceneBead" data-rest="" data-reduced="false" aria-hidden="true" style="animation-delay: 0.9s;"><use href="#r4-bead-shape"></use></g></g><g transform="translate(111 304) scale(0.8)"><g class="mm-sceneBead" data-rest="" data-reduced="false" aria-hidden="true" style="animation-delay: 1.8s;"><use href="#r4-bead-shape"></use></g></g><rect x="172" y="112" width="656" height="316" fill="url(#r4room)"></rect><rect x="172" y="112" width="656" height="316" fill="var(--petrol-900)" opacity="0.4"></rect><ellipse cx="500" cy="270" rx="360" ry="200" fill="url(#r4-warm)" opacity="0.29464285714285715"></ellipse><rect x="172" y="112" width="40" height="316" fill="url(#r4shade)"></rect><rect x="172" y="112" width="656" height="26" fill="url(#r4shadeV)"></rect><g class="mm-flow" data-reduced="false" aria-hidden="true" style="--flow-seconds: 2.962962962962963s;"><g><path d="M154 130 H78" class="mm-flowGlow" filter="url(#r4-soft)"></path><path d="M154 130 H78" marker-end="url(#r4arrow)"></path></g><g><path d="M154 270 H78" class="mm-flowGlow" filter="url(#r4-soft)"></path><path d="M154 270 H78" marker-end="url(#r4arrow)"></path></g><g><path d="M154 400 H78" class="mm-flowGlow" filter="url(#r4-soft)"></path><path d="M154 400 H78" marker-end="url(#r4arrow)"></path></g></g><g clip-path="url(#r4airclip)" aria-hidden="true"><g transform="translate(758.3494545454546 214.09755)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -17.316px; --dy: -17.756px; animation-duration: 0.6s, 12.8494s; animation-delay: 0s, -0.9776s;"><g transform="translate(0 0) scale(0.65776)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(722.0396363636364 215.99295)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: 19.524px; --dy: -13.772px; animation-duration: 0.6s, 11.8948s; animation-delay: 0s, -0.8616s;"><g transform="translate(0 0) scale(0.71796)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(443.56218181818184 160.2501)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: 2.3219999999999974px; --dy: -15.540000000000001px; animation-duration: 0.6s, 7.2148s; animation-delay: 0s, -7.2344s;"><g transform="translate(0 0) scale(0.6686000000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(549.0629090909091 294.0756)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -27.942px; --dy: 12.412px; animation-duration: 0.6s, 7.1362s; animation-delay: 0s, -4.332s;"><g transform="translate(0 0) scale(0.9113200000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(543.0967272727272 251.1024)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -23.580000000000002px; --dy: -12.044px; animation-duration: 0.6s, 11.935s; animation-delay: 0s, -6.3272s;"><g transform="translate(0 0) scale(0.79712)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(615.6749090909091 369.78495)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -13.968px; --dy: -12.488000000000001px; animation-duration: 0.6s, 7.5148s; animation-delay: 0s, -3.0312s;"><g transform="translate(0 0) scale(0.9126000000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(613.3643636363636 236.03640000000001)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: 28.445999999999998px; --dy: 7.212000000000001px; animation-duration: 0.6s, 8.5588s; animation-delay: 0s, -5.9688s;"><g transform="translate(0 0) scale(0.8252400000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(277.9425454545455 168.44325)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -4.32px; --dy: 17.264px; animation-duration: 0.6s, 7.8562s; animation-delay: 0s, -0.4568s;"><g transform="translate(0 0) scale(0.59836)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(224.03854545454544 236.2794)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -29.814px; --dy: 6.871999999999998px; animation-duration: 0.6s, 11.0182s; animation-delay: 0s, -6.7128s;"><g transform="translate(0 0) scale(0.8878400000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(551.2589090909091 168.51615)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -0.011999999999998678px; --dy: 19.011999999999997px; animation-duration: 0.6s, 9.5026s; animation-delay: 0s, -7.4816s;"><g transform="translate(0 0) scale(0.5735600000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(480.2876363636364 228.3009)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: 4.638000000000002px; --dy: 14.868000000000002px; animation-duration: 0.6s, 11.434s; animation-delay: 0s, -1.1768s;"><g transform="translate(0 0) scale(0.66452)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(717.2025454545455 182.598)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: 14.225999999999999px; --dy: 1.1079999999999979px; animation-duration: 0.6s, 12.0658s; animation-delay: 0s, -7.32s;"><g transform="translate(0 0) scale(0.8464400000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(445.09054545454546 380.8941)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: 7.871999999999999px; --dy: 16.856px; animation-duration: 0.6s, 11.188s; animation-delay: 0s, -0.7992s;"><g transform="translate(0 0) scale(0.80284)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(710.9516363636365 288.49875)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -28.799999999999997px; --dy: 1.0239999999999982px; animation-duration: 0.6s, 12.2722s; animation-delay: 0s, -4.228s;"><g transform="translate(0 0) scale(0.60324)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(452.87963636363634 243.28995)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -4.764000000000001px; --dy: -7.212000000000001px; animation-duration: 0.6s, 9.9496s; animation-delay: 0s, -7.256s;"><g transform="translate(0 0) scale(0.57528)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(218.06254545454544 374.95275)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -8.934px; --dy: 7.395999999999998px; animation-duration: 0.6s, 12.013s; animation-delay: 0s, -4.5272s;"><g transform="translate(0 0) scale(0.63312)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(657.0967272727273 184.27065)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -15.431999999999999px; --dy: 1.5759999999999996px; animation-duration: 0.6s, 8.9134s; animation-delay: 0s, -5.5616s;"><g transform="translate(0 0) scale(0.7461200000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(323.78254545454547 163.96395)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -2.0279999999999996px; --dy: -1.339999999999999px; animation-duration: 0.6s, 12.319s; animation-delay: 0s, -6.6264s;"><g transform="translate(0 0) scale(0.72628)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(457.4025454545455 317.99085)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -10.068px; --dy: -18.432px; animation-duration: 0.6s, 11.0854s; animation-delay: 0s, -5.7792s;"><g transform="translate(0 0) scale(0.61344)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(775.6 368.29455)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: 23.784px; --dy: 16.008px; animation-duration: 0.6s, 12.6424s; animation-delay: 0s, -7.864s;"><g transform="translate(0 0) scale(0.5605600000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(507.9650909090909 369.2463)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: 18.947999999999997px; --dy: 17.555999999999997px; animation-duration: 0.6s, 10.4956s; animation-delay: 0s, -1.7368s;"><g transform="translate(0 0) scale(0.6045200000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(671.1563636363636 300.66089999999997)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -4.295999999999999px; --dy: 4.727999999999999px; animation-duration: 0.6s, 12.3388s; animation-delay: 0s, -5.4008s;"><g transform="translate(0 0) scale(0.79864)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(317.4236363636364 284.61885)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: 27.330000000000002px; --dy: 11.116000000000001px; animation-duration: 0.6s, 8.2414s; animation-delay: 0s, -1.348s;"><g transform="translate(0 0) scale(0.86568)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g><g transform="translate(391.10145454545454 148.9182)"><g class="mm-sceneMolecule" data-reduced="false" style="--dx: -4.277999999999999px; --dy: 4.88px; animation-duration: 0.6s, 8.2072s; animation-delay: 0s, -0.5888s;"><g transform="translate(0 0) scale(0.6272800000000001)" opacity="1"><g><use href="#r4-h2o"></use></g></g></g></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Main external wall, 15.0 degrees" aria-pressed="false"><g><rect x="152" y="104" width="28" height="88" fill="transparent"></rect><rect x="158" y="110" width="16" height="76" rx="5" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" opacity="0.5" class="mm-surfaceFx" filter="url(#r4-soft)"></rect><rect x="160" y="112" width="12" height="72" rx="4" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" stroke="none" stroke-width="2"></rect><rect x="162" y="116" width="2" height="64" rx="1" fill="#fff" opacity="0.35" class="mm-surfaceFx"></rect></g><g><rect x="152" y="358" width="28" height="78" fill="transparent"></rect><rect x="158" y="364" width="16" height="66" rx="5" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" opacity="0.5" class="mm-surfaceFx" filter="url(#r4-soft)"></rect><rect x="160" y="366" width="12" height="62" rx="4" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" stroke="none" stroke-width="2"></rect><rect x="162" y="370" width="2" height="54" rx="1" fill="#fff" opacity="0.35" class="mm-surfaceFx"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Window reveal, 10.8 degrees" aria-pressed="false"><g><rect x="100" y="176" width="68" height="24" fill="transparent"></rect><rect x="106" y="182" width="56" height="12" rx="5" fill="var(--red-500)" opacity="0.5" class="mm-surfaceFx" filter="url(#r4-soft)"></rect><rect x="108" y="184" width="52" height="8" rx="4" fill="var(--red-500)" stroke="none" stroke-width="2"></rect><rect x="112" y="186" width="44" height="2" rx="1" fill="#fff" opacity="0.35" class="mm-surfaceFx"></rect></g><g><rect x="100" y="340" width="68" height="24" fill="transparent"></rect><rect x="106" y="346" width="56" height="12" rx="5" fill="var(--red-500)" opacity="0.5" class="mm-surfaceFx" filter="url(#r4-soft)"></rect><rect x="108" y="348" width="52" height="8" rx="4" fill="var(--red-500)" stroke="none" stroke-width="2"></rect><rect x="112" y="350" width="44" height="2" rx="1" fill="#fff" opacity="0.35" class="mm-surfaceFx"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Ceiling, 16.8 degrees" aria-pressed="false"><g><rect x="164" y="92" width="672" height="28" fill="transparent"></rect><rect x="170" y="98" width="660" height="16" rx="5" fill="color-mix(in srgb, var(--green-500) 45%, var(--amber-500))" opacity="0.5" class="mm-surfaceFx" filter="url(#r4-soft)"></rect><rect x="172" y="100" width="656" height="12" rx="4" fill="color-mix(in srgb, var(--green-500) 45%, var(--amber-500))" stroke="none" stroke-width="2"></rect><rect x="176" y="102" width="648" height="2" rx="1" fill="#fff" opacity="0.35" class="mm-surfaceFx"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Internal wall, 17.2 degrees" aria-pressed="false"><g><rect x="820" y="104" width="28" height="332" fill="transparent"></rect><rect x="826" y="110" width="16" height="320" rx="5" fill="color-mix(in srgb, var(--green-500) 53%, var(--amber-500))" opacity="0.5" class="mm-surfaceFx" filter="url(#r4-soft)"></rect><rect x="828" y="112" width="12" height="316" rx="4" fill="color-mix(in srgb, var(--green-500) 53%, var(--amber-500))" stroke="none" stroke-width="2"></rect><rect x="830" y="116" width="2" height="308" rx="1" fill="#fff" opacity="0.35" class="mm-surfaceFx"></rect></g></g><g class="mm-surface" role="button" tabindex="-1" style="display: none;"><g><rect x="164" y="420" width="672" height="28" fill="transparent"></rect><rect x="172" y="428" width="656" height="12" rx="4" fill="var(--graphite-500)" stroke="none" stroke-width="2" class="mm-noReading"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="External corner, 12.4 degrees" aria-pressed="false"><path d="M160 100 h52 a52 52 0 0 1 -52 52 z" fill="url(#r4corner)"></path><rect x="160" y="100" width="52" height="52" fill="transparent"></rect><circle cx="172" cy="112" r="8" fill="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stroke="var(--graphite-900)" stroke-width="2.5"></circle><circle cx="170" cy="110" r="2.4" fill="#fff" opacity="0.45"></circle></g><g transform="translate(124 196) scale(0.9)" aria-hidden="true"><g class="mm-sceneBead" data-rest="" data-reduced="false" style="animation-delay: 0s;"><use href="#r4-bead-shape"></use></g></g><g transform="translate(140 196) scale(0.9)" aria-hidden="true"><g class="mm-sceneBead" data-rest="" data-reduced="false" style="animation-delay: 0.6s;"><use href="#r4-bead-shape"></use></g></g><g transform="translate(124 345) scale(0.9)" aria-hidden="true"><g class="mm-sceneBead" data-rest="" data-reduced="false" style="animation-delay: 1.2s;"><use href="#r4-bead-shape"></use></g></g><g transform="translate(140 345) scale(0.9)" aria-hidden="true"><g class="mm-sceneBead" data-rest="" data-reduced="false" style="animation-delay: 1.8s;"><use href="#r4-bead-shape"></use></g></g><g transform="translate(152 196) scale(0.9)" aria-hidden="true"><g class="mm-sceneBead" data-rest="" data-reduced="false" style="animation-delay: 2.4s;"><use href="#r4-bead-shape"></use></g></g><g pointer-events="none"><rect x="175" y="286" width="85" height="42" rx="9" class="mm-sceneChip"></rect><text x="184" y="304" text-anchor="start" class="mm-sceneValue">15.0 °C</text><text x="184" y="321" text-anchor="start" class="mm-sceneSub">80 % RH</text></g><g pointer-events="none"><rect x="213" y="132" width="85" height="42" rx="9" class="mm-sceneChip"></rect><text x="222" y="150" text-anchor="start" class="mm-sceneValue">12.4 °C</text><text x="222" y="167" text-anchor="start" class="mm-sceneSub">94 % RH</text></g><g pointer-events="none"><rect x="177" y="220" width="101.6" height="42" rx="9" class="mm-sceneChip"></rect><text x="186" y="238" text-anchor="start" class="mm-sceneValue">10.8 °C</text><text x="186" y="255" text-anchor="start" class="mm-sceneSub">above 100 %</text></g><g pointer-events="none"><rect x="740" y="286" width="85" height="42" rx="9" class="mm-sceneChip"></rect><text x="816" y="304" text-anchor="end" class="mm-sceneValue">17.2 °C</text><text x="816" y="321" text-anchor="end" class="mm-sceneSub">69 % RH</text></g><g pointer-events="none"><rect x="457.5" y="122" width="85" height="42" rx="9" class="mm-sceneChip"></rect><text x="500" y="140" text-anchor="middle" class="mm-sceneValue">16.8 °C</text><text x="500" y="157" text-anchor="middle" class="mm-sceneSub">71 % RH</text></g></svg></div></div><p class="mm-scrollHint">Drag sideways to see all of it.</p><figcaption id="r4cap" class="mm-sceneCaption"><span><span class="mm-badge mm-badge_calculated">Calculated</span> Surface colours, values and which surfaces are at or below the dew point.</span><span><span class="mm-badge mm-badge_illustrative">Illustrative</span> Moving water molecules (more when the air holds more water), droplets and arrows. Their speed and number are not a rate or a model of heat or moisture movement. The wall shading is a straight line between the two temperatures measured, not a measured profile.</span><span class="mm-legendRow"><i class="mm-scaleRh" aria-hidden="true"></i> Surface humidity: green well below 80 %, amber approaching it, red from 80 % up to saturation</span></figcaption></figure></div><ol class="mm-surfaceList"><li data-state="bad"><strong>Window reveal</strong> 10.8 °C<span>Colder than the dew point: water can form here.</span></li><li data-state="warn"><strong>External corner</strong> 12.4 °C<span>Air next to it is at about 94 % humidity: damp enough to watch.</span></li><li data-state="ok"><strong>Main external wall</strong> 15.0 °C<span>Air next to it is at about 80 % humidity.</span></li><li data-state="ok"><strong>Ceiling</strong> 16.8 °C<span>Air next to it is at about 71 % humidity.</span></li><li data-state="ok"><strong>Internal wall</strong> 17.2 °C<span>Air next to it is at about 69 % humidity.</span></li></ol></div></main><footer class="mm-presNav"><button type="button" class="btn lg">Back</button><button type="button" class="btn primary lg">Next</button></footer></div></body></html>

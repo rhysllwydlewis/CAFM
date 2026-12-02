@@ -1,7 +1,8 @@
 /**
  * Saves the pictures on screen as one PNG. Each SVG is copied with the styles the browser worked out for it (the page's
  * colours come from CSS variables, which a stand-alone SVG cannot see), drawn onto a canvas and written out. Nothing
- * leaves the browser. The animated particles in the room view are drawn on a separate canvas and are not in the image.
+ * leaves the browser. Things that move (molecules, droplets) are drawn where they happen to be; a droplet marked data-rest
+ * is drawn in full, because it spends part of its cycle invisible and the image should not depend on the moment it is taken.
  */
 
 const PROPERTIES = [
@@ -43,7 +44,7 @@ function inlineStyles(source: Element, copy: Element) {
     return;
   }
   const style = PROPERTIES.map((p) => `${p}:${computed.getPropertyValue(p)}`).join(';');
-  copy.setAttribute('style', style);
+  copy.setAttribute('style', source.hasAttribute('data-rest') ? `${style};opacity:1;transform:none` : style);
   // Animations would be frozen mid-way, so take them off.
   copy.removeAttribute('class');
   const a = Array.from(source.children);

@@ -130,24 +130,6 @@ function RoomStepDrawing() {
           {stop(0, 'graphite-900')}
           {stop(1, 'graphite-700')}
         </linearGradient>
-        <radialGradient id={`${id}-bead`} cx="0.38" cy="0.3" r="0.8">
-          {stop(0, 'graphite-0', 0.1)}
-          {stop(0.6, 'petrol-200', 0.3)}
-          {stop(1, 'graphite-0', 0.7)}
-        </radialGradient>
-        <g id={`${id}-bead-shape`}>
-          <ellipse cx="0" cy="1.4" rx="4.6" ry="5.6" fill="#000" opacity="0.3" />
-          <ellipse
-            cx="0"
-            cy="0"
-            rx="4.6"
-            ry="5.6"
-            fill={`url(#${id}-bead)`}
-            style={{ stroke: 'var(--graphite-0)', strokeOpacity: 0.55 }}
-            strokeWidth="0.7"
-          />
-          <ellipse cx="-1.6" cy="-2" rx="1.4" ry="1" fill="#fff" opacity="0.9" />
-        </g>
         <linearGradient id={`${id}-pane`} x1="0" x2="1" y1="0" y2="1">
           {stop(0, 'petrol-100', 0.34)}
           {stop(0.5, 'petrol-300', 0.12)}
