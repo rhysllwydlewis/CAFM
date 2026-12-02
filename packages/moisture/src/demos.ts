@@ -387,7 +387,7 @@ function loggerDemo(): Demo {
       ch('c2', 'Bedroom humidity', 'insideHumidity', insideRh),
       ch('c3', 'Outside temperature', 'outsideTemperature', outside),
       ch('c4', 'Outside humidity', 'outsideHumidity', outsideRh),
-      ch('c5', 'North-east corner, 1.2 m up', 'surfaceTemperature', corner),
+      { ...ch('c5', 'North-east corner, 1.2 m up', 'surfaceTemperature', corner), surfaceKind: 'externalCorner' },
     ],
   };
   return base;

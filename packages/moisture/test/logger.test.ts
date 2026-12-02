@@ -5,6 +5,7 @@ import {
   detectDateOrder,
   findHeaderRow,
   guessColumn,
+  guessSurfaceKind,
   parseCsv,
   parseInvestigation,
   parseNumber,
@@ -207,5 +208,18 @@ describe('saving logger data', () => {
     const { logger: _logger, ...older } = DEMOS[0]!.investigation;
     const parsed = parseInvestigation(JSON.stringify(older));
     expect(parsed.ok && parsed.value.logger.channels).toEqual([]);
+  });
+});
+
+describe('which surface a column is', () => {
+  it.each([
+    ['North-east corner', 'externalCorner'],
+    ['Window reveal', 'windowReveal'],
+    ['Ceiling', 'ceiling'],
+    ['External wall', 'externalWall'],
+    ['Internal wall', 'internalWall'],
+    ['Probe 3', 'custom'],
+  ])('“%s” is %s', (label, kind) => {
+    expect(guessSurfaceKind(label)).toBe(kind);
   });
 });

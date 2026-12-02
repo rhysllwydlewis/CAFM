@@ -3,6 +3,7 @@
  * assumed: the user says what each column is, a reading that cannot be read is counted and left out (never repaired),
  * and times are kept exactly as they were written in the file, with no time zone or daylight saving applied.
  */
+import type { SurfaceKind } from './investigation';
 import { TEMPERATURE_LIMITS } from './psychrometrics';
 
 export type ChannelRole =
@@ -22,6 +23,8 @@ export interface Channel {
   /** What it is, for example "Corner, 1.2 m up" for a surface. */
   label: string;
   role: ChannelRole;
+  /** For a surface: which surface it was, so it can be drawn in the room. */
+  surfaceKind?: SurfaceKind;
   /** Time as milliseconds since 1970 of the wall-clock time in the file, read as if it were UTC. Value in °C, % or hPa. */
   points: Array<[number, number]>;
 }
@@ -184,6 +187,7 @@ export function guessColumn(header: string): ColumnGuess {
 
 export interface ColumnMapping {
   column: number;
+  surfaceKind?: SurfaceKind;
   role: ChannelRole | 'timestamp' | 'ignore';
   label: string;
   fahrenheit: boolean;
@@ -263,7 +267,13 @@ export function buildChannels(
         rowsRead: body.length,
       };
     total += points.length;
-    channels.push({ id: `ch-${c.column}`, label: c.label || c.role, role: c.role as ChannelRole, points });
+    channels.push({
+      id: `ch-${c.column}`,
+      label: c.label || c.role,
+      role: c.role as ChannelRole,
+      ...(c.role === 'surfaceTemperature' ? { surfaceKind: c.surfaceKind ?? guessSurfaceKind(c.label) } : {}),
+      points,
+    });
   }
   if (total > MAX_TOTAL_POINTS)
     return {
@@ -283,4 +293,16 @@ export function findHeaderRow(rows: string[][], order: DateOrder = 'dmy'): numbe
     if (rows[i]!.some((c) => parseTimestamp(c, order) !== null)) return -1;
   }
   return 0;
+}
+
+/** Which surface a column probably describes, from its header. Anything unclear is "other", which is listed but not drawn. */
+export function guessSurfaceKind(label: string): SurfaceKind {
+  const l = label.toLowerCase();
+  if (/corner/.test(l)) return 'externalCorner';
+  if (/(reveal|window|glass|sill|jamb|head)/.test(l)) return 'windowReveal';
+  if (/ceiling/.test(l)) return 'ceiling';
+  if (/floor/.test(l)) return 'floor';
+  if (/(internal|party|partition)/.test(l)) return 'internalWall';
+  if (/(external|outer|wall)/.test(l)) return 'externalWall';
+  return 'custom';
 }

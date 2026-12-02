@@ -50,7 +50,7 @@ export function useInvestigation() {
       setInvestigationState((inv) => {
         const next = change(inv);
         const readings = (i: Investigation) =>
-          JSON.stringify([i.inside, i.outside, i.surfaces, i.pressureHpa, i.meter]);
+          JSON.stringify([i.inside, i.outside, i.surfaces, i.pressureHpa, i.meter, i.logger]);
         return inv.example && readings(inv) !== readings(next) ? { ...next, example: false } : next;
       }),
     [],

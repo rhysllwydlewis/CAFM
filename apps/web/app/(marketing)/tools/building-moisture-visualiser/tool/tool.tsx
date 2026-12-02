@@ -18,6 +18,7 @@ import {
   type Scenario,
 } from '@fmstead/moisture';
 import { CondensationLab } from './condensation-lab';
+import { LoggerPanel } from './logger-panel';
 import { MeterPanel, type MeterUi } from './meter-panel';
 import { Mechanisms } from './mechanisms';
 import { clearPhotos, loadPhotos, removePhoto, savePhoto } from './photo-store';
@@ -42,6 +43,7 @@ const TABS = [
   { id: 'chart', label: 'Chart' },
   { id: 'meter', label: 'Meter readings' },
   { id: 'wall', label: 'Wall map' },
+  { id: 'logger', label: 'Logger data' },
   { id: 'mechanisms', label: 'Mechanisms' },
   { id: 'meaning', label: 'What it means' },
   { id: 'evidence', label: 'Evidence' },
@@ -656,6 +658,7 @@ export function MoistureTool() {
                   setPhoto={setPhoto}
                 />
               )}
+              {tab === 'logger' && <LoggerPanel investigation={investigation} update={update} derived={derived} />}
               {tab === 'mechanisms' && <Mechanisms assessments={assessments} />}
               {tab === 'meaning' && (
                 <section aria-labelledby="meaning-title">

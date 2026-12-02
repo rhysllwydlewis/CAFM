@@ -261,7 +261,14 @@ function parseLogger(v: unknown): { ok: true; value: LoggerData } | { ok: false;
       points.push([p[0], p[1]]);
     }
     total += points.length;
-    channels.push({ id: c.id.slice(0, 60), label: c.label.slice(0, 80), role: c.role as Channel['role'], points });
+    const kind = SURFACE_KINDS.some((k) => k.kind === c.surfaceKind) ? (c.surfaceKind as SurfaceKind) : undefined;
+    channels.push({
+      id: c.id.slice(0, 60),
+      label: c.label.slice(0, 80),
+      role: c.role as Channel['role'],
+      ...(kind ? { surfaceKind: kind } : {}),
+      points,
+    });
   }
   if (total > MAX_TOTAL_POINTS || new Set(channels.map((c) => c.id)).size !== channels.length) return bad;
   return { ok: true, value: { source: isString(v.source) ? v.source.slice(0, 120) : '', channels } };
