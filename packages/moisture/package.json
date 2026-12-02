@@ -1,0 +1,17 @@
+{
+  "name": "@fmstead/moisture",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Psychrometrics and surface-condensation calculations for the public building moisture visualiser. Pure functions, no dependencies, so the browser and the tests run the same code.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vitest": "3.2.7"
+  }
+}

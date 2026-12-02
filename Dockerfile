@@ -14,6 +14,7 @@ COPY apps/web/package.json apps/web/
 COPY apps/worker/package.json apps/worker/
 COPY packages/config-engine/package.json packages/config-engine/
 COPY packages/db/package.json packages/db/
+COPY packages/moisture/package.json packages/moisture/
 COPY packages/shared/package.json packages/shared/
 COPY packages/ui/package.json packages/ui/
 COPY packages/db/prisma packages/db/prisma

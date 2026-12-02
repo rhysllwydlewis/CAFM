@@ -1050,5 +1050,104 @@
     "viewport": "desktop",
     "theme": "light",
     "file": "14-shell.js"
+  },
+  {
+    "id": "tools-01-moisture-room",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Room and surfaces",
+    "desc": "The room cross-section with every surface coloured by its calculated surface humidity, the readings on the left, and the selected surface explained: surface humidity, margin to the dew point, the coldest it can be, the most humid the room can be, and the temperature factor.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-02-moisture-condensation",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Condensation lab",
+    "desc": "Air cooling towards a cold surface in bands, each with its relative humidity, beside the saturation curve with the air, its dew point and the surface marked. Three sliders; the readout says what the calculation shows.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-03-moisture-humidity",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Relative humidity against the water in the air",
+    "desc": "Jars for outside air, inside air and outside air warmed, drawn on one scale: the outline is the most the air could hold, the fill is the water it holds. Warming the outside air with no water added lowers its relative humidity and keeps its humidity ratio.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-04-moisture-whatif",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "What if conditions changed",
+    "desc": "The measured conditions stay as the baseline. Sliders change the room air and, separately, each surface; tables compare measured and scenario air and each surface, and sentences are written for a client. Marked as a scenario, not a prediction.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-05-moisture-chart",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Psychrometric chart",
+    "desc": "Relative humidity curves with the saturation curve, the inside and outside air as selectable points with their dew points, and the properties of the selected point. A simple view and an engineering view with wet-bulb and enthalpy lines.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-06-moisture-evidence",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "What the evidence shows",
+    "desc": "Each possible explanation with its status, what supports it, what weighs against it, what cannot be concluded and what would help. No percentages.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-07-moisture-presentation",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Client presentation",
+    "desc": "The full-screen presentation for a client, on a landscape tablet: what is happening at the surfaces, with the room coloured by surface humidity and each surface in plain words. Six steps built from the readings.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-08-moisture-meter",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Moisture meter readings",
+    "desc": "Walls and visits, a form for a reading with its method, scale and material (a scale only offers what the method gives), each reading with what it can and cannot mean, and a checklist of observations that are yes, no or not known.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-09-moisture-wall-map",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Wall moisture map",
+    "desc": "A wall elevation with measured readings as solid circles and an estimate between them as faint hatched colour that is marked as an estimate, a vertical and a horizontal profile, a comparison between visits and a photograph of the wall behind the readings.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-10-moisture-mechanisms",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "How moisture gets into buildings",
+    "desc": "Sixteen mechanisms as animated cross-sections with switches for the defects behind them, what is often seen, what cannot be concluded and what would help, and a separate panel for what the entered readings say about that mechanism.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-11-moisture-evidence-meter",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Evidence from meter readings",
+    "desc": "Ground-related moisture and hygroscopic salts as possible mechanisms for a low-level pattern with a tide mark and salts, with what supports each, what cannot be concluded (rising damp is not diagnosed from electronic readings alone) and what would help.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
   }
 ]

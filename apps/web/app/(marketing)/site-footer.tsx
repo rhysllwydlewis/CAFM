@@ -10,6 +10,7 @@ export const FOOTER_GROUPS = [
       { label: 'Screens', href: '/#screens' },
       { label: 'Who it is for', href: '/#who' },
       { label: 'What sets it apart', href: '/#apart' },
+      { label: 'Building Moisture Visualiser', href: '/tools/building-moisture-visualiser' },
       { label: 'Sign in', href: '/login' },
     ],
   },

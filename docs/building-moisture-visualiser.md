@@ -1,0 +1,57 @@
+# Building Moisture Visualiser
+
+A free public tool at `/tools/building-moisture-visualiser`. It turns the readings a surveyor takes (air temperature and humidity, surface temperatures) into animated, scientifically accurate diagrams that can be shown to a client. No sign-up, and nothing leaves the browser.
+
+It is separate from the CAFM application: it needs no login, reads no tenant data and shares no state with it. Later, signed-in users could save investigations against properties, assets and rooms; the investigation record (`packages/moisture/src/investigation.ts`) is a plain, versioned JSON document so it can be stored as one.
+
+## Where things are
+
+| Part                                             | Where                                                                             |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Calculation engine                               | `packages/moisture/src/psychrometrics.ts`, `surface.ts`, `chart.ts`               |
+| Investigation record, import and export          | `packages/moisture/src/investigation.ts`                                          |
+| What can be worked out from a record             | `packages/moisture/src/derive.ts`                                                 |
+| What-if scenarios                                | `packages/moisture/src/scenario.ts`                                               |
+| Layered explanations                             | `packages/moisture/src/explain.ts`                                                |
+| Evidence-based interpretation                    | `packages/moisture/src/interpret.ts`                                              |
+| Example investigations                           | `packages/moisture/src/demos.ts`                                                  |
+| The page, views and client presentation          | `apps/web/app/(marketing)/tools/building-moisture-visualiser/`                    |
+| Tests                                            | `packages/moisture/test/` (calculations) and `apps/web/e2e/moisture-visualiser.spec.ts` |
+
+The engine has no dependencies and no React, so the browser and the tests run the same code. Every plotted curve and point is computed by the same functions as the numbers.
+
+## The calculations
+
+- **Saturation vapour pressure** over water and over ice: the Hyland and Wexler equations as in the ASHRAE Handbook, Fundamentals (2017), chapter 1. Relative humidity is always against water, as hygrometers read it; the frost point is given separately, against ice.
+- **Dew point, wet-bulb, humidity ratio, specific humidity, absolute humidity, enthalpy, specific volume, density, vapour pressure deficit**: ASHRAE chapter 1 relations for an ideal mixture of ideal gases, with no enhancement factor. These are the same equations as PsychroLib. The engine was checked against PsychroLib 1.1.1 over 0 to 45 °C and 10 to 100 % RH: wet bulb within 0.001 K, humidity ratio and vapour pressure within 0.01 %, enthalpy within 0.001 kJ/kg, and the frost point equal to PsychroLib's below-freezing dew point to 1e-8 K. Dew point itself differs below 0 °C only because PsychroLib takes saturation over ice there. A fixed sample of its values is in `packages/moisture/test/reference.test.ts`.
+- **Surface relative humidity**: room vapour pressure over the saturation pressure at the surface temperature, the screening approach of BS EN ISO 13788. It is not a measurement of humidity at the surface, and not a model of heat or moisture flow.
+- **Temperature factor (fRsi)**: (surface − outside) ÷ (inside − outside), reported as unreliable when inside and outside are less than 5 K apart.
+- **Internal moisture excess**: absolute humidity inside minus outside, a snapshot (BS EN ISO 13788 uses monthly mean values to set humidity classes, and BS 5250 builds on that).
+- Standard atmospheric pressure (1,013.25 hPa) is used when none is entered, and the page says so.
+
+Check the current edition and scope of each standard before relying on it in a report.
+
+## What the tests check
+
+The engine is checked against published saturation pressures (−10 °C to 50 °C), psychrometric chart values (dew point, wet-bulb, humidity ratio, enthalpy, specific volume, absolute humidity), exact round trips (each humidity input describes the same air), the ordering dew point ≤ wet bulb ≤ dry bulb across a grid, impossible and invalid inputs being refused, and the examples in the commission (20 °C and 75 % RH gives a dew point of 15.4 °C; a 14 °C surface is below it). Every example investigation is tested to show what it says it shows. The end-to-end tests cover blank readings not being treated as zero, refused inputs, what-if, the presentation, saving, export and import, reduced motion, and accessibility (axe) at 320, 768 and 1180 px on every view.
+
+## Honesty rules the tool keeps
+
+- Blank is `null`, never zero. Results that cannot be worked out say what is missing.
+- Each view marks what is **calculated** and what is **illustrative** (particles, droplets, arrows, wall shading). Scenarios are marked as not a prediction. Warming the room air never warms a surface by itself; surfaces are changed on their own.
+- No condensation rate, heat flow or moisture movement is calculated or implied.
+- The evidence view never gives percentages, never forces a conclusion, and never attributes moisture to occupants.
+
+## Moisture meter readings, wall maps and mechanisms
+
+- **Readings** (`meter.ts`, `wall.ts`): each has a wall, a visit, a position and depth, a method (pin, non-invasive, deep probe, resistance, a sample, a humidity probe), a scale and a material. A scale is only accepted if the method gives it, and a value only if it sits on the scale. Readings are only ever compared with others on the same scale and method.
+- **What a reading means**: every reading says what its scale is and what it must not be taken for (a reading of 25 % WME on masonry is not 25 % water). Only two quantities have a screening level built in, because each is published for that quantity: timber moisture content (about 20 %, from BRE guidance and BS EN 335) and in-situ relative humidity under a floor finish (75 %, BS 8203). Everything else is comparative only. No manufacturer's dry, damp or wet bands are used, because none could be verified: the page tells the user to check the instrument manual.
+- **Timber equilibrium moisture content**: the Hailwood and Horrobin relation with Simpson's coefficients (USDA Wood Handbook, chapter 4), checked in the tests against the handbook's values at 21 °C. It is the long-term balance with the room air, not what any piece of timber holds now.
+- **Wall map**: readings are drawn where they were taken. The colour between points is an inverse-distance estimate from measured points within a radius, drawn faint and hatched and labelled as an estimate; cells with no point near them have no colour. Colours compare readings on one wall and scale and are not bands. There are vertical and horizontal profiles, surface against depth, a comparison between visits with an animated transition, and an optional photograph.
+- **Photographs** are resized in the browser and kept in this browser's IndexedDB, not in the saved record. They go into an exported file, and only image data is accepted back from an imported one. A photograph whose wall is removed is deleted.
+- **Evidence from readings** (`meter-evidence.ts`): ground-related moisture, penetrating damp, plumbing or a local leak, hygroscopic salts, residual or construction moisture, moisture from the ground at depth and interstitial condensation, each with what supports it, what weighs against it, what cannot be concluded and what would help. A pattern is described with rank correlation and simple comparisons. Ground moisture never goes above "supporting", needs a pattern, two observations that fit and a measured sample or a depth reading, and always says rising damp cannot be diagnosed from elevated low-level electronic readings alone. Observations are yes, no or not known, and not known is never read as no. Changes across visits smaller than 5 % of the spread of the readings are called steady.
+- **Mechanisms** (`mechanism-scenes.ts`): sixteen animated cross-sections (surface condensation, thermal bridging, penetrating damp, ground moisture and rising damp, a bridged damp-proof course, rainwater goods, a roof leak, a plumbing leak, lateral moisture, basements, hygroscopic salts, interstitial condensation, construction moisture, trapped moisture, subfloor moisture and residual moisture), each with switches for the defects behind it. They are educational demonstrations, not to scale, and do not calculate how much water moves. What the readings say about a mechanism is shown separately beneath, labelled as evidence.
+
+## Not built yet
+
+Logger CSV import with timeline playback, the PDF report and image export are not built, and the page does not show them. The print summary uses the browser's print dialog.

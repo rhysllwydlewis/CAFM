@@ -198,7 +198,13 @@ test('the footer has the standard links and no demo wording', async ({ page }) =
   const footer = page.getByRole('contentinfo');
   await footer.scrollIntoViewIfNeeded();
   for (const [group, links] of Object.entries({
-    Product: { Screens: '/#screens', 'Who it is for': '/#who', 'What sets it apart': '/#apart', 'Sign in': '/login' },
+    Product: {
+      Screens: '/#screens',
+      'Who it is for': '/#who',
+      'What sets it apart': '/#apart',
+      'Building Moisture Visualiser': '/tools/building-moisture-visualiser',
+      'Sign in': '/login',
+    },
     Company: { About: '/about', Contact: '/contact', Security: '/security' },
     Legal: {
       'Privacy notice': '/privacy',
