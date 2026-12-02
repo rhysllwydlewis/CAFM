@@ -79,6 +79,9 @@ export function MoistureTool() {
   const [meterUi, setMeterUi] = useState<MeterUi>({ wallId: null, visitId: null });
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [preparedBy, setPreparedBy] = useState('');
+  // What the user chose to count in the logger record. The reports use the same choices as the screen.
+  const [roomRh, setRoomRh] = useState<number | null>(70);
+  const [hypo, setHypo] = useState<number | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   // Marks that the page's scripts are running, so nothing typed before then is lost (and so tests know when to start).
@@ -179,7 +182,10 @@ export function MoistureTool() {
         investigation.pressureHpa,
         ...investigation.surfaces.map((s) => s.temperature),
       ].some((v) => v !== null)) ||
-    (!investigation.example && (investigation.meter.readings.length > 0 || investigation.meter.walls.length > 0));
+    (!investigation.example &&
+      (investigation.meter.readings.length > 0 ||
+        investigation.meter.walls.length > 0 ||
+        investigation.logger.channels.length > 0));
   const replaceWith = (label: string, apply: () => void) => (hasOwnReadings ? setPending({ label, apply }) : apply());
 
   // On a phone or portrait tablet the readings would push the results a screen down, so after loading something they
@@ -268,6 +274,7 @@ export function MoistureTool() {
           Object.entries(photos).filter(([id]) => investigation.meter.walls.some((w) => w.id === id)),
         ),
         ...(preparedBy.trim() ? { preparedBy: preparedBy.trim() } : {}),
+        timeline: { roomRhThreshold: roomRh ?? 70, hypotheticalSurfaceC: hypo },
       });
       download(`${slug}-${kind}-report.pdf`, 'application/pdf', new Uint8Array(bytes));
       setMessage(
@@ -731,7 +738,17 @@ export function MoistureTool() {
                   setPhoto={setPhoto}
                 />
               )}
-              {tab === 'logger' && <LoggerPanel investigation={investigation} update={update} derived={derived} />}
+              {tab === 'logger' && (
+                <LoggerPanel
+                  investigation={investigation}
+                  update={update}
+                  derived={derived}
+                  roomRh={roomRh}
+                  setRoomRh={setRoomRh}
+                  hypo={hypo}
+                  setHypo={setHypo}
+                />
+              )}
               {tab === 'mechanisms' && <Mechanisms assessments={assessments} />}
               {tab === 'meaning' && (
                 <section aria-labelledby="meaning-title">

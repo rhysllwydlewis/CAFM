@@ -89,6 +89,8 @@ interface Item {
   height: number;
   title: string;
   legend: LegendEntry[];
+  /** Sentences that explain the colours, from the page's own captions. */
+  notes: string[];
 }
 
 async function svgImage(svg: SVGSVGElement, width: number, height: number): Promise<HTMLImageElement> {
@@ -122,6 +124,29 @@ async function legendOf(svg: SVGSVGElement): Promise<LegendEntry[]> {
   );
 }
 
+/** The captions a picture points to with data-image-notes, as plain text. */
+function notesOf(svg: SVGSVGElement): string[] {
+  return (svg.getAttribute('data-image-notes') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+    .filter(Boolean);
+}
+
+/** Breaks text into lines no wider than the width, for the canvas. */
+function wrapText(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > width) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
 export async function svgsToPng(svgs: SVGSVGElement[], options: ImageOptions): Promise<Blob> {
   if (svgs.length === 0) throw new Error('There is no picture to save.');
   const WIDTH = 1000;
@@ -148,6 +173,7 @@ export async function svgsToPng(svgs: SVGSVGElement[], options: ImageOptions): P
         height,
         title: svg.getAttribute('data-image') ?? '',
         legend: await legendOf(svg),
+        notes: notesOf(svg),
       };
     }),
   );
@@ -164,19 +190,24 @@ export async function svgsToPng(svgs: SVGSVGElement[], options: ImageOptions): P
     used += item.width + GAP;
   }
 
+  const NOTE_LINE = 18;
   const legendHeight = (item: Item, ctx: CanvasRenderingContext2D) => {
-    if (item.legend.length === 0) return 0;
-    let x = 0;
-    let lines = 1;
-    for (const e of item.legend) {
-      const w = 40 + ctx.measureText(e.text).width + 18;
-      if (x + w > item.width) {
-        lines += 1;
-        x = 0;
+    let height = 0;
+    if (item.legend.length > 0) {
+      let x = 0;
+      let lines = 1;
+      for (const e of item.legend) {
+        const w = 40 + ctx.measureText(e.text).width + 18;
+        if (x + w > item.width) {
+          lines += 1;
+          x = 0;
+        }
+        x += w;
       }
-      x += w;
+      height += lines * LEGEND_ROW + 4;
     }
-    return lines * LEGEND_ROW + 4;
+    for (const note of item.notes) height += wrapText(ctx, note, item.width).length * NOTE_LINE + 6;
+    return height + (item.notes.length > 0 && item.legend.length === 0 ? 14 : 0);
   };
 
   const measure = document.createElement('canvas').getContext('2d');
@@ -247,6 +278,18 @@ export async function svgsToPng(svgs: SVGSVGElement[], options: ImageOptions): P
         ctx.globalAlpha = 1;
         lx += w;
       }
+      // The page's own captions, so the colours and shading are explained in the image too.
+      let ny = item.legend.length > 0 ? ly + LEGEND_ROW : ly;
+      ctx.fillStyle = ink;
+      ctx.globalAlpha = 0.85;
+      for (const note of item.notes) {
+        for (const line of wrapText(ctx, note, item.width)) {
+          ctx.fillText(line, x, ny);
+          ny += NOTE_LINE;
+        }
+        ny += 6;
+      }
+      ctx.globalAlpha = 1;
       x += item.width + GAP;
     }
     y += rowHeights[r]!;

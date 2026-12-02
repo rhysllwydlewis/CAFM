@@ -114,4 +114,26 @@ describe('the reports', () => {
     expect(longDate('not a date')).toBe('not a date');
     expect(longDate('2026-13-02')).toBe('2026-13-02');
   });
+  it('uses the humidity level and hypothetical surface the user chose on the screen', () => {
+    const inv = demo('logger-week');
+    const base = textOf(buildReport({ investigation: inv, kind: 'technical', created }));
+    expect(base).toContain('at or above 70 %');
+    const chosen = textOf(
+      buildReport({
+        investigation: inv,
+        kind: 'technical',
+        created,
+        timeline: { roomRhThreshold: 60, hypotheticalSurfaceC: 8 },
+      }),
+    );
+    expect(chosen).toContain('at or above 60 %');
+    expect(chosen).toContain('Hypothetical, not recorded: a surface at 8.0 °C');
+  });
+  it('uses the investigation’s own screening level and pressure for the logger record', () => {
+    const inv = demo('logger-week');
+    inv.pressureHpa = 950;
+    inv.threshold = 90;
+    const text = textOf(buildReport({ investigation: inv, kind: 'technical', created }));
+    expect(text).toContain('Logger record');
+  });
 });

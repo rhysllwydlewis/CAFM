@@ -234,6 +234,7 @@ export function RoomScene({
       <div className={styles.sceneFrame}>
         <svg
           data-image="Room view"
+          data-image-notes={`${uid}cap`}
           viewBox="0 0 920 540"
           role="group"
           aria-label={label ?? 'Cross-section of a room showing each surface'}
@@ -452,7 +453,7 @@ export function RoomScene({
           <p className={styles.sceneEmpty}>Enter the inside air temperature and humidity to bring the room to life.</p>
         )}
       </div>
-      <figcaption className={styles.sceneCaption}>
+      <figcaption id={`${uid}cap`} className={styles.sceneCaption}>
         <span>
           <Badge kind="calculated" /> Surface colours, values and which surfaces are at or below the dew point.
         </span>

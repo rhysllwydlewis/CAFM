@@ -73,6 +73,58 @@ describe('the timeline from a logger', () => {
     expect(splitAtGaps(series([1, 2, 3]))).toHaveLength(1);
     expect(splitAtGaps([])).toEqual([]);
   });
+  it('does not count time for a finding that has only a single instant of recorded data', () => {
+    const data: LoggerData = {
+      source: 'x',
+      channels: [
+        channel('t', 'insideTemperature', series(Array(24).fill(20))),
+        channel('h', 'insideHumidity', series(Array(24).fill(70))),
+        // One surface reading, colder than the room's dew point, and nothing either side of it.
+        channel('s', 'surfaceTemperature', [[start + 5 * HOUR, 8]], 'Corner'),
+      ],
+    };
+    const tl = analyseTimeline(data)!;
+    expect(tl.surfaces[0]!.belowDewPointMs).toBe(0);
+    expect(tl.surfaces[0]!.comparedMs).toBe(0);
+    const text = describeTimeline(tl, defaultTimelineOptions()).join(' ');
+    expect(text).toContain('Corner could not be compared with the dew point');
+    expect(text).not.toContain('Corner was not at or below the dew point');
+  });
+  it('says a surface cannot be compared when the room air was not recorded, rather than that it was clear', () => {
+    const data: LoggerData = {
+      source: 'x',
+      channels: [channel('s', 'surfaceTemperature', series(Array(10).fill(8)), 'Corner')],
+    };
+    const text = describeTimeline(analyseTimeline(data)!, defaultTimelineOptions()).join(' ');
+    expect(text).toContain('Corner could not be compared with the dew point');
+  });
+  it('does not count the interval after a humidity channel’s last reading before its own gap', () => {
+    const data: LoggerData = {
+      source: 'x',
+      channels: [
+        channel('t', 'insideTemperature', series(Array(24).fill(20))),
+        channel('h', 'insideHumidity', series(Array(24).fill(80), HOUR, [10, 11, 12, 13, 14])),
+      ],
+    };
+    const tl = analyseTimeline(data)!;
+    // Hours 0 to 9 are nine intervals and 15 to 23 are eight. The hour from 9 to 10 is not recorded humidity.
+    expect(tl.roomHumidityAboveMs).toBe(17 * HOUR);
+    expect(tl.roomHumidityComparedMs).toBe(17 * HOUR);
+  });
+  it('reports the compared time in a negative finding', () => {
+    const data: LoggerData = {
+      source: 'x',
+      channels: [
+        channel('t', 'insideTemperature', series(Array(5).fill(20))),
+        channel('h', 'insideHumidity', series(Array(5).fill(50))),
+        channel('s', 'surfaceTemperature', series(Array(5).fill(19)), 'Wall'),
+      ],
+    };
+    const text = describeTimeline(analyseTimeline(data)!, defaultTimelineOptions()).join(' ');
+    expect(text).toContain(
+      'Wall was not at or below the dew point of the room air in the 4 h of recorded time that could be compared',
+    );
+  });
   it('does not join readings across a gap when lining channels up', () => {
     const data: LoggerData = {
       source: 'x',

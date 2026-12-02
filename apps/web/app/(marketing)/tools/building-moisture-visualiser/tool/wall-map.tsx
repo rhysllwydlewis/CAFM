@@ -298,7 +298,7 @@ export function WallMap({
     <section className={styles.lab} aria-labelledby="wall-title">
       <div className={styles.labHead}>
         <h2 id="wall-title">Wall moisture map</h2>
-        <p>
+        <p id="wall-explain">
           Your readings, drawn where they were taken. <Badge kind="measured" /> The solid circles are measurements.{' '}
           <Badge kind="illustrative" /> The faint hatched colour between them is an estimate worked out from the
           measured points. It is not a measurement of the wall between them. Colours compare these readings with each
@@ -409,6 +409,7 @@ export function WallMap({
         <svg
           ref={svgRef}
           data-image="Wall map"
+          data-image-notes="wall-explain wall-legend"
           viewBox={`0 0 ${W} ${svgH}`}
           role="group"
           aria-label={`Elevation of ${wall.name}, ${wall.widthMm} by ${wall.heightMm} millimetres, with ${displayed.length} readings`}
@@ -496,7 +497,7 @@ export function WallMap({
         )}
       </div>
 
-      <p className={styles.legendRow}>
+      <p id="wall-legend" className={styles.legendRow}>
         <i className={styles.scaleReading} aria-hidden="true" />{' '}
         {screening !== null
           ? `Red from ${screening} ${unit} up (screening level), green below. Readings are ${unit}.`

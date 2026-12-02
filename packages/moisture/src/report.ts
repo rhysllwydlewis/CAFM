@@ -182,8 +182,14 @@ export function buildReport(input: ReportInput): Uint8Array {
   const inv = input.investigation;
   const kind = input.kind;
   const technical = kind === 'technical';
-  const options = { ...defaultTimelineOptions(), ...input.timeline };
   const d = derive(inv);
+  // The pressure and screening level are the investigation's own, as on the screen, unless the caller says otherwise.
+  const options = {
+    ...defaultTimelineOptions(),
+    pressurePa: d.pressure.pascals,
+    surfaceThreshold: inv.threshold,
+    ...input.timeline,
+  };
   const assessments = interpret(inv, d);
   const notes = explain(inv, d);
   const heading =

@@ -41,8 +41,12 @@ export const MAX_POINTS_PER_CHANNEL = 20000;
 export const MAX_TOTAL_POINTS = 60000;
 export const MAX_CSV_ROWS = 100000;
 
-/** Splits CSV text into rows of cells. The delimiter is found from the first lines; quoted cells and doubled quotes work. */
-export function parseCsv(text: string): { rows: string[][]; delimiter: string } {
+/**
+ * Splits CSV text into rows of cells. The delimiter is found from the first lines; quoted cells and doubled quotes work.
+ * Stops after MAX_CSV_ROWS rows and says so with `truncated`, so a caller never takes the start of a file for all of it.
+ */
+export function parseCsv(text: string): { rows: string[][]; delimiter: string; truncated: boolean } {
+  let truncated = false;
   const clean = text.replace(/^\uFEFF/, '');
   const sample = clean.split(/\r?\n/).slice(0, 10).join('\n');
   const delimiter = [',', ';', '\t', '|'].reduce(
@@ -71,14 +75,17 @@ export function parseCsv(text: string): { rows: string[][]; delimiter: string } 
       cell = '';
       if (row.some((x) => x.trim() !== '')) rows.push(row);
       row = [];
-      if (rows.length > MAX_CSV_ROWS) break;
+      if (rows.length > MAX_CSV_ROWS) {
+        truncated = true;
+        break;
+      }
     } else cell += c;
   }
-  if (cell !== '' || row.length) {
+  if (!truncated && (cell !== '' || row.length)) {
     row.push(cell);
     if (row.some((x) => x.trim() !== '')) rows.push(row);
   }
-  return { rows, delimiter };
+  return { rows, delimiter, truncated };
 }
 
 const num = /^[-+]?\d+(?:[.,]\d+)?(?:e[-+]?\d+)?$/i;

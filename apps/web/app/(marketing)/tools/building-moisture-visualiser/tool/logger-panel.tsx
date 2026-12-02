@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CHANNEL_ROLES,
+  MAX_CSV_ROWS,
   MAX_POINTS_PER_CHANNEL,
   MAX_SURFACES,
   SURFACE_KINDS,
@@ -53,17 +54,24 @@ export function LoggerPanel({
   investigation,
   update,
   derived,
+  roomRh,
+  setRoomRh,
+  hypo,
+  setHypo,
 }: {
   investigation: Investigation;
   update: (change: (inv: Investigation) => Investigation) => void;
   derived: Derived;
+  /** The levels the user chose. They live in the tool so the reports use the same ones as the screen. */
+  roomRh: number | null;
+  setRoomRh: (v: number | null) => void;
+  hypo: number | null;
+  setHypo: (v: number | null) => void;
 }) {
   const reduced = useReducedMotion();
   const logger = investigation.logger;
   const [pending, setPending] = useState<Pending | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [roomRh, setRoomRh] = useState<number | null>(70);
-  const [hypo, setHypo] = useState<number | null>(null);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -119,7 +127,11 @@ export function LoggerPanel({
     } catch {
       return setMessage('That file could not be read. Try saving it again from the logger software.');
     }
-    const { rows } = parseCsv(text);
+    const { rows, truncated } = parseCsv(text);
+    if (truncated)
+      return setMessage(
+        `That file has more than ${MAX_CSV_ROWS.toLocaleString('en-GB')} rows, and only the start of it could be read. Nothing was imported. Cut it down to the period you want and choose it again.`,
+      );
     if (rows.length < 2) return setMessage('That file has no rows of readings.');
     const first = rows.findIndex((r) =>
       r.some((c) => parseTimestamp(c, 'dmy') !== null || parseTimestamp(c, 'mdy') !== null),

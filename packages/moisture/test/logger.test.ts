@@ -10,6 +10,7 @@ import {
   parseInvestigation,
   parseNumber,
   parseTimestamp,
+  MAX_CSV_ROWS,
   serialiseInvestigation,
   DEMOS,
   type ColumnMapping,
@@ -232,5 +233,14 @@ describe('timestamps with unusual spacing', () => {
     const started = Date.now();
     expect(parseTimestamp(`2026-11-03 14:05${' '.repeat(50000)}x`)).toBeNull();
     expect(Date.now() - started).toBeLessThan(500);
+  });
+});
+
+describe('a file with too many rows', () => {
+  it('says it was cut short instead of passing the start off as the whole', () => {
+    const rows = ['t,v', ...Array.from({ length: MAX_CSV_ROWS + 20 }, (_, i) => `${i},1`)].join('\n');
+    const parsed = parseCsv(rows);
+    expect(parsed.truncated).toBe(true);
+    expect(parseCsv('t,v\n1,2\n').truncated).toBe(false);
   });
 });

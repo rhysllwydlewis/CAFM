@@ -80,6 +80,8 @@ export interface SurfaceFinding {
   /** Time the surface was at or below the dew point of the room air, while both were recorded. */
   belowDewPoint: Period[];
   belowDewPointMs: number;
+  /** Recorded time in which this surface and the room air were both recorded, so it could be compared. */
+  comparedMs: number;
   /** Time its calculated surface humidity was at or above the screening level. */
   atOrAboveThreshold: Period[];
   atOrAboveThresholdMs: number;
@@ -99,10 +101,12 @@ export interface Timeline {
   stats: Record<string, Stats>;
   roomHumidityAbove: Period[];
   roomHumidityAboveMs: number;
+  /** Recorded time with a room humidity reading at both ends, so it could be counted. */
+  roomHumidityComparedMs: number;
   moistureExcess: Stats | null;
   dewPoint: Stats | null;
   surfaces: SurfaceFinding[];
-  hypothetical: { temperature: number; periods: Period[]; ms: number } | null;
+  hypothetical: { temperature: number; periods: Period[]; ms: number; comparedMs: number } | null;
   notes: string[];
 }
 
@@ -169,7 +173,7 @@ function periodsOf(times: number[], weights: number[], flags: Array<boolean | nu
   const out: Period[] = [];
   let cur: Period | null = null;
   for (let i = 0; i < times.length; i++) {
-    if (flags[i] === true) {
+    if (flags[i] === true && weights[i]! > 0) {
       const w = weights[i]!;
       if (cur && times[i]! - cur.end <= Math.max(w, 1) * 3 + 1) {
         cur.end = times[i]! + w;
@@ -209,6 +213,12 @@ export function analyseTimeline(data: LoggerData, opts: TimelineOptions = defaul
     const dt = next - t;
     return dt <= opts.gapFactor * interval ? dt : 0;
   });
+
+  // A finding only counts an interval when every reading it needs is there at both ends of it. Time after the last
+  // reading of a channel, or across its gap, is not recorded time for that finding.
+  const jointWeights = (flags: Array<boolean | null>) =>
+    weights.map((w, i) => (w > 0 && flags[i] !== null && flags[i + 1] !== undefined && flags[i + 1] !== null ? w : 0));
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
   const gaps: Gap[] = [];
   for (const c of channels) {
@@ -273,27 +283,24 @@ export function analyseTimeline(data: LoggerData, opts: TimelineOptions = defaul
   }
 
   const roomFlags = samples.map((s) => (s.insideHumidity === null ? null : s.insideHumidity >= opts.roomRhThreshold));
-  const roomHumidityAbove = periodsOf(times, weights, roomFlags);
+  const roomJoint = jointWeights(roomFlags);
+  const roomHumidityAbove = periodsOf(times, roomJoint, roomFlags);
 
   const surfaceFindings: SurfaceFinding[] = surfacesCh.map((c, k) => {
-    const below = periodsOf(
-      times,
-      weights,
-      samples.map((s) => s.surfaces[k]!.belowDewPoint),
+    const belowFlags = samples.map((s) => s.surfaces[k]!.belowDewPoint);
+    const highFlags = samples.map((s) =>
+      s.surfaces[k]!.relativeHumidity === null ? null : s.surfaces[k]!.relativeHumidity! >= opts.surfaceThreshold,
     );
-    const high = periodsOf(
-      times,
-      weights,
-      samples.map((s) =>
-        s.surfaces[k]!.relativeHumidity === null ? null : s.surfaces[k]!.relativeHumidity! >= opts.surfaceThreshold,
-      ),
-    );
+    const belowJoint = jointWeights(belowFlags);
+    const below = periodsOf(times, belowJoint, belowFlags);
+    const high = periodsOf(times, jointWeights(highFlags), highFlags);
     return {
       id: c.id,
       label: c.label,
       temperature: channelStats[c.id]!,
       belowDewPoint: below,
       belowDewPointMs: below.reduce((a, p) => a + p.ms, 0),
+      comparedMs: sum(belowJoint),
       atOrAboveThreshold: high,
       atOrAboveThresholdMs: high.reduce((a, p) => a + p.ms, 0),
     };
@@ -302,12 +309,10 @@ export function analyseTimeline(data: LoggerData, opts: TimelineOptions = defaul
   let hypothetical: Timeline['hypothetical'] = null;
   if (opts.hypotheticalSurfaceC !== null) {
     const t0 = opts.hypotheticalSurfaceC;
-    const periods = periodsOf(
-      times,
-      weights,
-      samples.map((s) => (s.inside ? t0 <= s.inside.dewPoint : null)),
-    );
-    hypothetical = { temperature: t0, periods, ms: periods.reduce((a, p) => a + p.ms, 0) };
+    const flags = samples.map((s) => (s.inside ? t0 <= s.inside.dewPoint : null));
+    const joint = jointWeights(flags);
+    const periods = periodsOf(times, joint, flags);
+    hypothetical = { temperature: t0, periods, ms: periods.reduce((a, p) => a + p.ms, 0), comparedMs: sum(joint) };
   }
 
   const notes: string[] = [
@@ -335,6 +340,7 @@ export function analyseTimeline(data: LoggerData, opts: TimelineOptions = defaul
     stats: channelStats,
     roomHumidityAbove,
     roomHumidityAboveMs: roomHumidityAbove.reduce((a, p) => a + p.ms, 0),
+    roomHumidityComparedMs: sum(roomJoint),
     moistureExcess: stats(samples.map((s) => s.excess).filter((x): x is number => x !== null)),
     dewPoint: stats(samples.map((s) => s.inside?.dewPoint).filter((x): x is number => typeof x === 'number')),
     surfaces: surfaceFindings,
@@ -376,21 +382,27 @@ export function describeTimeline(tl: Timeline, opts: TimelineOptions): string[] 
   } else out.push('No gaps were found in the record.');
   if (tl.samples.some((s) => s.insideHumidity !== null)) {
     out.push(
-      tl.roomHumidityAboveMs > 0
-        ? `Room relative humidity was at or above ${fixed(opts.roomRhThreshold, 0)} % for ${duration(tl.roomHumidityAboveMs)} of recorded time, in ${tl.roomHumidityAbove.length} period${tl.roomHumidityAbove.length === 1 ? '' : 's'}.`
-        : `Room relative humidity did not reach ${fixed(opts.roomRhThreshold, 0)} % in the recorded time.`,
+      tl.roomHumidityComparedMs === 0
+        ? 'There was no stretch of recorded time with room humidity readings at both ends, so time at a humidity level cannot be counted.'
+        : tl.roomHumidityAboveMs > 0
+          ? `Room relative humidity was at or above ${fixed(opts.roomRhThreshold, 0)} % for ${duration(tl.roomHumidityAboveMs)} of recorded time, in ${tl.roomHumidityAbove.length} period${tl.roomHumidityAbove.length === 1 ? '' : 's'}.`
+          : `Room relative humidity did not reach ${fixed(opts.roomRhThreshold, 0)} % in the ${duration(tl.roomHumidityComparedMs)} of recorded time that could be counted.`,
     );
   }
   for (const s of tl.surfaces) {
     out.push(
-      s.belowDewPointMs > 0
-        ? `${s.label} was at or below the dew point of the room air for ${duration(s.belowDewPointMs)} of recorded time, in ${s.belowDewPoint.length} period${s.belowDewPoint.length === 1 ? '' : 's'}. Condensation conditions were present then; this does not show that water formed.`
-        : `${s.label} was not at or below the dew point of the room air in the recorded time.`,
+      s.comparedMs === 0
+        ? `${s.label} could not be compared with the dew point: there was no recorded time when both this surface and the room air (temperature and humidity) were recorded.`
+        : s.belowDewPointMs > 0
+          ? `${s.label} was at or below the dew point of the room air for ${duration(s.belowDewPointMs)} of recorded time, in ${s.belowDewPoint.length} period${s.belowDewPoint.length === 1 ? '' : 's'}. Condensation conditions were present then; this does not show that water formed.`
+          : `${s.label} was not at or below the dew point of the room air in the ${duration(s.comparedMs)} of recorded time that could be compared.`,
     );
   }
   if (tl.hypothetical)
     out.push(
-      `Hypothetical, not recorded: a surface at ${fixed(tl.hypothetical.temperature, 1)} °C would have been at or below the dew point of the room air for ${duration(tl.hypothetical.ms)} of recorded time.`,
+      tl.hypothetical.comparedMs === 0
+        ? `Hypothetical, not recorded: a surface at ${fixed(tl.hypothetical.temperature, 1)} °C could not be compared with the room air, because there was no recorded time with both its temperature and humidity.`
+        : `Hypothetical, not recorded: a surface at ${fixed(tl.hypothetical.temperature, 1)} °C would have been at or below the dew point of the room air for ${duration(tl.hypothetical.ms)} of the ${duration(tl.hypothetical.comparedMs)} of recorded time that could be compared.`,
     );
   return out;
 }

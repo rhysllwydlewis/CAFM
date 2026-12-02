@@ -231,3 +231,30 @@ test('saving an image on a tab with no picture says so', async ({ page }) => {
   await page.getByRole('button', { name: 'Save this view as an image' }).click();
   await expect(page.getByText('There is no picture on this tab to save')).toBeVisible();
 });
+
+test('imported logger readings are protected from being replaced without asking', async ({ page }) => {
+  await open(page);
+  await tab(page, 'Logger data');
+  await importCsv(page, csv());
+  await page.getByRole('button', { name: 'Import these readings' }).click();
+  await expect(page.getByText('Imported 2 channels from logger.csv.')).toBeVisible();
+  await page.getByLabel('Load an example').selectOption({ label: 'A cold bedroom with high humidity' });
+  await expect(page.getByText(/replaces the readings you have entered here/)).toBeVisible();
+  // Nothing has been replaced yet.
+  await expect(page.getByText('Imported 2 channels from logger.csv.')).toBeVisible();
+});
+
+test('the report uses the humidity level chosen on the logger tab', async ({ page }) => {
+  await open(page);
+  await loadLoggerExample(page);
+  await page.getByLabel('Count time at or above this room humidity').fill('60');
+  await expect(page.getByText(/at or above 60 %/).first()).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Technical report (PDF)' }).click();
+  const file = await download;
+  const { readFileSync } = await import('node:fs');
+  const text = readFileSync((await file.path())!).toString('latin1');
+  // Page text is written as hex strings, so look for the sentence in that form.
+  const hex = Buffer.from('at or above 60 %').toString('hex');
+  expect(text.replace(/\s/g, '')).toContain(hex);
+});
