@@ -12,7 +12,7 @@ const toneClass = (t: Tone | undefined) => styles[`tone_${t ?? 'water'}`];
 function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   return (
-    <svg viewBox="0 0 800 460" className={styles.mechSvg} role="img" aria-label={label}>
+    <svg data-image={label} viewBox="0 0 800 460" className={styles.mechSvg} role="img" aria-label={label}>
       <defs>
         <pattern id={`${uid}h`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="8" stroke="var(--graphite-600)" strokeWidth="1.5" />

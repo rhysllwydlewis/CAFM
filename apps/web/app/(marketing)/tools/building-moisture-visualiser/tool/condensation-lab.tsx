@@ -132,6 +132,7 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
           ) : (
             <>
               <svg
+                data-image="Air meeting a surface"
                 viewBox="0 0 700 300"
                 className={styles.labSvg}
                 role="img"
@@ -224,6 +225,7 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
               </svg>
 
               <svg
+                data-image="Saturation vapour pressure"
                 viewBox="0 0 420 300"
                 className={styles.labSvg}
                 role="img"

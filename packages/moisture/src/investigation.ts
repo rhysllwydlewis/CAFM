@@ -3,6 +3,16 @@
  * never zero, and nothing downstream may treat it as a value.
  */
 import { MATERIALS, type MaterialId } from './materials';
+import {
+  CHANNEL_ROLES,
+  MAX_CHANNELS,
+  MAX_POINTS_PER_CHANNEL,
+  MAX_TOTAL_POINTS,
+  emptyLogger,
+  isValidReading,
+  type Channel,
+  type LoggerData,
+} from './logger';
 import { METHODS, SCALES, checkReading, type MeterMethod, type MeterReading, type ScaleId } from './meter';
 import type { HumiditySpec } from './psychrometrics';
 import {
@@ -89,6 +99,8 @@ export interface Investigation {
   example: boolean;
   /** Moisture meter readings, the walls and visits they were taken on, and what was observed. */
   meter: MeterData;
+  /** Environmental logger readings over time, if a file was imported. */
+  logger: LoggerData;
 }
 
 export const blankAir = (): AirReading => ({ temperature: null, humidityKind: 'relativeHumidity', humidity: null });
@@ -117,6 +129,7 @@ export const blankInvestigation = (): Investigation => ({
   threshold: 80,
   example: false,
   meter: emptyMeter(),
+  logger: emptyLogger(),
 });
 
 /** The most surfaces one investigation holds. The page stops adding at this number, and the parser accepts as many. */
@@ -215,6 +228,54 @@ function parseMeter(v: unknown): { ok: true; value: MeterData } | { ok: false; e
   return { ok: true, value: out };
 }
 
+/** Reads the logger part of a record. It is optional, and each series must be in time order. */
+function parseLogger(v: unknown): { ok: true; value: LoggerData } | { ok: false; error: string } {
+  const bad = { ok: false as const, error: 'The logger readings in that file are not valid.' };
+  if (v === undefined || v === null) return { ok: true, value: emptyLogger() };
+  if (!isObject(v) || !Array.isArray(v.channels) || v.channels.length > MAX_CHANNELS) return bad;
+  const channels: Channel[] = [];
+  let total = 0;
+  for (const c of v.channels) {
+    if (
+      !isObject(c) ||
+      !isString(c.id) ||
+      !isString(c.label) ||
+      !CHANNEL_ROLES.some((r) => r.role === c.role) ||
+      !Array.isArray(c.points)
+    )
+      return bad;
+    if (c.points.length > MAX_POINTS_PER_CHANNEL) return bad;
+    const points: Array<[number, number]> = [];
+    let last = Number.NEGATIVE_INFINITY;
+    for (const p of c.points) {
+      if (
+        !Array.isArray(p) ||
+        p.length !== 2 ||
+        typeof p[0] !== 'number' ||
+        typeof p[1] !== 'number' ||
+        !Number.isFinite(p[0]) ||
+        !Number.isFinite(p[1]) ||
+        p[0] <= last ||
+        !isValidReading(c.role as Channel['role'], p[1])
+      )
+        return bad;
+      last = p[0];
+      points.push([p[0], p[1]]);
+    }
+    total += points.length;
+    const kind = SURFACE_KINDS.some((k) => k.kind === c.surfaceKind) ? (c.surfaceKind as SurfaceKind) : undefined;
+    channels.push({
+      id: c.id.slice(0, 60),
+      label: c.label.slice(0, 80),
+      role: c.role as Channel['role'],
+      ...(kind ? { surfaceKind: kind } : {}),
+      points,
+    });
+  }
+  if (total > MAX_TOTAL_POINTS || new Set(channels.map((c) => c.id)).size !== channels.length) return bad;
+  return { ok: true, value: { source: isString(v.source) ? v.source.slice(0, 120) : '', channels } };
+}
+
 /** The photographs in an exported file, by wall id. They are held apart from the record, and only images are accepted. */
 export function extractPhotos(json: string): Record<string, string> {
   try {
@@ -272,6 +333,8 @@ export function parseInvestigation(json: string): { ok: true; value: Investigati
   }
   const meter = parseMeter(r.meter);
   if (!meter.ok) return meter;
+  const logger = parseLogger(r.logger);
+  if (!logger.ok) return logger;
   const text = (key: string, max: number) => (isString(r[key]) ? (r[key] as string).slice(0, max) : '');
   const threshold = typeof r.threshold === 'number' && r.threshold > 0 && r.threshold <= 100 ? r.threshold : 80;
   const pressure = isNumberOrNull(r.pressureHpa) ? r.pressureHpa : null;
@@ -292,6 +355,7 @@ export function parseInvestigation(json: string): { ok: true; value: Investigati
       threshold,
       example: r.example === true,
       meter: meter.value,
+      logger: logger.value,
     },
   };
 }

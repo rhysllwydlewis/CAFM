@@ -4,6 +4,7 @@
  * They are always marked as illustrative.
  */
 import { blankInvestigation, type Investigation } from './investigation';
+import type { Channel } from './logger';
 import type { MaterialId } from './materials';
 import type { MeterMethod, MeterReading, ScaleId } from './meter';
 import type { Observations } from './wall';
@@ -337,3 +338,58 @@ DEMOS.push(
 );
 
 export const demoById = (id: string): Demo | undefined => DEMOS.find((d) => d.id === id);
+
+// An example with a week of logger readings. They are made up by a formula, so they are the same every time: a cold
+// bedroom whose humidity peaks in the early morning, a corner that falls below the dew point on cold mornings, and an
+// eight-hour gap in the record.
+function loggerDemo(): Demo {
+  const base = demo(
+    'logger-week',
+    'A week of logger readings in a cold bedroom',
+    'Seven days of readings every 30 minutes: room humidity peaks in the early morning and a cold corner falls below the dew point then. There is a gap in the record.',
+    'Bedroom',
+    [17, 68],
+    [5, 88],
+    {},
+    'Illustrative example. The readings are made up by a formula to show what logger data can show.',
+  );
+  const start = Date.UTC(2026, 10, 2, 0, 0); // 2 November 2026, wall-clock time
+  const step = 30 * 60000;
+  const count = 7 * 48;
+  const make = (fn: (h: number, i: number) => number, round = 10) => {
+    const pts: Array<[number, number]> = [];
+    for (let i = 0; i < count; i++) {
+      const t = start + i * step;
+      const hour = ((t - start) / 3600000) % 24;
+      // An eight-hour gap on the fourth day, in every channel.
+      if (t >= start + (3 * 24 + 9) * 3600000 && t < start + (3 * 24 + 17) * 3600000) continue;
+      const noise = Math.sin(i * 12.9898) * 0.2;
+      pts.push([t, Math.round((fn(hour, i) + noise) * round) / round]);
+    }
+    return pts;
+  };
+  const wave = (h: number, peak: number) => Math.sin(((h - peak + 6) / 24) * 2 * Math.PI);
+  const inside = make((h) => 17.2 + 2.6 * wave(h, 15));
+  const insideRh = make((h) => 63 + 9 * Math.cos(((h - 7) / 24) * 2 * Math.PI));
+  const outside = make((h, i) => 5 + 3 * wave(h, 14) + 0.4 * Math.sin(i / 40));
+  const outsideRh = make((h) => 87 - 11 * wave(h, 14));
+  const corner = make((h) => 17.2 + 2.6 * wave(h, 15) - 5.4);
+  const ch = (id: string, label: string, role: Channel['role'], points: Array<[number, number]>): Channel => ({
+    id,
+    label,
+    role,
+    points,
+  });
+  base.investigation.logger = {
+    source: 'Example logger data (made up)',
+    channels: [
+      ch('c1', 'Bedroom temperature', 'insideTemperature', inside),
+      ch('c2', 'Bedroom humidity', 'insideHumidity', insideRh),
+      ch('c3', 'Outside temperature', 'outsideTemperature', outside),
+      ch('c4', 'Outside humidity', 'outsideHumidity', outsideRh),
+      { ...ch('c5', 'North-east corner, 1.2 m up', 'surfaceTemperature', corner), surfaceKind: 'externalCorner' },
+    ],
+  };
+  return base;
+}
+DEMOS.push(loggerDemo());

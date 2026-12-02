@@ -1804,4 +1804,134 @@
     animation: none;
   }
 }
+
+/* Logger data */
+.mm-timeChart {
+  margin: 0 0 var(--space-4);
+}
+.mm-timeChart figcaption {
+  margin-bottom: var(--space-2);
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.mm-timeChart > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: crosshair;
+}
+.mm-gridLine {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.mm-levelLine {
+  stroke: var(--amber-500);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.mm-cursorLine {
+  stroke: var(--graphite-0);
+  stroke-width: 2;
+}
+.mm-seriesLine {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.mm-line0 {
+  stroke: var(--petrol-300);
+}
+.mm-line1 {
+  stroke: var(--amber-500);
+}
+.mm-line2 {
+  stroke: var(--red-500);
+}
+.mm-line3 {
+  stroke: var(--green-500);
+}
+.mm-line4 {
+  stroke: var(--graphite-0);
+}
+.mm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.mm-legend li svg {
+  flex: none;
+  width: 30px;
+  height: 10px;
+}
+.mm-legend li {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.mm-gapSwatch,
+.mm-findingSwatch {
+  display: inline-block;
+  width: 22px;
+  height: 12px;
+  border: 1px solid var(--ink-faint);
+}
+.mm-gapSwatch {
+  background: repeating-linear-gradient(45deg, var(--ink-faint) 0 1px, transparent 1px 6px);
+}
+.mm-findingSwatch {
+  background: var(--amber-500);
+  opacity: 0.4;
+}
+.mm-importBox {
+  padding: var(--space-4);
+  border: 1px dashed var(--ink-faint);
+  border-radius: var(--radius-md);
+}
+.mm-mappingTable td,
+.mm-mappingTable th {
+  vertical-align: top;
+  white-space: normal;
+}
+.mm-mappingTable select,
+.mm-mappingTable input[type='text'] {
+  min-width: 160px;
+}
+.mm-player {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin: var(--space-3) 0;
+}
+.mm-player input[type='range'] {
+  flex: 1;
+  min-width: 200px;
+}
+.mm-clockReadout {
+  min-width: 11ch;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-findings {
+  margin: 0 0 var(--space-3);
+  padding-left: 1.2em;
+  color: var(--ink);
+  line-height: 1.55;
+}
+.mm-preparedBy {
+  width: 100%;
+  max-width: 220px;
+}
+.mm-seriesDot {
+  fill: var(--ink);
+}
 </style><div class="mm-presentation" role="dialog" aria-modal="true" aria-label="Client presentation" tabindex="-1"><header class="mm-presBar"><svg role="img" aria-label="FM Stead" width="92" height="20" viewBox="-7.07 23.36 303.17 65.57"><path fill="currentColor" d="M29.47 65.41Q28.51 63.26 27.18 61.28Q25.86 59.3 24.13 58.03Q22.4 56.77 20.26 56.77H16.1V55.49H20.26Q22.4 55.49 24.13 54.3Q25.86 53.12 27.18 51.23Q28.51 49.34 29.47 47.2H30.72V65.41ZM39.04 32V45.12H37.76Q36.8 41.7 34.98 39.01Q33.15 36.32 30.5 34.78Q27.84 33.25 24.42 33.25H20.48V78.75H26.88V80H0.93V78.75H6.72V33.25H0.93V32Z M64.54 80.64 46.75 32H60.58L71.36 60.93L81.31 32H82.69L65.95 80.64ZM47.42 32V78.75H52.13V80H41.54V78.75H46.08V33.25H41.18V32ZM100.58 32V33.25H96.06V78.75H100.58V80H77.22V78.75H82.34V32Z"></path><path fill="currentColor" d="M131.46 80.93Q127.71 80.93 124.98 79.34Q122.24 77.76 120.32 75.18Q118.4 72.61 117.17 69.58Q115.94 66.56 115.2 63.68H116.45Q117.12 66.11 118.21 68.86Q119.3 71.62 120.96 74.03Q122.62 76.45 125.04 77.97Q127.46 79.49 130.78 79.49Q133.86 79.49 136 78.45Q138.14 77.41 139.26 75.57Q140.38 73.73 140.38 71.36Q140.38 68.9 139.3 67.28Q138.21 65.66 136.4 64.54Q134.59 63.42 132.45 62.5Q130.3 61.57 128.16 60.5Q126.02 59.42 124.21 57.89Q122.4 56.35 121.31 54.05Q120.22 51.74 120.22 48.32Q120.22 44.22 121.89 41.07Q123.55 37.92 126.26 35.76Q128.96 33.6 132.19 32.48Q135.42 31.36 138.56 31.36Q142.66 31.36 145.55 33.54Q148.45 35.71 150.32 39.3Q152.19 42.88 153.15 47.07H151.9Q150.91 43.23 149.3 39.98Q147.68 36.74 145.22 34.77Q142.75 32.8 139.23 32.8Q137.12 32.8 135.26 33.6Q133.41 34.4 132.26 35.86Q131.1 37.31 131.1 39.36Q131.1 41.28 132.21 42.66Q133.31 44.03 135.14 45.1Q136.96 46.18 139.15 47.22Q141.34 48.26 143.54 49.49Q145.73 50.72 147.55 52.38Q149.38 54.05 150.48 56.4Q151.58 58.75 151.58 62.05Q151.58 65.41 150.08 68.75Q148.58 72.1 145.86 74.85Q143.14 77.6 139.46 79.26Q135.78 80.93 131.46 80.93ZM111.49 80.64 115.2 63.68H116.45L117.6 68.7Q118.56 71.2 119.6 73.2Q120.64 75.2 121.95 76.86L112.58 80.64ZM151.9 47.07 151.1 43.07Q150.24 40.93 149.31 39.02Q148.38 37.12 146.75 34.85L155.71 31.36H156.8L153.15 47.07Z M162.91 80.64Q159.97 80.64 158.3 79.9Q156.64 79.17 155.95 78.02Q155.26 76.86 155.26 75.62Q155.26 74.62 155.6 73.47Q155.94 72.32 156.16 71.36L163.23 44.16H174.75L166.4 75.58Q166.3 75.94 166.21 76.35Q166.11 76.77 166.11 77.22Q166.11 78.21 166.88 78.21Q167.26 78.21 168 77.87Q168.74 77.54 169.7 76.61Q170.66 75.68 171.79 73.89Q172.93 72.1 174.18 69.18L175.42 69.57Q173.73 73.41 172.05 75.86Q170.37 78.3 168.21 79.47Q166.05 80.64 162.91 80.64ZM155.39 51.84V50.56H179.07V51.84Z M189.22 80.64Q185.34 80.64 182.82 79.22Q180.29 77.79 179.04 75.46Q177.79 73.12 177.79 70.4Q177.79 66.21 179.39 62.5Q180.99 58.78 183.79 55.95Q186.59 53.12 190.24 51.52Q193.89 49.92 197.98 49.92Q203.62 49.92 206.75 52.18Q209.89 54.43 209.89 57.66Q209.89 59.71 208.77 61.47Q207.65 63.23 205.23 64.59Q202.82 65.95 198.93 66.82Q195.04 67.68 189.47 67.94V67.04Q191.26 66.94 192.93 65.6Q194.59 64.26 195.97 62.27Q197.34 60.29 198.38 58.19Q199.42 56.1 199.98 54.42Q200.54 52.74 200.54 52.1Q200.54 51.65 200.38 51.38Q200.22 51.1 199.68 51.1Q198.66 51.1 197.49 52.48Q196.32 53.86 195.14 56.13Q193.95 58.4 192.88 61.17Q191.81 63.94 190.96 66.78Q190.11 69.63 189.62 72.14Q189.12 74.66 189.12 76.35Q189.12 77.82 189.86 78.4Q190.59 78.98 191.87 78.98Q193.66 78.98 195.89 78.02Q198.11 77.06 200.37 75.25Q202.62 73.44 204.51 70.94L205.6 71.71Q203.87 73.79 201.6 75.86Q199.33 77.92 196.3 79.28Q193.28 80.64 189.22 80.64Z M219.62 80.64Q214.98 80.64 212.99 77.78Q211.01 74.91 211.01 70.24Q211.01 66.56 212.37 62.96Q213.73 59.36 216.05 56.42Q218.37 53.47 221.26 51.7Q224.16 49.92 227.23 49.92Q228.86 49.92 230.14 50.66Q231.42 51.39 232.16 52.9Q232.9 54.4 232.9 56.74Q232.9 57.73 232.58 59.87Q232.26 62.02 231.57 64.72Q230.88 67.42 229.82 70.21Q228.77 72.99 227.3 75.36Q225.82 77.73 223.9 79.18Q221.98 80.64 219.62 80.64ZM224.19 76.9Q224.99 76.9 226.02 75.46Q227.04 74.02 228.06 71.66Q229.09 69.31 229.97 66.54Q230.85 63.78 231.38 61.07Q231.9 58.37 231.9 56.26Q231.9 55.46 231.74 54.88Q231.58 54.3 231.31 54Q231.04 53.7 230.62 53.7Q229.76 53.7 228.72 55.17Q227.68 56.64 226.64 59.02Q225.6 61.41 224.74 64.19Q223.87 66.98 223.34 69.65Q222.82 72.32 222.82 74.34Q222.82 75.42 223.15 76.16Q223.49 76.9 224.19 76.9ZM235.62 80.64Q231.94 80.64 230.27 79.15Q228.61 77.66 228.61 74.91Q228.61 74.24 228.66 73.76Q228.7 73.28 228.77 72.96L229.79 68.22L231.46 63.01L232.32 57.82L234.08 50.56H245.89L239.01 76.45Q238.88 76.93 238.88 77.38Q238.88 77.63 239.04 77.82Q239.2 78.02 239.52 78.02Q240.06 78.02 241.07 77.39Q242.08 76.77 243.47 74.91Q244.86 73.06 246.56 69.44L247.81 69.86Q246.11 73.54 244.27 75.92Q242.43 78.3 240.32 79.47Q238.21 80.64 235.62 80.64Z M272.9 80.64Q269.28 80.64 267.58 79.15Q265.89 77.66 265.89 74.91Q265.89 74.43 265.92 73.92Q265.95 73.41 266.05 72.96L267.07 68.22L269.09 63.01L269.28 59.14L276.26 33.25H271.42V32H288.1L276.29 76.45Q276.16 76.96 276.16 77.38Q276.16 77.63 276.32 77.82Q276.48 78.02 276.8 78.02Q277.38 78.02 278.37 77.39Q279.36 76.77 280.75 74.91Q282.14 73.06 283.84 69.44L285.09 69.86Q283.39 73.54 281.57 75.92Q279.74 78.3 277.63 79.47Q275.52 80.64 272.9 80.64ZM256.93 80.64Q252.29 80.64 250.29 77.78Q248.29 74.91 248.29 70.24Q248.29 66.56 249.65 62.96Q251.01 59.36 253.33 56.42Q255.65 53.47 258.54 51.7Q261.44 49.92 264.51 49.92Q266.14 49.92 267.42 50.66Q268.7 51.39 269.44 52.9Q270.18 54.4 270.18 56.74Q270.18 57.7 269.86 59.81Q269.54 61.92 268.85 64.62Q268.16 67.33 267.1 70.13Q266.05 72.93 264.58 75.31Q263.1 77.7 261.2 79.17Q259.3 80.64 256.93 80.64ZM261.47 76.9Q262.27 76.9 263.3 75.46Q264.32 74.02 265.34 71.65Q266.37 69.28 267.25 66.51Q268.13 63.74 268.66 61.04Q269.18 58.34 269.18 56.22Q269.18 55.42 269.02 54.86Q268.86 54.3 268.59 54Q268.32 53.7 267.9 53.7Q267.04 53.7 266 55.17Q264.96 56.64 263.92 59.02Q262.88 61.41 262.02 64.19Q261.15 66.98 260.62 69.65Q260.1 72.32 260.1 74.34Q260.1 75.42 260.43 76.16Q260.77 76.9 261.47 76.9Z"></path></svg><ol class="mm-dots" aria-label="Steps"><li><button type="button" aria-label="1. What we measured"></button></li><li><button type="button" aria-label="2. What the measurements mean"></button></li><li><button type="button" aria-label="3. What is happening at the surfaces" aria-current="step"></button></li><li><button type="button" aria-label="4. What could be going on"></button></li><li><button type="button" aria-label="5. What changing conditions could achieve"></button></li><li><button type="button" aria-label="6. What needs further investigation"></button></li></ol><div class="mm-presActions"><button type="button" class="btn">Full screen</button><button type="button" class="btn primary">Back to the tool</button></div></header><main class="mm-presMain"><p class="mm-presStep">3 of 6</p><h1>What is happening at the surfaces</h1><div class="mm-presSplit"><div><div class="mm-segment" role="group" aria-label="What to show on the surfaces"><button type="button" aria-pressed="true">Surface humidity</button><button type="button" aria-pressed="false">Temperature</button></div><figure class="mm-scene"><div class="mm-sceneFrame"><svg viewBox="0 0 920 540" role="group" aria-label="The room, with each surface coloured by what the air does to it" class="mm-sceneSvg"><defs><linearGradient id="rdwall" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="color-mix(in srgb, var(--petrol-400) 100%, var(--amber-500))"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--amber-500) 95%, var(--red-500))"></stop></linearGradient><pattern id="rdhatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--graphite-800)"></rect><line x1="0" y1="0" x2="0" y2="8" stroke="var(--graphite-600)" stroke-width="1.5"></line></pattern><radialGradient id="rdcorner" cx="0" cy="0" r="1"><stop offset="0" stop-color="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stop-opacity="0.9"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stop-opacity="0"></stop></radialGradient></defs><rect x="0" y="0" width="920" height="540" fill="var(--graphite-900)"></rect><rect x="0" y="100" width="70" height="340" fill="var(--graphite-800)"></rect><text x="35" y="272" class="mm-sceneLabel" text-anchor="middle" transform="rotate(-90 35 272)">Outside 4.0 °C</text><rect x="70" y="100" width="90" height="340" fill="url(#rdwall)"></rect><rect x="70" y="192" width="90" height="156" fill="var(--graphite-900)" opacity="0.35"></rect><rect x="108" y="192" width="6" height="156" fill="var(--petrol-200)" opacity="0.7"></rect><rect x="160" y="70" width="720" height="30" fill="url(#rdhatch)"></rect><rect x="160" y="440" width="720" height="30" fill="url(#rdhatch)"></rect><rect x="840" y="100" width="40" height="340" fill="url(#rdhatch)"></rect><rect x="172" y="112" width="656" height="316" fill="var(--graphite-900)"></rect><rect x="172" y="112" width="656" height="316" fill="var(--petrol-900)" opacity="0.35"></rect><g class="mm-flow" data-reduced="false" aria-hidden="true" style="--flow-seconds: 2.962962962962963s;"><path d="M156 130 H76" marker-end="url(#rdarrow)"></path><path d="M156 270 H76" marker-end="url(#rdarrow)"></path><path d="M156 400 H76" marker-end="url(#rdarrow)"></path></g><defs><marker id="rdarrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--amber-500)"></path></marker></defs><g class="mm-surface" role="button" tabindex="0" aria-label="Main external wall, 15.0 degrees" aria-pressed="false"><g><rect x="152" y="104" width="28" height="88" fill="transparent"></rect><rect x="160" y="112" width="12" height="72" rx="3" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g><g><rect x="152" y="358" width="28" height="78" fill="transparent"></rect><rect x="160" y="366" width="12" height="62" rx="3" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Window reveal, 10.8 degrees" aria-pressed="false"><g><rect x="100" y="176" width="68" height="24" fill="transparent"></rect><rect x="108" y="184" width="52" height="8" rx="3" fill="var(--red-500)" stroke="none" stroke-width="2"></rect></g><g><rect x="100" y="340" width="68" height="24" fill="transparent"></rect><rect x="108" y="348" width="52" height="8" rx="3" fill="var(--red-500)" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Ceiling, 16.8 degrees" aria-pressed="false"><g><rect x="164" y="92" width="672" height="28" fill="transparent"></rect><rect x="172" y="100" width="656" height="12" rx="3" fill="color-mix(in srgb, var(--green-500) 45%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Internal wall, 17.2 degrees" aria-pressed="false"><g><rect x="820" y="104" width="28" height="332" fill="transparent"></rect><rect x="828" y="112" width="12" height="316" rx="3" fill="color-mix(in srgb, var(--green-500) 53%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="-1" style="display: none;"><g><rect x="164" y="420" width="672" height="28" fill="transparent"></rect><rect x="172" y="428" width="656" height="12" rx="3" fill="var(--graphite-500)" stroke="none" stroke-width="2" class="mm-noReading"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="External corner, 12.4 degrees" aria-pressed="false"><path d="M160 100 h52 a52 52 0 0 1 -52 52 z" fill="url(#rdcorner)"></path><rect x="160" y="100" width="52" height="52" fill="transparent"></rect><circle cx="172" cy="112" r="7" fill="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stroke="var(--graphite-900)" stroke-width="2"></circle></g><path d="M124 190 C128 196 128 200 124 201 C120 200 120 196 124 190 Z" class="mm-drop" data-reduced="false" aria-hidden="true" style="animation-delay: 0s;"></path><path d="M140 190 C144 196 144 200 140 201 C136 200 136 196 140 190 Z" class="mm-drop" data-reduced="false" aria-hidden="true" style="animation-delay: 0.6s;"></path><path d="M124 339 C128 345 128 349 124 350 C120 349 120 345 124 339 Z" class="mm-drop" data-reduced="false" aria-hidden="true" style="animation-delay: 1.2s;"></path><path d="M140 339 C144 345 144 349 140 350 C136 349 136 345 140 339 Z" class="mm-drop" data-reduced="false" aria-hidden="true" style="animation-delay: 1.8s;"></path><path d="M152 190 C156 196 156 200 152 201 C148 200 148 196 152 190 Z" class="mm-drop" data-reduced="false" aria-hidden="true" style="animation-delay: 2.4s;"></path><text x="184" y="304" text-anchor="start" class="mm-sceneValue"><tspan x="184" dy="0">15.0 °C</tspan><tspan x="184" dy="16" class="mm-sceneSub">80 % RH</tspan></text><text x="222" y="150" text-anchor="start" class="mm-sceneValue"><tspan x="222" dy="0">12.4 °C</tspan><tspan x="222" dy="16" class="mm-sceneSub">94 % RH</tspan></text><text x="118" y="232" text-anchor="start" class="mm-sceneValue"><tspan x="118" dy="0">10.8 °C</tspan><tspan x="118" dy="16" class="mm-sceneSub">above 100 %</tspan></text><text x="816" y="304" text-anchor="end" class="mm-sceneValue"><tspan x="816" dy="0">17.2 °C</tspan><tspan x="816" dy="16" class="mm-sceneSub">69 % RH</tspan></text><text x="500" y="140" text-anchor="middle" class="mm-sceneValue"><tspan x="500" dy="0">16.8 °C</tspan><tspan x="500" dy="16" class="mm-sceneSub">71 % RH</tspan></text></svg></div><figcaption class="mm-sceneCaption"><span><span class="mm-badge mm-badge_calculated">Calculated</span> Surface colours, values and which surfaces are at or below the dew point.</span><span><span class="mm-badge mm-badge_illustrative">Illustrative</span> Moving particles (more when the air holds more water), droplets and arrows. Their speed and number are not a rate or a model of heat or moisture movement. The wall shading is a straight line between the two temperatures measured, not a measured profile.</span><span class="mm-legendRow"><i class="mm-scaleRh" aria-hidden="true"></i> Surface humidity: green well below 80 %, amber approaching it, red from 80 % up to saturation</span></figcaption></figure></div><ol class="mm-surfaceList"><li data-state="bad"><strong>Window reveal</strong> 10.8 °C<span>Colder than the dew point: water can form here.</span></li><li data-state="warn"><strong>External corner</strong> 12.4 °C<span>Air next to it is at about 94 % humidity: damp enough to watch.</span></li><li data-state="ok"><strong>Main external wall</strong> 15.0 °C<span>Air next to it is at about 80 % humidity.</span></li><li data-state="ok"><strong>Ceiling</strong> 16.8 °C<span>Air next to it is at about 71 % humidity.</span></li><li data-state="ok"><strong>Internal wall</strong> 17.2 °C<span>Air next to it is at about 69 % humidity.</span></li></ol></div></main><footer class="mm-presNav"><button type="button" class="btn lg">Back</button><button type="button" class="btn primary lg">Next</button></footer></div></body></html>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEMOS,
   blankInvestigation,
+  buildReport,
   derive,
   explanations as buildExplanations,
   fixed,
@@ -18,6 +19,7 @@ import {
   type Scenario,
 } from '@fmstead/moisture';
 import { CondensationLab } from './condensation-lab';
+import { LoggerPanel } from './logger-panel';
 import { MeterPanel, type MeterUi } from './meter-panel';
 import { Mechanisms } from './mechanisms';
 import { clearPhotos, loadPhotos, removePhoto, savePhoto } from './photo-store';
@@ -28,6 +30,7 @@ import { EvidenceList, ExplanationList } from './insight-panel';
 import { Presentation } from './presentation';
 import { PsychroChart } from './psychro-chart';
 import { PrintSummary } from './print-summary';
+import { savableSvgs, svgsToPng } from './save-image';
 import { ReadingsPanel } from './readings-panel';
 import { RoomScene, type SceneSurface } from './room-scene';
 import { scenarioSentences, WhatIfPanel } from './whatif-panel';
@@ -42,14 +45,15 @@ const TABS = [
   { id: 'chart', label: 'Chart' },
   { id: 'meter', label: 'Meter readings' },
   { id: 'wall', label: 'Wall map' },
+  { id: 'logger', label: 'Logger data' },
   { id: 'mechanisms', label: 'Mechanisms' },
   { id: 'meaning', label: 'What it means' },
   { id: 'evidence', label: 'Evidence' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
-function download(name: string, type: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+function download(name: string, type: string, data: BlobPart) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -74,7 +78,12 @@ export function MoistureTool() {
   const [readingsOpen, setReadingsOpen] = useState(true);
   const [meterUi, setMeterUi] = useState<MeterUi>({ wallId: null, visitId: null });
   const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [preparedBy, setPreparedBy] = useState('');
+  // What the user chose to count in the logger record. The reports use the same choices as the screen.
+  const [roomRh, setRoomRh] = useState<number | null>(70);
+  const [hypo, setHypo] = useState<number | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   // Marks that the page's scripts are running, so nothing typed before then is lost (and so tests know when to start).
   useEffect(() => setReady(true), []);
 
@@ -173,7 +182,10 @@ export function MoistureTool() {
         investigation.pressureHpa,
         ...investigation.surfaces.map((s) => s.temperature),
       ].some((v) => v !== null)) ||
-    (!investigation.example && (investigation.meter.readings.length > 0 || investigation.meter.walls.length > 0));
+    (!investigation.example &&
+      (investigation.meter.readings.length > 0 ||
+        investigation.meter.walls.length > 0 ||
+        investigation.logger.channels.length > 0));
   const replaceWith = (label: string, apply: () => void) => (hasOwnReadings ? setPending({ label, apply }) : apply());
 
   // On a phone or portrait tablet the readings would push the results a screen down, so after loading something they
@@ -230,6 +242,47 @@ export function MoistureTool() {
     return Object.keys(keep).length
       ? JSON.stringify({ ...JSON.parse(serialiseInvestigation(investigation)), photos: keep }, null, 2)
       : serialiseInvestigation(investigation);
+  };
+
+  const saveImage = async () => {
+    const svgs = panel.current ? savableSvgs(panel.current) : [];
+    if (svgs.length === 0) {
+      setMessage(
+        'There is no picture on this tab to save. Try Room, Condensation, Humidity, Chart, Wall map, Logger data or Mechanisms.',
+      );
+      return;
+    }
+    try {
+      const where = [investigation.title, investigation.location, investigation.room].filter(Boolean).join(' · ');
+      const blob = await svgsToPng(svgs, {
+        heading: where || 'Building moisture visualiser',
+        footer: `FM Stead building moisture visualiser${investigation.example ? ' · Illustrative example, not a real building' : ''}${tab === 'mechanisms' ? ' · An illustration of a mechanism, not evidence of conditions in a building' : ''}`,
+      });
+      download(`${slug}-${tab}.png`, 'image/png', blob);
+      setMessage('The picture was made in your browser and downloaded.');
+    } catch {
+      setMessage('The picture could not be made in this browser.');
+    }
+  };
+
+  const makeReport = (kind: 'technical' | 'client') => {
+    try {
+      const bytes = buildReport({
+        investigation,
+        kind,
+        photos: Object.fromEntries(
+          Object.entries(photos).filter(([id]) => investigation.meter.walls.some((w) => w.id === id)),
+        ),
+        ...(preparedBy.trim() ? { preparedBy: preparedBy.trim() } : {}),
+        timeline: { roomRhThreshold: roomRh ?? 70, hypotheticalSurfaceC: hypo },
+      });
+      download(`${slug}-${kind}-report.pdf`, 'application/pdf', new Uint8Array(bytes));
+      setMessage(
+        `The ${kind === 'technical' ? 'technical' : 'client'} report was made in your browser and downloaded.`,
+      );
+    } catch {
+      setMessage('The report could not be made. Your readings are unchanged; please try again.');
+    }
   };
 
   const slug =
@@ -304,6 +357,29 @@ export function MoistureTool() {
             </button>
             <button type="button" className="btn" onClick={() => window.print()}>
               Print summary
+            </button>
+          </div>
+          <div className={styles.toolbarGroup} role="group" aria-label="Reports">
+            <label htmlFor="prepared-by" className={styles.srOnly}>
+              Prepared by, shown on the reports (optional)
+            </label>
+            <input
+              id="prepared-by"
+              type="text"
+              className={styles.preparedBy}
+              placeholder="Prepared by (optional)"
+              maxLength={80}
+              value={preparedBy}
+              onChange={(e) => setPreparedBy(e.target.value)}
+            />
+            <button type="button" className="btn" onClick={() => void saveImage()}>
+              Save this view as an image
+            </button>
+            <button type="button" className="btn" onClick={() => makeReport('technical')}>
+              Technical report (PDF)
+            </button>
+            <button type="button" className="btn" onClick={() => makeReport('client')}>
+              Client report (PDF)
             </button>
             {confirmClear ? (
               <>
@@ -438,7 +514,13 @@ export function MoistureTool() {
               </ul>
             )}
 
-            <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className={styles.panel}>
+            <div
+              ref={panel}
+              role="tabpanel"
+              id={`panel-${tab}`}
+              aria-labelledby={`tab-${tab}`}
+              className={styles.panel}
+            >
               {tab === 'room' && (
                 <section aria-labelledby="room-title">
                   <div className={styles.labHead}>
@@ -654,6 +736,17 @@ export function MoistureTool() {
                   setUi={setMeterUi}
                   photos={photos}
                   setPhoto={setPhoto}
+                />
+              )}
+              {tab === 'logger' && (
+                <LoggerPanel
+                  investigation={investigation}
+                  update={update}
+                  derived={derived}
+                  roomRh={roomRh}
+                  setRoomRh={setRoomRh}
+                  hypo={hypo}
+                  setHypo={setHypo}
                 />
               )}
               {tab === 'mechanisms' && <Mechanisms assessments={assessments} />}

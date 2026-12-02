@@ -16,7 +16,8 @@ It is separate from the CAFM application: it needs no login, reads no tenant dat
 | Evidence-based interpretation                    | `packages/moisture/src/interpret.ts`                                              |
 | Example investigations                           | `packages/moisture/src/demos.ts`                                                  |
 | The page, views and client presentation          | `apps/web/app/(marketing)/tools/building-moisture-visualiser/`                    |
-| Tests                                            | `packages/moisture/test/` (calculations) and `apps/web/e2e/moisture-visualiser.spec.ts` |
+| Logger import, timeline, PDF reports             | `packages/moisture/src/logger.ts`, `timeline.ts`, `pdf.ts`, `report.ts`            |
+| Tests                                            | `packages/moisture/test/` (calculations) and `apps/web/e2e/moisture-*.spec.ts`     |
 
 The engine has no dependencies and no React, so the browser and the tests run the same code. Every plotted curve and point is computed by the same functions as the numbers.
 
@@ -52,6 +53,23 @@ The engine is checked against published saturation pressures (−10 °C to 50 °
 - **Evidence from readings** (`meter-evidence.ts`): ground-related moisture, penetrating damp, plumbing or a local leak, hygroscopic salts, residual or construction moisture, moisture from the ground at depth and interstitial condensation, each with what supports it, what weighs against it, what cannot be concluded and what would help. A pattern is described with rank correlation and simple comparisons. Ground moisture never goes above "supporting", needs a pattern, two observations that fit and a measured sample or a depth reading, and always says rising damp cannot be diagnosed from elevated low-level electronic readings alone. Observations are yes, no or not known, and not known is never read as no. Changes across visits smaller than 5 % of the spread of the readings are called steady.
 - **Mechanisms** (`mechanism-scenes.ts`): sixteen animated cross-sections (surface condensation, thermal bridging, penetrating damp, ground moisture and rising damp, a bridged damp-proof course, rainwater goods, a roof leak, a plumbing leak, lateral moisture, basements, hygroscopic salts, interstitial condensation, construction moisture, trapped moisture, subfloor moisture and residual moisture), each with switches for the defects behind it. They are educational demonstrations, not to scale, and do not calculate how much water moves. What the readings say about a mechanism is shown separately beneath, labelled as evidence.
 
-## Not built yet
+## Logger data
 
-Logger CSV import with timeline playback, the PDF report and image export are not built, and the page does not show them. The print summary uses the browser's print dialog.
+- **Import** (`logger.ts`): a CSV file from any logger. The user says what each column is (time, inside or outside air temperature or humidity, a named surface temperature, pressure); likely columns are guessed from their names, and a column that cannot be recognised is left as "Not used". Delimiters, quotes, a byte-order mark and header lines before the data are handled. Dates are read day first unless every date in the file can only be month first; where either reading would work, the page says so and asks the user to check the first and last times. Temperatures in °F can be converted. A record can hold up to 12 channels, 20,000 readings a channel and 60,000 in all; larger files are refused with the reason, never silently cut.
+- **Time**: times are kept as written in the file. No time zone or daylight saving correction is applied, and the page says so.
+- **Timeline** (`timeline.ts`): the air state at each time is worked out with the same functions as a single reading. A gap is an interval longer than three times the channel's usual one. Nothing is estimated across a gap, durations count recorded time only, and a reading at one moment is never presented as a sustained condition. Surface humidity and "at or below the dew point" appear only when a surface was recorded. A surface temperature the user types in is a hypothetical, labelled as such, and is not drawn as a recording. Several channels that stop together are one gap in the summary and are listed per channel in the table.
+- **Playback**: the room view is driven by the record, with a play button, a scrubber, a speed control and a click on any chart to move to that time. Playback is off when the device asks for less motion and the scrubber still works. "Use these readings in the investigation" asks before it replaces the readings that are there.
+- **Charts** (`time-chart.tsx`): lines stop at a gap, gaps are hatched, findings are shaded, and each line has its own dash so colour is not the only cue.
+
+## Reports and images
+
+- **PDF reports** (`pdf.ts`, `report.ts`): a technical report (inputs, calculated air properties, surface table with fRsi, what each value means, the evidence with what supports, weighs against and cannot be concluded, meter readings with photographs, logger charts, limits) and a shorter client report in plain words. They are made in the browser with a small PDF writer (built-in Helvetica, A4, JPEG photographs, no dependency and no network request). An example is marked as illustrative on the page and in every footer. The "prepared by" name is only written if it is entered.
+- **Print summary**: unchanged, uses the browser's print dialog.
+- **Images** (`save-image.ts`): "Save this view as an image" saves the pictures on the current tab as one PNG with its legend, the investigation title and a footer that says if it is an example or an illustration of a mechanism. The moving particles in the room view are not in the image.
+- **Raw data**: readings as CSV and the full investigation as JSON, including photographs.
+
+## Not built
+
+- A wall map in the PDF reports (the readings are listed and the wall's photograph is included, but the estimated colour map is not drawn).
+- A time zone setting for logger files.
+- Saving investigations against a property or asset in the signed-in application.
