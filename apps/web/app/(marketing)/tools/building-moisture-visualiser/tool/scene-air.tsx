@@ -24,10 +24,10 @@ function AirSceneDrawing({ label = true, cover = false }: { label?: boolean; cov
       delay: number;
     }> = [{ x: 470, y: 300, size: 1.55, opacity: 1, dx: 18, dy: -14, rot: 24, dur: 7, delay: -2 }];
     for (let i = 0; out.length < 14 && i < 400; i++) {
-      // The beam in the painted plate runs from the window, down and to the right.
-      const x = 300 + seeded(i, 1) * 320;
-      const top = 100 + (x - 300) * 0.4;
-      const bottom = 400;
+      // The beam in the painted plate runs from the window on the left, across the room and down to the floor.
+      const x = 190 + seeded(i, 1) * 260;
+      const top = 70 + (x - 190) * 0.3;
+      const bottom = 345;
       const y = top + 16 + seeded(i, 2) * (bottom - top - 32);
       const depth = seeded(i, 3);
       const size = 0.55 + depth * 0.85;
@@ -63,9 +63,9 @@ function AirSceneDrawing({ label = true, cover = false }: { label?: boolean; cov
   const motes = useMemo(
     () =>
       Array.from({ length: 22 }, (_, i) => {
-        const x = 300 + seeded(i + 90, 1) * 320;
-        const top = 100 + (x - 300) * 0.4;
-        const bottom = 400;
+        const x = 190 + seeded(i + 90, 1) * 260;
+        const top = 70 + (x - 190) * 0.3;
+        const bottom = 345;
         return {
           x,
           y: top + seeded(i + 90, 2) * (bottom - top),

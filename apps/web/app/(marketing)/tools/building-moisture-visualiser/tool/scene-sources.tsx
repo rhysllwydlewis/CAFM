@@ -42,11 +42,13 @@ function Card({ id, x, label, children }: { id: string; x: number; label: string
 }
 
 /**
- * The painted picture on a card. The plate is drawn a card's height tall and shifted sideways to show the part that matters;
- * the card's own clip trims the rest. It is a picture only: the live drops, rain and rising damp are drawn over it.
+ * The painted picture on a card: a portrait plate a card's height tall, trimmed by the card's own clip. It is a picture only: the live drops, rain and rising damp are drawn over it.
  */
-function Painted({ src, offset }: { src: string; offset: number }) {
-  return <image href={src} x={offset} y="0" width="603" height="392" preserveAspectRatio="none" aria-hidden="true" />;
+function Painted({ src }: { src: string }) {
+  // The plates are portrait, a little wider than the card, and centred in it.
+  return (
+    <image href={src} x="-12" y="0" width="261" height="392" preserveAspectRatio="xMidYMid slice" aria-hidden="true" />
+  );
 }
 
 /** Step 5: not all damp is condensation. A leak, rain and the ground each get a wall wet in their own way. */
@@ -100,9 +102,9 @@ function SourcesSceneDrawing() {
 
       {/* A leak */}
       <Card id={id} x={PANELS[0]!} label="A leak">
-        <Painted src="/moisture/leak.webp" offset={-260} />
+        <Painted src="/moisture/leak.webp" />
         {[0, 1, 2].map((i) => (
-          <g key={i} transform="translate(40 216)">
+          <g key={i} transform="translate(137 214)">
             <g
               className={styles.scFall}
               data-loop=""
@@ -116,7 +118,7 @@ function SourcesSceneDrawing() {
 
       {/* Rain */}
       <Card id={id} x={PANELS[1]!} label="Rain">
-        <Painted src="/moisture/rain.webp" offset={-250} />
+        <Painted src="/moisture/rain.webp" />
         {rain.map((r, i) => (
           <g key={i} transform={`translate(${r.x + 6} 14)`}>
             <g
@@ -146,12 +148,12 @@ function SourcesSceneDrawing() {
 
       {/* The ground */}
       <Card id={id} x={PANELS[2]!} label="The ground">
-        <Painted src="/moisture/ground.webp" offset={-180} />
+        <Painted src="/moisture/ground.webp" />
         {rise.map((r, i) => (
           <circle
             key={i}
             cx={r.x}
-            cy="330"
+            cy="318"
             r="3"
             className={styles.scBubble}
             data-loop=""

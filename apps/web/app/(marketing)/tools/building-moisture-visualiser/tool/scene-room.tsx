@@ -59,8 +59,9 @@ function Pin({ at }: { at: Pt }) {
 }
 
 /**
- * Step 4: cold spots go first. A painted corner of a room with a window, the cold shown where it is coldest, and each
- * marked surface labelled from the engine's numbers for the same made-up room. The pins sit on the painted landmarks.
+ * Step 4: cold spots go first. A painted corner inside a room, with a window set in its wall, the cold shown where it is coldest, and each
+ * marked surface labelled from the engine's numbers for the same made-up room. The pins sit on the painted landmarks:
+ * the corner where the two walls meet, the bottom of the window reveal, and the warm wall.
  */
 function RoomStepDrawing() {
   const id = useSceneId();
@@ -69,15 +70,15 @@ function RoomStepDrawing() {
   const corner = by('externalCorner');
   const reveal = by('windowReveal');
   const inner = by('internalWall');
-  // Where each pin sits on the painted plate: the cold corner pillar, the window sill, and the warm wall.
-  const cornerPin: Pt = [246, 130];
-  const sillPin: Pt = [432, 127];
-  const wallPin: Pt = [600, 191];
+  // Where each pin sits on the painted plate: the corner of the two walls, the foot of the window reveal, and the warm wall.
+  const cornerPin: Pt = [395, 150];
+  const sillPin: Pt = [262, 283];
+  const wallPin: Pt = [545, 222];
   const air = useMemo(
     () =>
       Array.from({ length: 11 }, (_, i) => ({
-        x: 285 + seeded(i + 60, 1) * 250,
-        y: 50 + seeded(i + 60, 2) * 210,
+        x: 240 + seeded(i + 60, 1) * 300,
+        y: 60 + seeded(i + 60, 2) * 170,
         size: 0.7 + seeded(i + 60, 3) * 0.4,
         dx: (seeded(i + 60, 4) - 0.5) * 60,
         dy: (seeded(i + 60, 5) - 0.5) * 40,
@@ -87,17 +88,16 @@ function RoomStepDrawing() {
       })),
     [],
   );
-  // Water forming where it is coldest: under the sill, beside the window and down the cold corner.
+  // Water forming where it is coldest: along the foot of the window reveal and down the cold side of the corner.
   const beads: Array<{ p: Pt; s: number; d: number }> = [
-    { p: [380, 152], s: 0.9, d: 1.2 },
-    { p: [402, 154], s: 0.7, d: 2.1 },
-    { p: [452, 136], s: 0.8, d: 1.6 },
-    { p: [484, 131], s: 0.7, d: 2.8 },
-    { p: [336, 160], s: 0.8, d: 1.9 },
-    { p: [330, 118], s: 0.6, d: 2.5 },
-    { p: [262, 70], s: 0.6, d: 1.4 },
-    { p: [266, 110], s: 0.7, d: 2.3 },
-    { p: [262, 160], s: 0.6, d: 3.0 },
+    { p: [196, 288], s: 0.8, d: 1.2 },
+    { p: [222, 292], s: 0.7, d: 2.1 },
+    { p: [248, 290], s: 0.9, d: 1.6 },
+    { p: [288, 292], s: 0.7, d: 2.8 },
+    { p: [384, 110], s: 0.7, d: 1.4 },
+    { p: [387, 170], s: 0.8, d: 2.3 },
+    { p: [383, 230], s: 0.7, d: 1.9 },
+    { p: [386, 290], s: 0.8, d: 3.0 },
   ];
 
   return (
@@ -108,7 +108,7 @@ function RoomStepDrawing() {
       </defs>
 
       <rect width="800" height="440" style={{ fill: 'var(--graphite-950)' }} />
-      <Plate id={id} src="/moisture/cutaway.webp" />
+      <Plate id={id} src="/moisture/room.webp" />
 
       {/* Vapour in the room */}
       {air.map((m, i) => (
@@ -144,9 +144,9 @@ function RoomStepDrawing() {
       {/* What the numbers say */}
       {(
         [
-          [cornerPin, [150, 296]],
-          [sillPin, [420, 318]],
-          [wallPin, [650, 114]],
+          [cornerPin, [420, 330]],
+          [sillPin, [150, 330]],
+          [wallPin, [640, 108]],
         ] as const
       ).map(([from, to], i) => (
         <line
@@ -163,8 +163,8 @@ function RoomStepDrawing() {
       <Pin at={cornerPin} />
       <Pin at={sillPin} />
       <Pin at={wallPin} />
-      <Card id={id} x={20} y={296} temp={corner.temperature} line="Below dew point" ok={false} />
-      <Card id={id} x={292} y={318} temp={reveal.temperature} line="Below dew point" ok={false} />
+      <Card id={id} x={296} y={336} temp={corner.temperature} line="Below dew point" ok={false} />
+      <Card id={id} x={20} y={336} temp={reveal.temperature} line="Below dew point" ok={false} />
       <Card id={id} x={524} y={28} temp={inner.temperature} line="Above dew point" ok />
     </Stage>
   );

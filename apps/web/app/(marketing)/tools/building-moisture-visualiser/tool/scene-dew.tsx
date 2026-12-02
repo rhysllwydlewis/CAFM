@@ -6,11 +6,11 @@ import { Kit, Molecule, Stage, seeded, stop, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
 
 // The tumbler as painted in the plate (the plate sits in the upper band, so these are in the scene's own space).
-const TOP = 58;
-const BOTTOM = 294;
+const TOP = 125;
+const BOTTOM = 287;
 const edge = (y: number) => {
   const t = (y - TOP) / (BOTTOM - TOP);
-  return { left: 333 + t * 16, right: 467 - t * 20 };
+  return { left: 352 + t * 6, right: 444 - t * 6 };
 };
 
 /**
@@ -32,9 +32,9 @@ function DewSceneDrawing() {
   );
   const runs = useMemo(
     () => [
-      { x: 372, y: 84, delay: 6.0, len: 100 },
-      { x: 405, y: 100, delay: 7.5, len: 90 },
-      { x: 438, y: 92, delay: 9.0, len: 105 },
+      { x: 372, y: 150, delay: 6.0, len: 80 },
+      { x: 400, y: 165, delay: 7.5, len: 70 },
+      { x: 428, y: 155, delay: 9.0, len: 85 },
     ],
     [],
   );
@@ -162,7 +162,7 @@ function DewSceneDrawing() {
         ))}
       </g>
 
-      <text x="400" y="30" textAnchor="middle" className={styles.scSmall}>
+      <text x="400" y="104" textAnchor="middle" className={styles.scSmall}>
         Cold glass, {fixed(story.surfaceTemperature, 1)} °C
       </text>
 
