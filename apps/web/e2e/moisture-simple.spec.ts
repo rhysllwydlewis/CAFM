@@ -1,0 +1,250 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const URL = '/tools/building-moisture-visualiser';
+const step = (page: Page, n: number) => page.getByRole('button', { name: new RegExp(`^Step ${n}:`) });
+
+async function open(page: Page) {
+  await page.goto(URL);
+  await expect(page.locator('#tool[data-ready="true"]')).toBeAttached();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('seen')) {
+      localStorage.clear();
+      indexedDB.deleteDatabase('fmstead-moisture-photos');
+      sessionStorage.setItem('seen', '1');
+    }
+  });
+});
+
+test('the simple view is shown first, with the full tool kept out of the way', async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole('button', { name: 'Simple', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Air carries water' })).toBeVisible();
+  await expect(step(page, 1)).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeHidden();
+  // Every picture says it is an illustration.
+  await expect(page.getByText('Illustration, not a real building')).toBeVisible();
+});
+
+test('it moves on by itself, and stops when paused', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  await expect(step(page, 1)).toHaveAttribute('aria-current', 'step');
+  await page.clock.runFor(9100);
+  await expect(step(page, 2)).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('heading', { name: 'Warm air holds more' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.clock.runFor(40000);
+  await expect(step(page, 2)).toHaveAttribute('aria-current', 'step');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await page.clock.runFor(9100);
+  await expect(step(page, 3)).toHaveAttribute('aria-current', 'step');
+});
+
+test('Pause holds the pictures still as well as the steps, and Play carries on', async ({ page }) => {
+  await open(page);
+  // The drifting dots are a CSS animation: Pause must stop it.
+  const dot = page.locator('svg [data-loop]').first();
+  await expect(dot).toBeVisible();
+  const state = () => dot.evaluate((el) => getComputedStyle(el).animationPlayState);
+  expect(await state()).toBe('running');
+  await page.getByRole('button', { name: 'Pause' }).click();
+  expect(await state()).toBe('paused');
+  await page.getByRole('button', { name: 'Play' }).click();
+  expect(await state()).toBe('running');
+
+  // The jar's percentage is driven from script: Pause must stop that loop too.
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await step(page, 2).click();
+  const readout = page
+    .locator('svg text')
+    .filter({ hasText: /^\d{2,3}$/ })
+    .first();
+  await expect(readout).toBeVisible();
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect.poll(async () => readout.textContent(), { timeout: 8000 }).not.toBe(await readout.textContent());
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const held = await readout.textContent();
+  await page.waitForTimeout(1500);
+  expect(await readout.textContent()).toBe(held);
+});
+
+test('pausing does not redraw a picture, so its animations carry on from where they were', async ({ page }) => {
+  await open(page);
+  await step(page, 5).click();
+  const bead = page.locator('svg [data-loop]').first();
+  await expect(bead).toBeAttached();
+  const handle = await bead.elementHandle();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Play' }).click();
+  // The very same element is still on the page: nothing was torn down and rebuilt.
+  expect(await handle!.evaluate((n) => n.isConnected)).toBe(true);
+  await step(page, 4).click();
+  const pin = page.locator('svg [data-loop]').first();
+  const pinHandle = await pin.elementHandle();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  expect(await pinHandle!.evaluate((n) => n.isConnected)).toBe(true);
+});
+
+test('stepping through every picture, and the full tool, logs no errors', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('console', (m) => {
+    // Content-security reports and the like are not this page's drawing; anything about React or the page's script is.
+    if (m.type() === 'error' && !/csp|Content Security Policy|Failed to load resource/i.test(m.text()))
+      problems.push(m.text());
+  });
+  await open(page);
+  for (let n = 1; n <= 7; n++) await step(page, n).click();
+  await page.getByRole('button', { name: 'Full tool', exact: true }).click();
+  expect(problems).toEqual([]);
+});
+
+test('the meter picture compares readings with each other and carries no dry, damp or wet bands', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await step(page, 6).click();
+  const label = await page.getByRole('img', { name: /moisture meter/ }).getAttribute('aria-label');
+  expect(label).toMatch(/not a percentage of water/);
+  expect(label).not.toMatch(/\b(dry|damp|wet)\b.*\b(band|level|limit)\b/i);
+});
+
+test('it stops on the last step instead of looping', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  // Each step is timed after the page has drawn the one before, so move the clock one step at a time.
+  for (let i = 0; i < 7; i++) await page.clock.runFor(9100);
+  await expect(step(page, 7)).toHaveAttribute('aria-current', 'step');
+  await page.clock.runFor(60000);
+  await expect(step(page, 7)).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('button', { name: 'Use the full tool' })).toBeVisible();
+});
+
+test('Back, Next, the step markers and the arrow keys all move it', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(step(page, 2)).toHaveAttribute('aria-current', 'step');
+  await step(page, 5).click();
+  await expect(page.getByRole('heading', { name: 'Not all damp is condensation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(step(page, 4)).toHaveAttribute('aria-current', 'step');
+  await page.getByRole('button', { name: 'Back', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(step(page, 5)).toHaveAttribute('aria-current', 'step');
+  await page.keyboard.press('ArrowLeft');
+  await expect(step(page, 4)).toHaveAttribute('aria-current', 'step');
+  // Moving it by hand is announced; the page does not talk over a screen reader by moving on by itself.
+  await expect(page.getByRole('status').filter({ hasText: 'step 4 of 7' })).toHaveCount(1);
+});
+
+test('the toggle switches to the full tool and back, and remembers the choice', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Full tool', exact: true }).click();
+  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Air carries water' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#tool[data-ready="true"]')).toBeAttached();
+  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Simple', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Air carries water' })).toBeVisible();
+  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeHidden();
+});
+
+test('the last step opens the full tool, or starts from an example', async ({ page }) => {
+  await open(page);
+  await step(page, 7).click();
+  await page.getByRole('button', { name: 'Use the full tool' }).click();
+  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Simple', exact: true }).click();
+  await step(page, 7).click();
+  await page.getByRole('button', { name: 'Start from an example' }).click();
+  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeVisible();
+  await expect(page.getByRole('note').filter({ hasText: 'Illustrative example' })).toBeVisible();
+});
+
+test('readings someone has entered are not replaced by the example without asking', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Full tool', exact: true }).click();
+  await page.getByRole('spinbutton', { name: 'Air temperature' }).first().fill('19');
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Simple', exact: true }).click();
+  await step(page, 7).click();
+  await page.getByRole('button', { name: 'Start from an example' }).click();
+  await expect(page.getByText(/replaces the readings you have entered here/)).toBeVisible();
+});
+
+test('with reduced motion nothing moves by itself and there is no play button', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await open(page);
+  await page.clock.runFor(60000);
+  await expect(step(page, 1)).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play' })).toHaveCount(0);
+  await expect(page.getByText('Your device asks for less motion')).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(step(page, 2)).toHaveAttribute('aria-current', 'step');
+});
+
+test('with reduced motion the warm and cool picture is driven by a slider the person moves', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await step(page, 2).click();
+  const slider = page.getByRole('slider', { name: 'Temperature' });
+  await expect(slider).toBeVisible();
+  const ring = page
+    .locator('svg text')
+    .filter({ hasText: /^\d{2,3}$/ })
+    .first();
+  const cold = Number(await ring.textContent());
+  await slider.fill('24');
+  const warm = Number(await ring.textContent());
+  // The same water in a bigger space: the percentage full falls as the air warms.
+  expect(warm).toBeLessThan(cold);
+  expect(cold).toBeGreaterThan(85);
+  expect(warm).toBeLessThan(45);
+});
+
+test('the pictures use the engine’s numbers: the room view and the cooling bands agree on the dew point', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await step(page, 3).click();
+  await expect(page.getByRole('img', { name: /dew point, 13\.2 degrees/ })).toBeAttached();
+  await expect(page.getByText('100 %')).toHaveCount(1);
+  await step(page, 4).click();
+  await expect(page.getByRole('img', { name: /corner and window reveal are below the dew point/ })).toBeVisible();
+});
+
+test('nothing leaves the browser', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (r) => {
+    if (!r.url().startsWith('http://localhost:3000')) requests.push(r.url());
+  });
+  await open(page);
+  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
+  expect(requests).toEqual([]);
+});
+
+for (const width of [320, 768, 1180]) {
+  test(`every step fits ${width}px and has no accessibility violations`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    await page.getByRole('button', { name: 'Pause' }).click();
+    for (let n = 1; n <= 7; n++) {
+      await step(page, n).click();
+      // Let the picture finish fading in: contrast is measured on what is drawn at that moment.
+      await page.waitForTimeout(700);
+      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+      expect(results.violations, `step ${n}`).toEqual([]);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `step ${n}`).toBeLessThanOrEqual(0);
+    }
+  });
+}

@@ -1934,4 +1934,477 @@
 .mm-seriesDot {
   fill: var(--ink);
 }
-</style><div class="mm-page"><div class="mm-toolWrap" style="padding-top:24px"><div class="mm-toolRoot" id="tool" data-ready="true"><div class="mm-toolbar" role="toolbar" aria-label="Investigation"><div class="mm-toolbarGroup"><label for="example-select" class="mm-srOnly">Load an example</label><select id="example-select"><option value="" selected="">Load an example…</option><option value="cold-bedroom">A cold bedroom with high humidity</option><option value="bathroom">A bathroom after a shower</option><option value="window-reveal">A cold window reveal</option><option value="external-corner">An external corner with elevated surface humidity</option><option value="warm-vs-cold-air">Warm indoor air against cold outdoor air</option><option value="low-level-readings">A wall with elevated low-level moisture readings</option><option value="plumbing-leak">A suspected plumbing leak</option><option value="rainwater-goods">A wall affected by defective rainwater goods</option><option value="drying-after-leak">A building drying following a repaired leak</option><option value="inconclusive-moisture">An inconclusive moisture investigation</option><option value="logger-week">A week of logger readings in a cold bedroom</option></select><button type="button" class="btn primary">Present to a client</button></div><div class="mm-toolbarGroup"><button type="button" class="btn">Export investigation</button><button type="button" class="btn">Import</button><input type="file" accept="application/json,.json" hidden=""><button type="button" class="btn">Readings as CSV</button><button type="button" class="btn">Print summary</button></div><div class="mm-toolbarGroup" role="group" aria-label="Reports"><label for="prepared-by" class="mm-srOnly">Prepared by, shown on the reports (optional)</label><input id="prepared-by" type="text" class="mm-preparedBy" placeholder="Prepared by (optional)" maxlength="80" value=""><button type="button" class="btn">Save this view as an image</button><button type="button" class="btn">Technical report (PDF)</button><button type="button" class="btn">Client report (PDF)</button><button type="button" class="btn">Clear</button></div></div><p class="mm-privacy" role="status">Loaded “A cold bedroom with high humidity”. This is illustrative example data.</p><p class="mm-exampleBanner" role="note">Illustrative example: these readings are made up to show what the tool can do. They are not a real building.</p><div class="mm-workspace"><aside class="mm-sidebar" aria-label="Readings"><details open="" class="mm-sidebarDetails"><summary><h2>Readings</h2><span class="mm-summaryHint"></span></summary><p class="mm-fieldHint">Enter any combination. Blank means no reading, and is never treated as zero. Results appear as you type.</p><div class="mm-readings"><fieldset class="mm-group"><legend>Inside air</legend><div class="mm-field"><label for="_R_4era5fiv5ubtb_">Air temperature</label><div class="mm-fieldRow"><input id="_R_4era5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="17.5"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Air temperature, slider" type="range" value="17.5"></div><div class="mm-field"><label for="inside-air-humidity-kind">Humidity reading</label><select id="inside-air-humidity-kind"><option value="relativeHumidity" selected="">Relative humidity<!-- --> (<!-- -->%<!-- -->)</option><option value="dewPoint">Dew point<!-- --> (<!-- -->°C<!-- -->)</option><option value="wetBulb">Wet-bulb temperature<!-- --> (<!-- -->°C<!-- -->)</option><option value="vapourPressure">Vapour pressure<!-- --> (<!-- -->Pa<!-- -->)</option><option value="humidityRatio">Humidity ratio<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="specificHumidity">Specific humidity<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="absoluteHumidity">Absolute humidity<!-- --> (<!-- -->g/m³<!-- -->)</option></select></div><div class="mm-field"><label for="_R_8era5fiv5ubtb_">Relative humidity</label><div class="mm-fieldRow"><input id="_R_8era5fiv5ubtb_" type="number" step="0.5" placeholder="No reading" value="68"><span class="mm-unit">%</span></div><input class="mm-range" min="0" max="100" step="0.5" aria-label="Relative humidity, slider" type="range" value="68"></div></fieldset><fieldset class="mm-group"><legend>Outside air</legend><div class="mm-field"><label for="_R_4mra5fiv5ubtb_">Air temperature</label><div class="mm-fieldRow"><input id="_R_4mra5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="4"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Air temperature, slider" type="range" value="4"></div><div class="mm-field"><label for="outside-air-humidity-kind">Humidity reading</label><select id="outside-air-humidity-kind"><option value="relativeHumidity" selected="">Relative humidity<!-- --> (<!-- -->%<!-- -->)</option><option value="dewPoint">Dew point<!-- --> (<!-- -->°C<!-- -->)</option><option value="wetBulb">Wet-bulb temperature<!-- --> (<!-- -->°C<!-- -->)</option><option value="vapourPressure">Vapour pressure<!-- --> (<!-- -->Pa<!-- -->)</option><option value="humidityRatio">Humidity ratio<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="specificHumidity">Specific humidity<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="absoluteHumidity">Absolute humidity<!-- --> (<!-- -->g/m³<!-- -->)</option></select></div><div class="mm-field"><label for="_R_8mra5fiv5ubtb_">Relative humidity</label><div class="mm-fieldRow"><input id="_R_8mra5fiv5ubtb_" type="number" step="0.5" placeholder="No reading" value="88"><span class="mm-unit">%</span></div><input class="mm-range" min="0" max="100" step="0.5" aria-label="Relative humidity, slider" type="range" value="88"></div></fieldset><fieldset class="mm-group"><legend>Surface temperatures</legend><p class="mm-fieldHint">Enter any you have measured. Select a surface here or in the room to see it explained.</p><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_4mura5fiv5ubtb_">Main external wall</label><div class="mm-fieldRow"><input id="_R_4mura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="15"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Main external wall, slider" type="range" value="15"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Main external wall">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_56ura5fiv5ubtb_">External corner</label><div class="mm-fieldRow"><input id="_R_56ura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="12.4"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="External corner, slider" type="range" value="12.4"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain External corner">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_5mura5fiv5ubtb_">Window reveal</label><div class="mm-fieldRow"><input id="_R_5mura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="10.8"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Window reveal, slider" type="range" value="10.8"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Window reveal">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_66ura5fiv5ubtb_">Internal wall</label><div class="mm-fieldRow"><input id="_R_66ura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="17.2"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Internal wall, slider" type="range" value="17.2"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Internal wall">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_6mura5fiv5ubtb_">Ceiling</label><div class="mm-fieldRow"><input id="_R_6mura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="16.8"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Ceiling, slider" type="range" value="16.8"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Ceiling">Explain</button></div><div class="mm-addRow"><label for="add-surface" class="mm-srOnly">Kind of surface to add</label><select id="add-surface"><option value="externalWall">Main external wall</option><option value="externalCorner">External corner</option><option value="windowReveal">Window reveal</option><option value="internalWall">Internal wall</option><option value="ceiling">Ceiling</option><option value="floor" selected="">Floor</option><option value="custom">Other surface</option></select><button type="button" class="btn">Add surface</button></div></fieldset><details class="mm-group"><summary>Conditions and details</summary><div class="mm-field"><label for="_R_56ra5fiv5ubtb_">Atmospheric pressure</label><div class="mm-fieldRow"><input id="_R_56ra5fiv5ubtb_" type="number" step="1" placeholder="No reading" aria-describedby="_R_56ra5fiv5ubtb_-note" value=""><span class="mm-unit">hPa</span></div><p id="_R_56ra5fiv5ubtb_-note" class="mm-fieldHint">Blank: standard pressure, 1,013.25 hPa, is assumed.</p></div><div class="mm-field"><label for="_R_76ra5fiv5ubtb_">Surface humidity screening level</label><div class="mm-fieldRow"><input id="_R_76ra5fiv5ubtb_" type="number" step="1" placeholder="No reading" aria-describedby="_R_76ra5fiv5ubtb_-note" value="80"><span class="mm-unit">%</span></div><p id="_R_76ra5fiv5ubtb_-note" class="mm-fieldHint">80 % is a common screening level for mould risk. It is not a universal threshold.</p></div><div class="mm-field"><label for="f-title">Investigation title</label><input id="f-title" type="text" maxlength="200" value="A cold bedroom with high humidity"></div><div class="mm-field"><label for="f-location">Property or location</label><input id="f-location" type="text" maxlength="200" value=""></div><div class="mm-field"><label for="f-room">Room</label><input id="f-room" type="text" maxlength="200" value="Bedroom"></div><div class="mm-field"><label for="f-instrument">Instrument make and model</label><input id="f-instrument" type="text" maxlength="200" value=""></div><div class="mm-field"><label for="f-date">Date of readings</label><input id="f-date" type="date" value=""></div><div class="mm-field"><label for="f-observations">Observations</label><textarea id="f-observations" rows="4" maxlength="4000">Illustrative example. Readings taken early morning with the heating off overnight.</textarea></div></details></div></details></aside><div class="mm-stage"><div role="tablist" aria-label="Views" class="mm-tabs"><button type="button" role="tab" id="tab-room" aria-selected="true" aria-controls="panel-room" tabindex="0">Room</button><button type="button" role="tab" id="tab-condensation" aria-selected="false" tabindex="-1">Condensation</button><button type="button" role="tab" id="tab-humidity" aria-selected="false" tabindex="-1">Humidity</button><button type="button" role="tab" id="tab-whatif" aria-selected="false" tabindex="-1">What if</button><button type="button" role="tab" id="tab-chart" aria-selected="false" tabindex="-1">Chart</button><button type="button" role="tab" id="tab-meter" aria-selected="false" tabindex="-1">Meter readings</button><button type="button" role="tab" id="tab-wall" aria-selected="false" tabindex="-1">Wall map</button><button type="button" role="tab" id="tab-logger" aria-selected="false" tabindex="-1">Logger data</button><button type="button" role="tab" id="tab-mechanisms" aria-selected="false" tabindex="-1">Mechanisms</button><button type="button" role="tab" id="tab-meaning" aria-selected="false" tabindex="-1">What it means</button><button type="button" role="tab" id="tab-evidence" aria-selected="false" tabindex="-1">Evidence</button></div><div role="tabpanel" id="panel-room" aria-labelledby="tab-room" class="mm-panel"><section aria-labelledby="room-title"><div class="mm-labHead"><h2 id="room-title">The room and its surfaces</h2><p>One body of air, several surfaces. The same air meets each surface, so surface temperature alone decides which are at risk. Select a surface to see why.<!-- --> <span class="mm-badge tool_badge_measured__NZ96r">Measured</span></p><div class="mm-buttonRow"><div class="mm-segment" role="group" aria-label="Colour the surfaces by"><button type="button" aria-pressed="true">Surface humidity</button><button type="button" aria-pressed="false">Temperature</button></div><div class="mm-segment" role="group" aria-label="Show"><button type="button" aria-pressed="true">Measured</button><button type="button" aria-pressed="false">Scenario</button></div></div></div><figure class="mm-scene"><div class="mm-sceneFrame"><svg data-image="Room view" viewBox="0 0 920 540" role="group" aria-label="Cross-section of a room showing each surface" class="mm-sceneSvg"><defs><linearGradient id="R8fba5fiv5ubtbwall" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="color-mix(in srgb, var(--petrol-400) 100%, var(--amber-500))"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--amber-500) 95%, var(--red-500))"></stop></linearGradient><pattern id="R8fba5fiv5ubtbhatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--graphite-800)"></rect><line x1="0" y1="0" x2="0" y2="8" stroke="var(--graphite-600)" stroke-width="1.5"></line></pattern><radialGradient id="R8fba5fiv5ubtbcorner" cx="0" cy="0" r="1"><stop offset="0" stop-color="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stop-opacity="0.9"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stop-opacity="0"></stop></radialGradient></defs><rect x="0" y="0" width="920" height="540" fill="var(--graphite-900)"></rect><rect x="0" y="100" width="70" height="340" fill="var(--graphite-800)"></rect><text x="35" y="272" class="mm-sceneLabel" text-anchor="middle" transform="rotate(-90 35 272)">Outside 4.0 °C</text><rect x="70" y="100" width="90" height="340" fill="url(#R8fba5fiv5ubtbwall)"></rect><rect x="70" y="192" width="90" height="156" fill="var(--graphite-900)" opacity="0.35"></rect><rect x="108" y="192" width="6" height="156" fill="var(--petrol-200)" opacity="0.7"></rect><rect x="160" y="70" width="720" height="30" fill="url(#R8fba5fiv5ubtbhatch)"></rect><rect x="160" y="440" width="720" height="30" fill="url(#R8fba5fiv5ubtbhatch)"></rect><rect x="840" y="100" width="40" height="340" fill="url(#R8fba5fiv5ubtbhatch)"></rect><rect x="172" y="112" width="656" height="316" fill="var(--graphite-900)"></rect><rect x="172" y="112" width="656" height="316" fill="var(--petrol-900)" opacity="0.35"></rect><g class="mm-flow" data-reduced="true" aria-hidden="true" style="--flow-seconds: 2.962962962962963s;"><path d="M156 130 H76" marker-end="url(#R8fba5fiv5ubtbarrow)"></path><path d="M156 270 H76" marker-end="url(#R8fba5fiv5ubtbarrow)"></path><path d="M156 400 H76" marker-end="url(#R8fba5fiv5ubtbarrow)"></path></g><defs><marker id="R8fba5fiv5ubtbarrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--amber-500)"></path></marker></defs><g class="mm-surface" role="button" tabindex="0" aria-label="Main external wall, 15.0 degrees" aria-pressed="false"><g><rect x="152" y="104" width="28" height="88" fill="transparent"></rect><rect x="160" y="112" width="12" height="72" rx="3" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g><g><rect x="152" y="358" width="28" height="78" fill="transparent"></rect><rect x="160" y="366" width="12" height="62" rx="3" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Window reveal, 10.8 degrees" aria-pressed="false"><g><rect x="100" y="176" width="68" height="24" fill="transparent"></rect><rect x="108" y="184" width="52" height="8" rx="3" fill="var(--red-500)" stroke="none" stroke-width="2"></rect></g><g><rect x="100" y="340" width="68" height="24" fill="transparent"></rect><rect x="108" y="348" width="52" height="8" rx="3" fill="var(--red-500)" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Ceiling, 16.8 degrees" aria-pressed="false"><g><rect x="164" y="92" width="672" height="28" fill="transparent"></rect><rect x="172" y="100" width="656" height="12" rx="3" fill="color-mix(in srgb, var(--green-500) 45%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Internal wall, 17.2 degrees" aria-pressed="false"><g><rect x="820" y="104" width="28" height="332" fill="transparent"></rect><rect x="828" y="112" width="12" height="316" rx="3" fill="color-mix(in srgb, var(--green-500) 53%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="-1" style="display:none"><g><rect x="164" y="420" width="672" height="28" fill="transparent"></rect><rect x="172" y="428" width="656" height="12" rx="3" fill="var(--graphite-500)" stroke="none" stroke-width="2" class="mm-noReading"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="External corner, 12.4 degrees" aria-pressed="false"><path d="M160 100 h52 a52 52 0 0 1 -52 52 z" fill="url(#R8fba5fiv5ubtbcorner)"></path><rect x="160" y="100" width="52" height="52" fill="transparent"></rect><circle cx="172" cy="112" r="7" fill="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stroke="var(--graphite-900)" stroke-width="2"></circle></g><path d="M124 190 C128 196 128 200 124 201 C120 200 120 196 124 190 Z" class="mm-drop" data-reduced="true" aria-hidden="true" style="animation-delay: 0s;"></path><path d="M140 190 C144 196 144 200 140 201 C136 200 136 196 140 190 Z" class="mm-drop" data-reduced="true" aria-hidden="true" style="animation-delay: 0.6s;"></path><path d="M124 339 C128 345 128 349 124 350 C120 349 120 345 124 339 Z" class="mm-drop" data-reduced="true" aria-hidden="true" style="animation-delay: 1.2s;"></path><path d="M140 339 C144 345 144 349 140 350 C136 349 136 345 140 339 Z" class="mm-drop" data-reduced="true" aria-hidden="true" style="animation-delay: 1.8s;"></path><path d="M152 190 C156 196 156 200 152 201 C148 200 148 196 152 190 Z" class="mm-drop" data-reduced="true" aria-hidden="true" style="animation-delay: 2.4s;"></path><text x="184" y="304" text-anchor="start" class="mm-sceneValue"><tspan x="184" dy="0">15.0 °C</tspan><tspan x="184" dy="16" class="mm-sceneSub">80 % RH</tspan></text><text x="222" y="150" text-anchor="start" class="mm-sceneValue"><tspan x="222" dy="0">12.4 °C</tspan><tspan x="222" dy="16" class="mm-sceneSub">94 % RH</tspan></text><text x="118" y="232" text-anchor="start" class="mm-sceneValue"><tspan x="118" dy="0">10.8 °C</tspan><tspan x="118" dy="16" class="mm-sceneSub">above 100 %</tspan></text><text x="816" y="304" text-anchor="end" class="mm-sceneValue"><tspan x="816" dy="0">17.2 °C</tspan><tspan x="816" dy="16" class="mm-sceneSub">69 % RH</tspan></text><text x="500" y="140" text-anchor="middle" class="mm-sceneValue"><tspan x="500" dy="0">16.8 °C</tspan><tspan x="500" dy="16" class="mm-sceneSub">71 % RH</tspan></text></svg></div><figcaption class="mm-sceneCaption"><span><span class="mm-badge tool_badge_calculated__iafbn">Calculated</span> Surface colours, values and which surfaces are at or below the dew point.</span><span><span class="mm-badge tool_badge_illustrative__5U9BT">Illustrative</span> Moving particles (more when the air holds more water), droplets and arrows. Their speed and number are not a rate or a model of heat or moisture movement. The wall shading is a straight line between the two temperatures measured, not a measured profile.</span><span class="mm-legendRow"><i class="mm-scaleRh" aria-hidden="true"></i> Surface humidity: green well below<!-- --> <!-- -->80<!-- --> %, amber approaching it, red from <!-- -->80<!-- --> % up to saturation</span></figcaption></figure><ul class="mm-chips" aria-label="Surfaces"><li><button type="button" aria-pressed="false" data-state="ok"><span>Main external wall</span><small>15.0 °C, 80 % RH</small></button></li><li><button type="button" aria-pressed="false" data-state="warn"><span>External corner</span><small>12.4 °C, 94 % RH</small></button></li><li><button type="button" aria-pressed="false" data-state="bad"><span>Window reveal</span><small>10.8 °C, above 100 % RH</small></button></li><li><button type="button" aria-pressed="false" data-state="ok"><span>Internal wall</span><small>17.2 °C, 69 % RH</small></button></li><li><button type="button" aria-pressed="false" data-state="ok"><span>Ceiling</span><small>16.8 °C, 71 % RH</small></button></li></ul></section></div></div></div><div class="mm-printRoot"><h1>A cold bedroom with high humidity</h1><p>Bedroom</p><p><strong>Illustrative example. These readings are made up and are not a real building.</strong></p><h2>Readings</h2><table><tbody><tr><th scope="row">Inside air</th><td>17.5 °C, 68 % relative humidity</td></tr><tr><th scope="row">Outside air</th><td>4.0 °C, 88 % relative humidity</td></tr><tr><th scope="row">Atmospheric pressure</th><td>Not entered: standard pressure (1,013.25 hPa) assumed</td></tr><tr><th scope="row">Main external wall</th><td>15.0 °C</td></tr><tr><th scope="row">External corner</th><td>12.4 °C</td></tr><tr><th scope="row">Window reveal</th><td>10.8 °C</td></tr><tr><th scope="row">Internal wall</th><td>17.2 °C</td></tr><tr><th scope="row">Ceiling</th><td>16.8 °C</td></tr></tbody></table><h2>What the surfaces are doing</h2><table><thead><tr><th scope="col">Surface</th><th scope="col">Temperature</th><th scope="col">Surface humidity</th><th scope="col">Against the dew point</th></tr></thead><tbody><tr><th scope="row">Main external wall</th><td>15.0 °C</td><td>80 %</td><td>3.5 K above</td></tr><tr><th scope="row">External corner</th><td>12.4 °C</td><td>94 %</td><td>0.9 K above</td></tr><tr><th scope="row">Window reveal</th><td>10.8 °C</td><td>above 100 %</td><td>0.7 K below: condensation possible</td></tr><tr><th scope="row">Internal wall</th><td>17.2 °C</td><td>69 %</td><td>5.7 K above</td></tr><tr><th scope="row">Ceiling</th><td>16.8 °C</td><td>71 %</td><td>5.3 K above</td></tr></tbody></table><h2>What the readings mean</h2><p><strong>Dew point: 11.5 °C.</strong> If a wall or window is colder than about 11.5 °C, water from the air around it can start to settle on it as droplets.</p><p><strong>Relative humidity: 68 %.</strong> The air is holding 68 % of the water it could hold at 17.5 °C. Warm air can hold more, so the same water in cooler air would feel damper.</p><p><strong>Absolute humidity: 10.1 g/m³.</strong> Every cubic metre of this air contains about 10.1 grams of water, as an invisible gas.</p><p><strong>Surface relative humidity: above 100 % (105 %).</strong> Window reveal is cooler than the air's dew point, so water can form on it.</p><p><strong>Internal moisture excess: 4.5 g/m³.</strong> The air inside the room holds about 4.5 grams more water in every cubic metre than the air outside.</p><h2>What could be going on</h2><p><strong>Surface condensation<!-- -->.</strong> <!-- -->At the time of the readings Window reveal was at or below the room air's dew point of 11.5 °C, so condensation is possible on it.</p><p><strong>Elevated surface humidity (screening at 80 %).</strong> External corner, Window reveal reach a calculated surface humidity of 80 % or more at the time of the readings.</p><p><strong>Thermal bridging<!-- -->.</strong> <!-- -->External corner (12.4 °C), Window reveal (10.8 °C) are colder than the main external wall (15.0 °C) in the same air.</p><p><strong>Water in the room air compared with outside.</strong> The room air holds 10.1 g/m³ and the outside air 5.6 g/m³: an excess of 4.5 g/m³ at the time of the readings.</p><h2>Observations</h2><p>Illustrative example. Readings taken early morning with the heating off overnight.</p><h2>Limits of this summary</h2><p>This summary is calculated from the readings entered, at the time they were taken. It is not a diagnosis, and a single set of readings does not show how conditions vary. Surface humidity is the humidity of the room air cooled to the surface temperature, not a measurement at the surface. Calculations follow ASHRAE Handbook, Fundamentals, chapter 1 and the screening method of BS EN ISO 13788; check the current edition of each. Produced with the FM Stead building moisture visualiser.</p></div></div></div></div></body></html>
+
+/* The view switch and the simple view */
+.mm-viewBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+.mm-viewBar > span {
+  color: var(--ink-muted);
+}
+.mm-simple {
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--graphite-900);
+}
+.mm-simpleHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+.mm-simpleCount {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 14px;
+}
+.mm-simpleTag {
+  padding: 2px var(--space-3);
+  border: 1px solid var(--ink-faint);
+  border-radius: 999px;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.mm-simpleStageWrap {
+  animation: simpleIn 0.5s ease-out;
+}
+.mm-simpleCaption {
+  min-height: 6.6em; /* room for a two-line heading and line, so the controls stay put from step to step */
+}
+@media (min-width: 700px) {
+  .mm-simpleCaption {
+    min-height: 5.6em;
+  }
+}
+@keyframes simpleIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.mm-simpleScene {
+  max-width: 880px;
+  margin: var(--space-3) auto 0;
+}
+.mm-simpleTitle {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: 28px;
+  line-height: 1.2;
+  text-align: center;
+}
+.mm-simpleLine {
+  margin: 0 auto;
+  max-width: 34em;
+  color: var(--ink-muted);
+  font-size: 18px;
+  text-align: center;
+}
+.mm-simpleEndScene {
+  position: relative;
+  min-height: 340px;
+}
+.mm-simpleEndBackdrop {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+}
+.mm-simpleEnd {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  align-content: center;
+  justify-items: center;
+  min-height: 340px;
+  padding: var(--space-5);
+  background: radial-gradient(ellipse at center, rgb(12 16 22 / 0.78), rgb(12 16 22 / 0.15) 75%);
+}
+.mm-simpleEnd .mm-simpleTitle {
+  margin: 0;
+}
+.mm-simpleEnd .mm-buttonRow {
+  justify-content: center;
+}
+.mm-simpleControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-4);
+}
+.mm-simpleDots {
+  order: -1;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mm-simpleDots button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.mm-simpleFillBar {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--graphite-700);
+}
+.mm-simpleFillBar::after {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  background: var(--petrol-300);
+  content: '';
+}
+.mm-simpleDots button[data-active='true'] .mm-simpleFillBar::after {
+  width: 100%;
+}
+.mm-simpleFillBar[data-running='true']::after {
+  animation-name: simpleFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes simpleFill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/* Pause holds the pictures that keep moving still, not only the steps. Each looping animation is marked data-loop; a picture
+   that plays once as it arrives is left to finish, so stepping while paused still shows the new step. */
+.mm-simple[data-paused='true'] [data-loop] {
+  animation-play-state: paused;
+}
+
+/* The illustrations. Only transform and opacity are animated, so they stay smooth. */
+.mm-scDrift {
+  animation: scDrift 8s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scDrift {
+  from {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate(var(--dx, 20px), var(--dy, 20px)) rotate(var(--rot, 0deg));
+  }
+}
+.mm-scRing {
+  animation: scSpin 14s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.mm-scChip {
+  fill: var(--ink);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.mm-simpleScene {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
+}
+.mm-scSmall {
+  fill: var(--ink-muted);
+  font-size: 24px;
+}
+.mm-scBig {
+  fill: var(--ink);
+  font-size: 34px;
+  font-weight: 600;
+}
+.mm-scHuge {
+  fill: var(--ink);
+  font-size: 60px;
+  font-weight: 700;
+}
+.mm-scBigAccent {
+  fill: var(--petrol-200);
+  font-size: 34px;
+  font-weight: 700;
+}
+.mm-scAccentSmall {
+  fill: var(--petrol-200);
+  font-size: 24px;
+  font-weight: 600;
+}
+.mm-scFlow {
+  animation: scFlow 9s linear infinite;
+}
+@keyframes scFlow {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(400px, var(--bob, 0px));
+  }
+}
+.mm-scBead {
+  animation: scBead 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scBead {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+}
+.mm-scRun {
+  animation: scRun 6s cubic-bezier(0.55, 0, 0.7, 0.6) infinite;
+  opacity: 0;
+}
+@keyframes scRun {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  8% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(var(--len, 110px));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--len, 110px));
+  }
+}
+.mm-scReveal {
+  animation: scReveal 0.7s ease-out backwards;
+}
+@keyframes scReveal {
+  from {
+    opacity: 0;
+  }
+}
+.mm-scPulse {
+  animation: scPulse 2.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scPulse {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+.mm-scBreathe {
+  animation: scBreathe 6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scBreathe {
+  from {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+.mm-scFall {
+  animation: scFall 2.4s cubic-bezier(0.5, 0, 0.9, 0.6) infinite;
+  opacity: 0;
+}
+@keyframes scFall {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(8px) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(150px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(160px) scale(0.6);
+  }
+}
+.mm-scStain {
+  animation: scStain 7s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+@keyframes scStain {
+  from {
+    opacity: 0.4;
+    transform: scale(0.7, 0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+}
+.mm-scRainDrop {
+  animation: scRainDrop 1.2s linear infinite;
+  opacity: 0;
+}
+@keyframes scRainDrop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-16px, 150px);
+  }
+}
+.mm-scRise {
+  animation: scRise 6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+@keyframes scRise {
+  from {
+    opacity: 0.45;
+    transform: scaleY(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+.mm-scBubble {
+  animation: scBubble 4.4s ease-out infinite;
+  opacity: 0;
+}
+@keyframes scBubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-120px);
+  }
+}
+.mm-scLcd {
+  fill: var(--petrol-200);
+  font-size: 76px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 0 8px var(--petrol-400));
+}
+.mm-scLcdSmall {
+  fill: var(--petrol-300);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-simple [data-loop],
+  .mm-simple [data-once],
+  .mm-simpleStageWrap {
+    animation: none;
+  }
+  /* These start invisible and only show while they move, so a still picture shows each where it would be, spread out. */
+  .mm-scFall {
+    opacity: 0.95;
+    transform: translateY(var(--rest, 60px));
+  }
+  .mm-scRainDrop {
+    opacity: 0.85;
+    transform: translate(calc(var(--rest, 60px) * -0.1), var(--rest, 60px));
+  }
+  .mm-scBubble {
+    opacity: 0.7;
+    transform: translateY(calc(var(--rest, 60px) * -1));
+  }
+  .mm-scRun {
+    opacity: 0;
+  }
+  .mm-scFlow {
+    opacity: 0.95;
+    transform: translate(var(--sx, 0px), var(--bob, 0px));
+  }
+}
+
+@media (min-width: 700px) {
+  .mm-simpleDots {
+    order: 0;
+    width: auto;
+  }
+}
+
+.mm-simpleSlider {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-3);
+  padding-inline: var(--space-3);
+  color: var(--ink-muted);
+}
+.mm-simpleSlider output {
+  min-width: 4.5em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+@media (max-width: 699px) {
+  .mm-simpleTitle {
+    margin-top: var(--space-3);
+    font-size: 24px;
+  }
+  .mm-simpleLine {
+    font-size: 16px;
+  }
+}
+
+.mm-simple *, .mm-simple { animation: none !important; }</style><div class="mm-page"><div class="mm-toolWrap" style="padding-top:24px"><div class="mm-toolRoot" id="tool" data-ready="true"><div class="mm-toolbar" role="toolbar" aria-label="Investigation"><div class="mm-toolbarGroup"><label for="example-select" class="mm-srOnly">Load an example</label><select id="example-select"><option value="" selected="">Load an example…</option><option value="cold-bedroom">A cold bedroom with high humidity</option><option value="bathroom">A bathroom after a shower</option><option value="window-reveal">A cold window reveal</option><option value="external-corner">An external corner with elevated surface humidity</option><option value="warm-vs-cold-air">Warm indoor air against cold outdoor air</option><option value="low-level-readings">A wall with elevated low-level moisture readings</option><option value="plumbing-leak">A suspected plumbing leak</option><option value="rainwater-goods">A wall affected by defective rainwater goods</option><option value="drying-after-leak">A building drying following a repaired leak</option><option value="inconclusive-moisture">An inconclusive moisture investigation</option><option value="logger-week">A week of logger readings in a cold bedroom</option></select><button type="button" class="btn primary">Present to a client</button></div><div class="mm-toolbarGroup"><button type="button" class="btn">Export investigation</button><button type="button" class="btn">Import</button><input type="file" accept="application/json,.json" hidden=""><button type="button" class="btn">Readings as CSV</button><button type="button" class="btn">Print summary</button></div><div class="mm-toolbarGroup" role="group" aria-label="Reports"><label for="prepared-by" class="mm-srOnly">Prepared by, shown on the reports (optional)</label><input id="prepared-by" type="text" class="mm-preparedBy" placeholder="Prepared by (optional)" maxlength="80" value=""><button type="button" class="btn">Save this view as an image</button><button type="button" class="btn">Technical report (PDF)</button><button type="button" class="btn">Client report (PDF)</button><button type="button" class="btn">Clear</button></div></div><p class="mm-privacy" role="status">Loaded “A cold bedroom with high humidity”. This is illustrative example data.</p><p class="mm-exampleBanner" role="note">Illustrative example: these readings are made up to show what the tool can do. They are not a real building.</p><div class="mm-workspace"><aside class="mm-sidebar" aria-label="Readings"><details open="" class="mm-sidebarDetails"><summary><h2>Readings</h2><span class="mm-summaryHint"></span></summary><p class="mm-fieldHint">Enter any combination. Blank means no reading, and is never treated as zero. Results appear as you type.</p><div class="mm-readings"><fieldset class="mm-group"><legend>Inside air</legend><div class="mm-field"><label for="_R_4era5fiv5ubtb_">Air temperature</label><div class="mm-fieldRow"><input id="_R_4era5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="17.5"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Air temperature, slider" type="range" value="17.5"></div><div class="mm-field"><label for="inside-air-humidity-kind">Humidity reading</label><select id="inside-air-humidity-kind"><option value="relativeHumidity" selected="">Relative humidity<!-- --> (<!-- -->%<!-- -->)</option><option value="dewPoint">Dew point<!-- --> (<!-- -->°C<!-- -->)</option><option value="wetBulb">Wet-bulb temperature<!-- --> (<!-- -->°C<!-- -->)</option><option value="vapourPressure">Vapour pressure<!-- --> (<!-- -->Pa<!-- -->)</option><option value="humidityRatio">Humidity ratio<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="specificHumidity">Specific humidity<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="absoluteHumidity">Absolute humidity<!-- --> (<!-- -->g/m³<!-- -->)</option></select></div><div class="mm-field"><label for="_R_8era5fiv5ubtb_">Relative humidity</label><div class="mm-fieldRow"><input id="_R_8era5fiv5ubtb_" type="number" step="0.5" placeholder="No reading" value="68"><span class="mm-unit">%</span></div><input class="mm-range" min="0" max="100" step="0.5" aria-label="Relative humidity, slider" type="range" value="68"></div></fieldset><fieldset class="mm-group"><legend>Outside air</legend><div class="mm-field"><label for="_R_4mra5fiv5ubtb_">Air temperature</label><div class="mm-fieldRow"><input id="_R_4mra5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="4"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Air temperature, slider" type="range" value="4"></div><div class="mm-field"><label for="outside-air-humidity-kind">Humidity reading</label><select id="outside-air-humidity-kind"><option value="relativeHumidity" selected="">Relative humidity<!-- --> (<!-- -->%<!-- -->)</option><option value="dewPoint">Dew point<!-- --> (<!-- -->°C<!-- -->)</option><option value="wetBulb">Wet-bulb temperature<!-- --> (<!-- -->°C<!-- -->)</option><option value="vapourPressure">Vapour pressure<!-- --> (<!-- -->Pa<!-- -->)</option><option value="humidityRatio">Humidity ratio<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="specificHumidity">Specific humidity<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="absoluteHumidity">Absolute humidity<!-- --> (<!-- -->g/m³<!-- -->)</option></select></div><div class="mm-field"><label for="_R_8mra5fiv5ubtb_">Relative humidity</label><div class="mm-fieldRow"><input id="_R_8mra5fiv5ubtb_" type="number" step="0.5" placeholder="No reading" value="88"><span class="mm-unit">%</span></div><input class="mm-range" min="0" max="100" step="0.5" aria-label="Relative humidity, slider" type="range" value="88"></div></fieldset><fieldset class="mm-group"><legend>Surface temperatures</legend><p class="mm-fieldHint">Enter any you have measured. Select a surface here or in the room to see it explained.</p><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_4mura5fiv5ubtb_">Main external wall</label><div class="mm-fieldRow"><input id="_R_4mura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="15"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Main external wall, slider" type="range" value="15"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Main external wall">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_56ura5fiv5ubtb_">External corner</label><div class="mm-fieldRow"><input id="_R_56ura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="12.4"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="External corner, slider" type="range" value="12.4"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain External corner">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_5mura5fiv5ubtb_">Window reveal</label><div class="mm-fieldRow"><input id="_R_5mura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="10.8"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Window reveal, slider" type="range" value="10.8"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Window reveal">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_66ura5fiv5ubtb_">Internal wall</label><div class="mm-fieldRow"><input id="_R_66ura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="17.2"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Internal wall, slider" type="range" value="17.2"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Internal wall">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_6mura5fiv5ubtb_">Ceiling</label><div class="mm-fieldRow"><input id="_R_6mura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="16.8"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Ceiling, slider" type="range" value="16.8"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Ceiling">Explain</button></div><div class="mm-addRow"><label for="add-surface" class="mm-srOnly">Kind of surface to add</label><select id="add-surface"><option value="externalWall">Main external wall</option><option value="externalCorner">External corner</option><option value="windowReveal">Window reveal</option><option value="internalWall">Internal wall</option><option value="ceiling">Ceiling</option><option value="floor" selected="">Floor</option><option value="custom">Other surface</option></select><button type="button" class="btn">Add surface</button></div></fieldset><details class="mm-group"><summary>Conditions and details</summary><div class="mm-field"><label for="_R_56ra5fiv5ubtb_">Atmospheric pressure</label><div class="mm-fieldRow"><input id="_R_56ra5fiv5ubtb_" type="number" step="1" placeholder="No reading" aria-describedby="_R_56ra5fiv5ubtb_-note" value=""><span class="mm-unit">hPa</span></div><p id="_R_56ra5fiv5ubtb_-note" class="mm-fieldHint">Blank: standard pressure, 1,013.25 hPa, is assumed.</p></div><div class="mm-field"><label for="_R_76ra5fiv5ubtb_">Surface humidity screening level</label><div class="mm-fieldRow"><input id="_R_76ra5fiv5ubtb_" type="number" step="1" placeholder="No reading" aria-describedby="_R_76ra5fiv5ubtb_-note" value="80"><span class="mm-unit">%</span></div><p id="_R_76ra5fiv5ubtb_-note" class="mm-fieldHint">80 % is a common screening level for mould risk. It is not a universal threshold.</p></div><div class="mm-field"><label for="f-title">Investigation title</label><input id="f-title" type="text" maxlength="200" value="A cold bedroom with high humidity"></div><div class="mm-field"><label for="f-location">Property or location</label><input id="f-location" type="text" maxlength="200" value=""></div><div class="mm-field"><label for="f-room">Room</label><input id="f-room" type="text" maxlength="200" value="Bedroom"></div><div class="mm-field"><label for="f-instrument">Instrument make and model</label><input id="f-instrument" type="text" maxlength="200" value=""></div><div class="mm-field"><label for="f-date">Date of readings</label><input id="f-date" type="date" value=""></div><div class="mm-field"><label for="f-observations">Observations</label><textarea id="f-observations" rows="4" maxlength="4000">Illustrative example. Readings taken early morning with the heating off overnight.</textarea></div></details></div></details></aside><div class="mm-stage"><div role="tablist" aria-label="Views" class="mm-tabs"><button type="button" role="tab" id="tab-room" aria-selected="true" aria-controls="panel-room" tabindex="0">Room</button><button type="button" role="tab" id="tab-condensation" aria-selected="false" tabindex="-1">Condensation</button><button type="button" role="tab" id="tab-humidity" aria-selected="false" tabindex="-1">Humidity</button><button type="button" role="tab" id="tab-whatif" aria-selected="false" tabindex="-1">What if</button><button type="button" role="tab" id="tab-chart" aria-selected="false" tabindex="-1">Chart</button><button type="button" role="tab" id="tab-meter" aria-selected="false" tabindex="-1">Meter readings</button><button type="button" role="tab" id="tab-wall" aria-selected="false" tabindex="-1">Wall map</button><button type="button" role="tab" id="tab-logger" aria-selected="false" tabindex="-1">Logger data</button><button type="button" role="tab" id="tab-mechanisms" aria-selected="false" tabindex="-1">Mechanisms</button><button type="button" role="tab" id="tab-meaning" aria-selected="false" tabindex="-1">What it means</button><button type="button" role="tab" id="tab-evidence" aria-selected="false" tabindex="-1">Evidence</button></div><div role="tabpanel" id="panel-room" aria-labelledby="tab-room" class="mm-panel"><section aria-labelledby="room-title"><div class="mm-labHead"><h2 id="room-title">The room and its surfaces</h2><p>One body of air, several surfaces. The same air meets each surface, so surface temperature alone decides which are at risk. Select a surface to see why.<!-- --> <span class="mm-badge tool_badge_measured__NZ96r">Measured</span></p><div class="mm-buttonRow"><div class="mm-segment" role="group" aria-label="Colour the surfaces by"><button type="button" aria-pressed="true">Surface humidity</button><button type="button" aria-pressed="false">Temperature</button></div><div class="mm-segment" role="group" aria-label="Show"><button type="button" aria-pressed="true">Measured</button><button type="button" aria-pressed="false">Scenario</button></div></div></div><figure class="mm-scene"><div class="mm-sceneFrame"><svg data-image="Room view" viewBox="0 0 920 540" role="group" aria-label="Cross-section of a room showing each surface" class="mm-sceneSvg"><defs><linearGradient id="R8fba5fiv5ubtbwall" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="color-mix(in srgb, var(--petrol-400) 100%, var(--amber-500))"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--amber-500) 95%, var(--red-500))"></stop></linearGradient><pattern id="R8fba5fiv5ubtbhatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--graphite-800)"></rect><line x1="0" y1="0" x2="0" y2="8" stroke="var(--graphite-600)" stroke-width="1.5"></line></pattern><radialGradient id="R8fba5fiv5ubtbcorner" cx="0" cy="0" r="1"><stop offset="0" stop-color="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stop-opacity="0.9"></stop><stop offset="1" stop-color="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stop-opacity="0"></stop></radialGradient></defs><rect x="0" y="0" width="920" height="540" fill="var(--graphite-900)"></rect><rect x="0" y="100" width="70" height="340" fill="var(--graphite-800)"></rect><text x="35" y="272" class="mm-sceneLabel" text-anchor="middle" transform="rotate(-90 35 272)">Outside 4.0 °C</text><rect x="70" y="100" width="90" height="340" fill="url(#R8fba5fiv5ubtbwall)"></rect><rect x="70" y="192" width="90" height="156" fill="var(--graphite-900)" opacity="0.35"></rect><rect x="108" y="192" width="6" height="156" fill="var(--petrol-200)" opacity="0.7"></rect><rect x="160" y="70" width="720" height="30" fill="url(#R8fba5fiv5ubtbhatch)"></rect><rect x="160" y="440" width="720" height="30" fill="url(#R8fba5fiv5ubtbhatch)"></rect><rect x="840" y="100" width="40" height="340" fill="url(#R8fba5fiv5ubtbhatch)"></rect><rect x="172" y="112" width="656" height="316" fill="var(--graphite-900)"></rect><rect x="172" y="112" width="656" height="316" fill="var(--petrol-900)" opacity="0.35"></rect><g class="mm-flow" data-reduced="true" aria-hidden="true" style="--flow-seconds: 2.962962962962963s;"><path d="M156 130 H76" marker-end="url(#R8fba5fiv5ubtbarrow)"></path><path d="M156 270 H76" marker-end="url(#R8fba5fiv5ubtbarrow)"></path><path d="M156 400 H76" marker-end="url(#R8fba5fiv5ubtbarrow)"></path></g><defs><marker id="R8fba5fiv5ubtbarrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--amber-500)"></path></marker></defs><g class="mm-surface" role="button" tabindex="0" aria-label="Main external wall, 15.0 degrees" aria-pressed="false"><g><rect x="152" y="104" width="28" height="88" fill="transparent"></rect><rect x="160" y="112" width="12" height="72" rx="3" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g><g><rect x="152" y="358" width="28" height="78" fill="transparent"></rect><rect x="160" y="366" width="12" height="62" rx="3" fill="color-mix(in srgb, var(--green-500) 1%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Window reveal, 10.8 degrees" aria-pressed="false"><g><rect x="100" y="176" width="68" height="24" fill="transparent"></rect><rect x="108" y="184" width="52" height="8" rx="3" fill="var(--red-500)" stroke="none" stroke-width="2"></rect></g><g><rect x="100" y="340" width="68" height="24" fill="transparent"></rect><rect x="108" y="348" width="52" height="8" rx="3" fill="var(--red-500)" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Ceiling, 16.8 degrees" aria-pressed="false"><g><rect x="164" y="92" width="672" height="28" fill="transparent"></rect><rect x="172" y="100" width="656" height="12" rx="3" fill="color-mix(in srgb, var(--green-500) 45%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="Internal wall, 17.2 degrees" aria-pressed="false"><g><rect x="820" y="104" width="28" height="332" fill="transparent"></rect><rect x="828" y="112" width="12" height="316" rx="3" fill="color-mix(in srgb, var(--green-500) 53%, var(--amber-500))" stroke="none" stroke-width="2"></rect></g></g><g class="mm-surface" role="button" tabindex="-1" style="display:none"><g><rect x="164" y="420" width="672" height="28" fill="transparent"></rect><rect x="172" y="428" width="656" height="12" rx="3" fill="var(--graphite-500)" stroke="none" stroke-width="2" class="mm-noReading"></rect></g></g><g class="mm-surface" role="button" tabindex="0" aria-label="External corner, 12.4 degrees" aria-pressed="false"><path d="M160 100 h52 a52 52 0 0 1 -52 52 z" fill="url(#R8fba5fiv5ubtbcorner)"></path><rect x="160" y="100" width="52" height="52" fill="transparent"></rect><circle cx="172" cy="112" r="7" fill="color-mix(in srgb, var(--amber-500) 28%, var(--red-500))" stroke="var(--graphite-900)" stroke-width="2"></circle></g><path d="M124 190 C128 196 128 200 124 201 C120 200 120 196 124 190 Z" class="mm-drop" data-reduced="true" aria-hidden="true" style="animation-delay: 0s;"></path><path d="M140 190 C144 196 144 200 140 201 C136 200 136 196 140 190 Z" class="mm-drop" data-reduced="true" aria-hidden="true" style="animation-delay: 0.6s;"></path><path d="M124 339 C128 345 128 349 124 350 C120 349 120 345 124 339 Z" class="mm-drop" data-reduced="true" aria-hidden="true" style="animation-delay: 1.2s;"></path><path d="M140 339 C144 345 144 349 140 350 C136 349 136 345 140 339 Z" class="mm-drop" data-reduced="true" aria-hidden="true" style="animation-delay: 1.8s;"></path><path d="M152 190 C156 196 156 200 152 201 C148 200 148 196 152 190 Z" class="mm-drop" data-reduced="true" aria-hidden="true" style="animation-delay: 2.4s;"></path><text x="184" y="304" text-anchor="start" class="mm-sceneValue"><tspan x="184" dy="0">15.0 °C</tspan><tspan x="184" dy="16" class="mm-sceneSub">80 % RH</tspan></text><text x="222" y="150" text-anchor="start" class="mm-sceneValue"><tspan x="222" dy="0">12.4 °C</tspan><tspan x="222" dy="16" class="mm-sceneSub">94 % RH</tspan></text><text x="118" y="232" text-anchor="start" class="mm-sceneValue"><tspan x="118" dy="0">10.8 °C</tspan><tspan x="118" dy="16" class="mm-sceneSub">above 100 %</tspan></text><text x="816" y="304" text-anchor="end" class="mm-sceneValue"><tspan x="816" dy="0">17.2 °C</tspan><tspan x="816" dy="16" class="mm-sceneSub">69 % RH</tspan></text><text x="500" y="140" text-anchor="middle" class="mm-sceneValue"><tspan x="500" dy="0">16.8 °C</tspan><tspan x="500" dy="16" class="mm-sceneSub">71 % RH</tspan></text></svg></div><figcaption class="mm-sceneCaption"><span><span class="mm-badge tool_badge_calculated__iafbn">Calculated</span> Surface colours, values and which surfaces are at or below the dew point.</span><span><span class="mm-badge tool_badge_illustrative__5U9BT">Illustrative</span> Moving particles (more when the air holds more water), droplets and arrows. Their speed and number are not a rate or a model of heat or moisture movement. The wall shading is a straight line between the two temperatures measured, not a measured profile.</span><span class="mm-legendRow"><i class="mm-scaleRh" aria-hidden="true"></i> Surface humidity: green well below<!-- --> <!-- -->80<!-- --> %, amber approaching it, red from <!-- -->80<!-- --> % up to saturation</span></figcaption></figure><ul class="mm-chips" aria-label="Surfaces"><li><button type="button" aria-pressed="false" data-state="ok"><span>Main external wall</span><small>15.0 °C, 80 % RH</small></button></li><li><button type="button" aria-pressed="false" data-state="warn"><span>External corner</span><small>12.4 °C, 94 % RH</small></button></li><li><button type="button" aria-pressed="false" data-state="bad"><span>Window reveal</span><small>10.8 °C, above 100 % RH</small></button></li><li><button type="button" aria-pressed="false" data-state="ok"><span>Internal wall</span><small>17.2 °C, 69 % RH</small></button></li><li><button type="button" aria-pressed="false" data-state="ok"><span>Ceiling</span><small>16.8 °C, 71 % RH</small></button></li></ul></section></div></div></div><div class="mm-printRoot"><h1>A cold bedroom with high humidity</h1><p>Bedroom</p><p><strong>Illustrative example. These readings are made up and are not a real building.</strong></p><h2>Readings</h2><table><tbody><tr><th scope="row">Inside air</th><td>17.5 °C, 68 % relative humidity</td></tr><tr><th scope="row">Outside air</th><td>4.0 °C, 88 % relative humidity</td></tr><tr><th scope="row">Atmospheric pressure</th><td>Not entered: standard pressure (1,013.25 hPa) assumed</td></tr><tr><th scope="row">Main external wall</th><td>15.0 °C</td></tr><tr><th scope="row">External corner</th><td>12.4 °C</td></tr><tr><th scope="row">Window reveal</th><td>10.8 °C</td></tr><tr><th scope="row">Internal wall</th><td>17.2 °C</td></tr><tr><th scope="row">Ceiling</th><td>16.8 °C</td></tr></tbody></table><h2>What the surfaces are doing</h2><table><thead><tr><th scope="col">Surface</th><th scope="col">Temperature</th><th scope="col">Surface humidity</th><th scope="col">Against the dew point</th></tr></thead><tbody><tr><th scope="row">Main external wall</th><td>15.0 °C</td><td>80 %</td><td>3.5 K above</td></tr><tr><th scope="row">External corner</th><td>12.4 °C</td><td>94 %</td><td>0.9 K above</td></tr><tr><th scope="row">Window reveal</th><td>10.8 °C</td><td>above 100 %</td><td>0.7 K below: condensation possible</td></tr><tr><th scope="row">Internal wall</th><td>17.2 °C</td><td>69 %</td><td>5.7 K above</td></tr><tr><th scope="row">Ceiling</th><td>16.8 °C</td><td>71 %</td><td>5.3 K above</td></tr></tbody></table><h2>What the readings mean</h2><p><strong>Dew point: 11.5 °C.</strong> If a wall or window is colder than about 11.5 °C, water from the air around it can start to settle on it as droplets.</p><p><strong>Relative humidity: 68 %.</strong> The air is holding 68 % of the water it could hold at 17.5 °C. Warm air can hold more, so the same water in cooler air would feel damper.</p><p><strong>Absolute humidity: 10.1 g/m³.</strong> Every cubic metre of this air contains about 10.1 grams of water, as an invisible gas.</p><p><strong>Surface relative humidity: above 100 % (105 %).</strong> Window reveal is cooler than the air's dew point, so water can form on it.</p><p><strong>Internal moisture excess: 4.5 g/m³.</strong> The air inside the room holds about 4.5 grams more water in every cubic metre than the air outside.</p><h2>What could be going on</h2><p><strong>Surface condensation<!-- -->.</strong> <!-- -->At the time of the readings Window reveal was at or below the room air's dew point of 11.5 °C, so condensation is possible on it.</p><p><strong>Elevated surface humidity (screening at 80 %).</strong> External corner, Window reveal reach a calculated surface humidity of 80 % or more at the time of the readings.</p><p><strong>Thermal bridging<!-- -->.</strong> <!-- -->External corner (12.4 °C), Window reveal (10.8 °C) are colder than the main external wall (15.0 °C) in the same air.</p><p><strong>Water in the room air compared with outside.</strong> The room air holds 10.1 g/m³ and the outside air 5.6 g/m³: an excess of 4.5 g/m³ at the time of the readings.</p><h2>Observations</h2><p>Illustrative example. Readings taken early morning with the heating off overnight.</p><h2>Limits of this summary</h2><p>This summary is calculated from the readings entered, at the time they were taken. It is not a diagnosis, and a single set of readings does not show how conditions vary. Surface humidity is the humidity of the room air cooled to the surface temperature, not a measurement at the surface. Calculations follow ASHRAE Handbook, Fundamentals, chapter 1 and the screening method of BS EN ISO 13788; check the current edition of each. Produced with the FM Stead building moisture visualiser.</p></div></div></div></div></body></html>

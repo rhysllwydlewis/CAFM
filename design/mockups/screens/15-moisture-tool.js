@@ -22,7 +22,8 @@ const owned = new Set([...stylesheet.matchAll(/(?<![\w)\d])\.([A-Za-z][\w-]*)/g)
 const prefixCss = stylesheet.replace(/(?<![\w)\d])\.([A-Za-z][\w-]*)/g, (all, n) => (owned.has(n) ? `.mm-${n}` : all));
 const prefixHtml = (html) =>
   html.replace(/\bclass="([^"]*)"/g, (all, list) => `class="${list.split(/\s+/).map((n) => (owned.has(n) ? `mm-${n}` : n)).join(' ')}"`);
-const css = `<style>${prefixCss}</style>`;
+// A mockup is a still: animations are switched off so the picture is its finished state, not a frame of a fade.
+const css = `<style>${prefixCss}\n.mm-simple *, .mm-simple { animation: none !important; }</style>`;
 const fragment = (name) => prefixHtml(fragmentHtml(name));
 const page = (name) => `${css}<div class="mm-page"><div class="mm-toolWrap" style="padding-top:24px">${fragment(name)}</div></div>`;
 
@@ -124,5 +125,61 @@ export default [
     desc: 'A week of readings from a temperature and humidity logger: what the record shows in sentences (gaps, time at a humidity level, time a recorded surface was at or below the dew point), a player that steps the room view through the record, and charts of temperature, humidity, water in the air and surface humidity with gaps hatched and lines that stop at them. Nothing is estimated across a gap; a surface appears only when a surface was recorded.',
     viewport: 'tablet',
     html: page('logger'),
+  },
+  {
+    id: 'tools-13-moisture-simple-warm',
+    group,
+    title: 'Simple view: warm air holds more',
+    desc: 'The view the page opens on. A switch at the top chooses Simple or Full tool. Each step is one animated picture, a heading and one short line, and the steps move on by themselves with Back, Next, Pause and step markers. This step shows the same water in a jar that grows as the air warms, with the percentage falling; with reduced motion two still jars are shown. Every picture is labelled as an illustration.',
+    viewport: 'tablet',
+    html: page('simple-warm'),
+  },
+  {
+    id: 'tools-14-moisture-simple-cooling',
+    group,
+    title: 'Simple view: cool it and it lets go',
+    desc: 'Room air drifting towards a cold glass while its humidity climbs step by step to 100 % at the dew point, and water forms on the glass as beads that grow and run. The numbers are the engine\'s, for made-up readings.',
+    viewport: 'tablet',
+    html: page('simple-cooling'),
+  },
+  {
+    id: 'tools-15-moisture-simple-room',
+    group,
+    title: 'Simple view: cold spots go first',
+    desc: 'A room seen into a corner, with the cold shown as a glow around the external corner and the window and each marked surface labelled from the engine: the corner and window reveal are below the dew point so water can form there, and the internal wall stays dry.',
+    viewport: 'tablet',
+    html: page('simple-room'),
+  },
+  {
+    id: 'tools-16-moisture-simple-end',
+    group,
+    title: 'Simple view: now try it',
+    desc: 'The last step offers the full tool or an example to start from, over a soft version of the first picture. The Simple and Full tool switch stays at the top, and the choice is remembered in the browser.',
+    viewport: 'tablet',
+    html: page('simple-end'),
+  },
+  {
+    id: 'tools-17-moisture-simple-air',
+    group,
+    title: 'Simple view: air carries water',
+    desc: 'The first step: a shaft of window light shows the water vapour that is always in the air, drawn as molecules, with a label.',
+    viewport: 'tablet',
+    html: page('simple-air'),
+  },
+  {
+    id: 'tools-18-moisture-simple-sources',
+    group,
+    title: 'Simple view: not all damp is condensation',
+    desc: 'A leak, rain and the ground each wetting a brick wall in their own way, as three small scenes.',
+    viewport: 'tablet',
+    html: page('simple-sources'),
+  },
+  {
+    id: 'tools-19-moisture-simple-meter',
+    group,
+    title: 'Simple view: a meter compares, it does not count',
+    desc: 'A hand-held meter reading 78 on a relative scale beside four places on a wall with readings from 26 to 78, and a label that says the number is not a percentage of water.',
+    viewport: 'tablet',
+    html: page('simple-meter'),
   },
 ];

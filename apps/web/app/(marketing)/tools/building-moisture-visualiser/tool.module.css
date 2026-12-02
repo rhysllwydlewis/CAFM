@@ -1934,3 +1934,475 @@
 .seriesDot {
   fill: var(--ink);
 }
+
+/* The view switch and the simple view */
+.viewBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+.viewBar > span {
+  color: var(--ink-muted);
+}
+.simple {
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--graphite-900);
+}
+.simpleHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+.simpleCount {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 14px;
+}
+.simpleTag {
+  padding: 2px var(--space-3);
+  border: 1px solid var(--ink-faint);
+  border-radius: 999px;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.simpleStageWrap {
+  animation: simpleIn 0.5s ease-out;
+}
+.simpleCaption {
+  min-height: 6.6em; /* room for a two-line heading and line, so the controls stay put from step to step */
+}
+@media (min-width: 700px) {
+  .simpleCaption {
+    min-height: 5.6em;
+  }
+}
+@keyframes simpleIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.simpleScene {
+  max-width: 880px;
+  margin: var(--space-3) auto 0;
+}
+.simpleTitle {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: 28px;
+  line-height: 1.2;
+  text-align: center;
+}
+.simpleLine {
+  margin: 0 auto;
+  max-width: 34em;
+  color: var(--ink-muted);
+  font-size: 18px;
+  text-align: center;
+}
+.simpleEndScene {
+  position: relative;
+  min-height: 340px;
+}
+.simpleEndBackdrop {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+}
+.simpleEnd {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  align-content: center;
+  justify-items: center;
+  min-height: 340px;
+  padding: var(--space-5);
+  background: radial-gradient(ellipse at center, rgb(12 16 22 / 0.78), rgb(12 16 22 / 0.15) 75%);
+}
+.simpleEnd .simpleTitle {
+  margin: 0;
+}
+.simpleEnd .buttonRow {
+  justify-content: center;
+}
+.simpleControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-4);
+}
+.simpleDots {
+  order: -1;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.simpleDots button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.simpleFillBar {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--graphite-700);
+}
+.simpleFillBar::after {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  background: var(--petrol-300);
+  content: '';
+}
+.simpleDots button[data-active='true'] .simpleFillBar::after {
+  width: 100%;
+}
+.simpleFillBar[data-running='true']::after {
+  animation-name: simpleFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes simpleFill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/* Pause holds the pictures that keep moving still, not only the steps. Each looping animation is marked data-loop; a picture
+   that plays once as it arrives is left to finish, so stepping while paused still shows the new step. */
+.simple[data-paused='true'] [data-loop] {
+  animation-play-state: paused;
+}
+
+/* The illustrations. Only transform and opacity are animated, so they stay smooth. */
+.scDrift {
+  animation: scDrift 8s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scDrift {
+  from {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate(var(--dx, 20px), var(--dy, 20px)) rotate(var(--rot, 0deg));
+  }
+}
+.scRing {
+  animation: scSpin 14s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.scChip {
+  fill: var(--ink);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.simpleScene {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
+}
+.scSmall {
+  fill: var(--ink-muted);
+  font-size: 24px;
+}
+.scBig {
+  fill: var(--ink);
+  font-size: 34px;
+  font-weight: 600;
+}
+.scHuge {
+  fill: var(--ink);
+  font-size: 60px;
+  font-weight: 700;
+}
+.scBigAccent {
+  fill: var(--petrol-200);
+  font-size: 34px;
+  font-weight: 700;
+}
+.scAccentSmall {
+  fill: var(--petrol-200);
+  font-size: 24px;
+  font-weight: 600;
+}
+.scFlow {
+  animation: scFlow 9s linear infinite;
+}
+@keyframes scFlow {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(400px, var(--bob, 0px));
+  }
+}
+.scBead {
+  animation: scBead 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scBead {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+}
+.scRun {
+  animation: scRun 6s cubic-bezier(0.55, 0, 0.7, 0.6) infinite;
+  opacity: 0;
+}
+@keyframes scRun {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  8% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(var(--len, 110px));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--len, 110px));
+  }
+}
+.scReveal {
+  animation: scReveal 0.7s ease-out backwards;
+}
+@keyframes scReveal {
+  from {
+    opacity: 0;
+  }
+}
+.scPulse {
+  animation: scPulse 2.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scPulse {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+.scBreathe {
+  animation: scBreathe 6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scBreathe {
+  from {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+.scFall {
+  animation: scFall 2.4s cubic-bezier(0.5, 0, 0.9, 0.6) infinite;
+  opacity: 0;
+}
+@keyframes scFall {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(8px) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(150px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(160px) scale(0.6);
+  }
+}
+.scStain {
+  animation: scStain 7s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+@keyframes scStain {
+  from {
+    opacity: 0.4;
+    transform: scale(0.7, 0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+}
+.scRainDrop {
+  animation: scRainDrop 1.2s linear infinite;
+  opacity: 0;
+}
+@keyframes scRainDrop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-16px, 150px);
+  }
+}
+.scRise {
+  animation: scRise 6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+@keyframes scRise {
+  from {
+    opacity: 0.45;
+    transform: scaleY(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+.scBubble {
+  animation: scBubble 4.4s ease-out infinite;
+  opacity: 0;
+}
+@keyframes scBubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-120px);
+  }
+}
+.scLcd {
+  fill: var(--petrol-200);
+  font-size: 76px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 0 8px var(--petrol-400));
+}
+.scLcdSmall {
+  fill: var(--petrol-300);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .simple [data-loop],
+  .simple [data-once],
+  .simpleStageWrap {
+    animation: none;
+  }
+  /* These start invisible and only show while they move, so a still picture shows each where it would be, spread out. */
+  .scFall {
+    opacity: 0.95;
+    transform: translateY(var(--rest, 60px));
+  }
+  .scRainDrop {
+    opacity: 0.85;
+    transform: translate(calc(var(--rest, 60px) * -0.1), var(--rest, 60px));
+  }
+  .scBubble {
+    opacity: 0.7;
+    transform: translateY(calc(var(--rest, 60px) * -1));
+  }
+  .scRun {
+    opacity: 0;
+  }
+  .scFlow {
+    opacity: 0.95;
+    transform: translate(var(--sx, 0px), var(--bob, 0px));
+  }
+}
+
+@media (min-width: 700px) {
+  .simpleDots {
+    order: 0;
+    width: auto;
+  }
+}
+
+.simpleSlider {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-3);
+  padding-inline: var(--space-3);
+  color: var(--ink-muted);
+}
+.simpleSlider output {
+  min-width: 4.5em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+@media (max-width: 699px) {
+  .simpleTitle {
+    margin-top: var(--space-3);
+    font-size: 24px;
+  }
+  .simpleLine {
+    font-size: 16px;
+  }
+}

@@ -17,6 +17,8 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seen')) {
       localStorage.clear();
+      // These tests are of the full tool. The simple view, which is shown first, has its own tests.
+      localStorage.setItem('fmstead-moisture-view', 'full');
       indexedDB.deleteDatabase('fmstead-moisture-photos');
       sessionStorage.setItem('seen', '1');
     }
