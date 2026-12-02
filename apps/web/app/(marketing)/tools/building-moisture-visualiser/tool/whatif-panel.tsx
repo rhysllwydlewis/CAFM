@@ -121,14 +121,22 @@ function SurfaceBars({
         </svg>
       </div>
       <ul className={styles.profileKey} aria-label="Key to the bars">
+        {/* The saved image copies a key from a span swatch or a small picture, so these are one or the other. */}
         <li>
-          <i style={{ background: 'var(--graphite-400)' }} aria-hidden="true" /> Measured now
+          <span className={styles.keySwatch} style={{ background: 'var(--graphite-400)' }} aria-hidden="true" />{' '}
+          Measured now
         </li>
         <li>
-          <i
-            style={{ background: 'linear-gradient(90deg, var(--green-500), var(--amber-500), var(--red-500))' }}
-            aria-hidden="true"
-          />{' '}
+          <svg width="28" height="12" viewBox="0 0 28 12" aria-hidden="true" className={styles.keyPicture}>
+            <defs>
+              <linearGradient id="barKeyGradient" x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stopColor="var(--green-500)" />
+                <stop offset="0.5" stopColor="var(--amber-500)" />
+                <stop offset="1" stopColor="var(--red-500)" />
+              </linearGradient>
+            </defs>
+            <rect width="28" height="12" rx="6" fill="url(#barKeyGradient)" />
+          </svg>{' '}
           In the scenario, coloured by how near the screening level it is
         </li>
       </ul>

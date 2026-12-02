@@ -171,7 +171,7 @@ function ProfileChart({
         <ul className={styles.profileKey} aria-label="Which line is which">
           {series.map((sr, si) => (
             <li key={sr.label}>
-              <i style={{ background: colour(si) }} aria-hidden="true" /> {sr.label}
+              <span className={styles.keySwatch} style={{ background: colour(si) }} aria-hidden="true" /> {sr.label}
             </li>
           ))}
         </ul>

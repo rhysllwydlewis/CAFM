@@ -253,4 +253,24 @@ test('the wall map names each column of readings in its profile up the wall', as
   await expect(key).toContainText('500 mm along');
   await expect(key).toContainText('1500 mm along');
   await expect(key).toContainText('2500 mm along');
+  // The saved image copies a key from a span swatch or a small picture, so each entry has one, or the image shows
+  // names with no colours.
+  for (const entry of await key.getByRole('listitem').all()) await expect(entry.locator('span').first()).toBeAttached();
+});
+
+test('the observation buttons stay inside their box on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await open(page);
+  await loadExample(page, 'A suspected plumbing leak');
+  await tab(page, 'Meter readings');
+  const box = await page
+    .locator('fieldset', { has: page.getByText('What was observed', { exact: true }) })
+    .boundingBox();
+  const cards = page.locator('[data-answer]');
+  expect(await cards.count()).toBeGreaterThan(5);
+  // The page clips what overflows instead of scrolling, so the cards themselves are measured against their box.
+  for (const card of await cards.all()) {
+    const r = await card.boundingBox();
+    expect(r!.x + r!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+  }
 });
