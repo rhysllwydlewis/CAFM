@@ -228,9 +228,12 @@ test('reduced motion stops the animation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page);
   await loadExample(page, 'A cold bedroom with high humidity');
-  const drop = page.locator('[class*="drop"]').first();
-  await expect(drop).toBeAttached();
-  expect(await drop.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+  // Droplets and water molecules both stop, and are still drawn.
+  for (const part of ['sceneBead', 'sceneMolecule']) {
+    const moving = page.locator(`[class*="${part}"]`).first();
+    await expect(moving).toBeAttached();
+    expect(await moving.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+  }
 });
 
 for (const width of [320, 768, 1180]) {
