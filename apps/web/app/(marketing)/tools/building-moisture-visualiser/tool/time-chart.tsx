@@ -2,6 +2,7 @@
 
 import { useId, useMemo } from 'react';
 import { clock, fixed, splitAtGaps, type TimeBasis } from '@fmstead/moisture';
+import { scrollable } from './fields';
 import styles from '../tool.module.css';
 
 export interface ChartLine {
@@ -100,81 +101,84 @@ export function TimeChart({
   return (
     <figure className={styles.timeChart}>
       <figcaption>{title}</figcaption>
-      <svg
-        data-image={title}
-        viewBox={`0 0 ${W} ${H}`}
-        role="img"
-        aria-label={label}
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          const t = start + ((((e.clientX - r.left) / r.width) * W - L) / (W - L - R)) * (end - start);
-          onCursor(Math.min(end, Math.max(start, t)));
-        }}
-      >
-        <defs>
-          <pattern id={`${uid}gap`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="8" stroke="var(--graphite-0)" strokeWidth="1" opacity="0.35" />
-          </pattern>
-        </defs>
-        <rect width={W} height={H} className={styles.chartBg} />
-        {bands.map((b, i) => (
-          <rect
-            key={i}
-            x={x(b.start)}
-            y={T}
-            width={Math.max(1.5, x(b.end) - x(b.start))}
-            height={H - B - T}
-            fill={b.kind === 'gap' ? `url(#${uid}gap)` : 'var(--amber-500)'}
-            opacity={b.kind === 'gap' ? 1 : 0.22}
-          />
-        ))}
-        {yTicks.map((v, i) => (
-          <g key={i}>
-            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={styles.gridLine} />
-            <text x={L - 6} y={y(v) + 4} textAnchor="end" className={styles.tick}>
-              {fixed(v, Math.abs(hi - lo) < 5 ? 1 : 0)}
+      <div className={styles.timeChartFrame} {...scrollable(`${title}, scrolls sideways on a narrow screen`)}>
+        <svg
+          data-image={title}
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label={label}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            const t = start + ((((e.clientX - r.left) / r.width) * W - L) / (W - L - R)) * (end - start);
+            onCursor(Math.min(end, Math.max(start, t)));
+          }}
+        >
+          <defs>
+            <pattern id={`${uid}gap`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="var(--graphite-0)" strokeWidth="1" opacity="0.35" />
+            </pattern>
+          </defs>
+          <rect width={W} height={H} className={styles.chartBg} />
+          {bands.map((b, i) => (
+            <rect
+              key={i}
+              x={x(b.start)}
+              y={T}
+              width={Math.max(1.5, x(b.end) - x(b.start))}
+              height={H - B - T}
+              fill={b.kind === 'gap' ? `url(#${uid}gap)` : 'var(--amber-500)'}
+              opacity={b.kind === 'gap' ? 1 : 0.22}
+            />
+          ))}
+          {yTicks.map((v, i) => (
+            <g key={i}>
+              <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={styles.gridLine} />
+              <text x={L - 6} y={y(v) + 4} textAnchor="end" className={styles.tick}>
+                {fixed(v, Math.abs(hi - lo) < 5 ? 1 : 0)}
+              </text>
+            </g>
+          ))}
+          {ticks.map((t, i) => (
+            <text
+              key={i}
+              x={x(t)}
+              y={H - 12}
+              textAnchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}
+              className={styles.tick}
+            >
+              {tickLabel(t)}
             </text>
-          </g>
-        ))}
-        {ticks.map((t, i) => (
-          <text
-            key={i}
-            x={x(t)}
-            y={H - 12}
-            textAnchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}
-            className={styles.tick}
-          >
-            {tickLabel(t)}
+          ))}
+          <text x="12" y={H / 2} textAnchor="middle" transform={`rotate(-90 12 ${H / 2})`} className={styles.tick}>
+            {unit}
           </text>
-        ))}
-        <text x="12" y={H / 2} textAnchor="middle" transform={`rotate(-90 12 ${H / 2})`} className={styles.tick}>
-          {unit}
-        </text>
-        {levels.map((l) => (
-          <g key={l.label}>
-            <line x1={L} x2={W - R} y1={y(l.value)} y2={y(l.value)} className={styles.levelLine} />
-            <text x={W - R - 4} y={y(l.value) - 5} textAnchor="end" className={styles.tick}>
-              {l.label}
-            </text>
-          </g>
-        ))}
-        {drawn.map((l, i) =>
-          l.runs.map((run, k) =>
-            // A single reading between two gaps has no line to draw, so it is a dot.
-            run.length === 1 ? (
-              <circle key={`${i}-${k}`} cx={x(run[0]![0])} cy={y(run[0]![1])} r="2" className={styles.seriesDot} />
-            ) : (
-              <polyline
-                key={`${i}-${k}`}
-                points={run.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}
-                className={`${styles.seriesLine} ${styles[`line${l.style}`]}`}
-                strokeDasharray={DASH[l.style]}
-              />
+          {levels.map((l) => (
+            <g key={l.label}>
+              <line x1={L} x2={W - R} y1={y(l.value)} y2={y(l.value)} className={styles.levelLine} />
+              <text x={W - R - 4} y={y(l.value) - 5} textAnchor="end" className={styles.tick}>
+                {l.label}
+              </text>
+            </g>
+          ))}
+          {drawn.map((l, i) =>
+            l.runs.map((run, k) =>
+              // A single reading between two gaps has no line to draw, so it is a dot.
+              run.length === 1 ? (
+                <circle key={`${i}-${k}`} cx={x(run[0]![0])} cy={y(run[0]![1])} r="2" className={styles.seriesDot} />
+              ) : (
+                <polyline
+                  key={`${i}-${k}`}
+                  points={run.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}
+                  className={`${styles.seriesLine} ${styles[`line${l.style}`]}`}
+                  strokeDasharray={DASH[l.style]}
+                />
+              ),
             ),
-          ),
-        )}
-        <line x1={x(cursor)} x2={x(cursor)} y1={T} y2={H - B} className={styles.cursorLine} />
-      </svg>
+          )}
+          <line x1={x(cursor)} x2={x(cursor)} y1={T} y2={H - B} className={styles.cursorLine} />
+        </svg>
+      </div>
+      <p className={styles.scrollHint}>Drag sideways to see all of it.</p>
       <ul className={styles.legend}>
         {lines.map((l) => (
           <li key={l.label}>

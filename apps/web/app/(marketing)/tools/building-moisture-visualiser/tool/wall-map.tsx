@@ -20,7 +20,7 @@ import {
   type MeterReading,
 } from '@fmstead/moisture';
 import { useReducedMotion } from './anim';
-import { Badge, NumField } from './fields';
+import { Badge, NumField, scrollable } from './fields';
 import type { MeterUi } from './meter-panel';
 import { newId, resizeImage } from './photo-store';
 import { readingColour } from './scales';
@@ -405,7 +405,7 @@ export function WallMap({
         </p>
       )}
 
-      <div className={styles.mapFrame}>
+      <div className={styles.mapFrame} {...scrollable('The wall map, scrolls sideways on a narrow screen')}>
         <svg
           ref={svgRef}
           data-image="Wall map"
@@ -496,6 +496,7 @@ export function WallMap({
           </p>
         )}
       </div>
+      <p className={styles.scrollHint}>Drag sideways to see all of it.</p>
 
       <p id="wall-legend" className={styles.legendRow}>
         <i className={styles.scaleReading} aria-hidden="true" />{' '}

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { fixed, type AirProperties, type SurfaceAnalysis, type SurfaceKind } from '@fmstead/moisture';
 import { useInView, useReducedMotion, useTween } from './anim';
-import { Badge } from './fields';
+import { Badge, scrollable } from './fields';
 import { humidityColour, temperatureColour } from './scales';
 import styles from '../tool.module.css';
 
@@ -231,99 +231,135 @@ export function RoomScene({
 
   return (
     <figure className={styles.scene}>
-      <div className={styles.sceneFrame}>
-        <svg
-          data-image="Room view"
-          data-image-notes={`${uid}cap`}
-          viewBox="0 0 920 540"
-          role="group"
-          aria-label={label ?? 'Cross-section of a room showing each surface'}
-          className={styles.sceneSvg}
-        >
-          <defs>
-            <linearGradient id={`${uid}wall`} x1="0" x2="1" y1="0" y2="0">
-              <stop
-                offset="0"
-                stopColor={outsideTemperature !== null ? temperatureColour(outsideTemperature) : 'var(--graphite-700)'}
-              />
-              <stop
-                offset="1"
-                stopColor={
-                  wall?.temperature != null && outsideTemperature !== null
-                    ? temperatureColour(wall.temperature)
-                    : 'var(--graphite-700)'
-                }
-              />
-            </linearGradient>
-            <pattern
-              id={`${uid}hatch`}
-              width="8"
-              height="8"
-              patternUnits="userSpaceOnUse"
-              patternTransform="rotate(45)"
-            >
-              <rect width="8" height="8" fill="var(--graphite-800)" />
-              <line x1="0" y1="0" x2="0" y2="8" stroke="var(--graphite-600)" strokeWidth="1.5" />
-            </pattern>
-            <radialGradient id={`${uid}corner`} cx="0" cy="0" r="1">
-              <stop offset="0" stopColor={fillFor(first('externalCorner'))} stopOpacity="0.9" />
-              <stop offset="1" stopColor={fillFor(first('externalCorner'))} stopOpacity="0" />
-            </radialGradient>
-          </defs>
+      <div className={styles.sceneFrame} {...scrollable('The room view, scrolls sideways on a narrow screen')}>
+        <div className={styles.sceneInner}>
+          <svg
+            data-image="Room view"
+            data-image-notes={`${uid}cap`}
+            viewBox="0 0 920 540"
+            role="group"
+            aria-label={label ?? 'Cross-section of a room showing each surface'}
+            className={styles.sceneSvg}
+          >
+            <defs>
+              <linearGradient id={`${uid}wall`} x1="0" x2="1" y1="0" y2="0">
+                <stop
+                  offset="0"
+                  stopColor={
+                    outsideTemperature !== null ? temperatureColour(outsideTemperature) : 'var(--graphite-700)'
+                  }
+                />
+                <stop
+                  offset="1"
+                  stopColor={
+                    wall?.temperature != null && outsideTemperature !== null
+                      ? temperatureColour(wall.temperature)
+                      : 'var(--graphite-700)'
+                  }
+                />
+              </linearGradient>
+              <pattern
+                id={`${uid}hatch`}
+                width="8"
+                height="8"
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+              >
+                <rect width="8" height="8" fill="var(--graphite-800)" />
+                <line x1="0" y1="0" x2="0" y2="8" stroke="var(--graphite-600)" strokeWidth="1.5" />
+              </pattern>
+              <radialGradient id={`${uid}corner`} cx="0" cy="0" r="1">
+                <stop offset="0" stopColor={fillFor(first('externalCorner'))} stopOpacity="0.9" />
+                <stop offset="1" stopColor={fillFor(first('externalCorner'))} stopOpacity="0" />
+              </radialGradient>
+            </defs>
 
-          {/* The building fabric */}
-          <rect x="0" y="0" width="920" height="540" fill="var(--graphite-900)" />
-          <rect x="0" y="100" width="70" height="340" fill="var(--graphite-800)" />
-          <text x="35" y="272" className={styles.sceneLabel} textAnchor="middle" transform="rotate(-90 35 272)">
-            Outside{outsideTemperature !== null ? ` ${fixed(outsideTemperature, 1)} °C` : ''}
-          </text>
-          <rect
-            x="70"
-            y="100"
-            width="90"
-            height="340"
-            fill={wall?.temperature != null && outsideTemperature !== null ? `url(#${uid}wall)` : `url(#${uid}hatch)`}
-          />
-          <rect x="70" y="192" width="90" height="156" fill="var(--graphite-900)" opacity="0.35" />
-          <rect x="108" y="192" width="6" height="156" fill="var(--petrol-200)" opacity="0.7" />
-          <rect x="160" y="70" width="720" height="30" fill={`url(#${uid}hatch)`} />
-          <rect x="160" y="440" width="720" height="30" fill={`url(#${uid}hatch)`} />
-          <rect x="840" y="100" width="40" height="340" fill={`url(#${uid}hatch)`} />
-          <rect x="172" y="112" width="656" height="316" fill="var(--graphite-900)" />
-          <rect x="172" y="112" width="656" height="316" fill="var(--petrol-900)" opacity={air ? 0.35 : 0.08} />
+            {/* The building fabric */}
+            <rect x="0" y="0" width="920" height="540" fill="var(--graphite-900)" />
+            <rect x="0" y="100" width="70" height="340" fill="var(--graphite-800)" />
+            <text x="35" y="272" className={styles.sceneLabel} textAnchor="middle" transform="rotate(-90 35 272)">
+              Outside{outsideTemperature !== null ? ` ${fixed(outsideTemperature, 1)} °C` : ''}
+            </text>
+            <rect
+              x="70"
+              y="100"
+              width="90"
+              height="340"
+              fill={wall?.temperature != null && outsideTemperature !== null ? `url(#${uid}wall)` : `url(#${uid}hatch)`}
+            />
+            <rect x="70" y="192" width="90" height="156" fill="var(--graphite-900)" opacity="0.35" />
+            <rect x="108" y="192" width="6" height="156" fill="var(--petrol-200)" opacity="0.7" />
+            <rect x="160" y="70" width="720" height="30" fill={`url(#${uid}hatch)`} />
+            <rect x="160" y="440" width="720" height="30" fill={`url(#${uid}hatch)`} />
+            <rect x="840" y="100" width="40" height="340" fill={`url(#${uid}hatch)`} />
+            <rect x="172" y="112" width="656" height="316" fill="var(--graphite-900)" />
+            <rect x="172" y="112" width="656" height="316" fill="var(--petrol-900)" opacity={air ? 0.35 : 0.08} />
 
-          {/* Heat flow through the wall. Illustrative: direction follows the measured temperatures, speed is scaled to them. */}
-          {delta !== null && Math.abs(delta) >= 1 && (
-            <g
-              className={styles.flow}
-              style={{ ['--flow-seconds' as string]: `${flowSeconds}s` }}
-              data-reduced={reduced}
-              aria-hidden="true"
-            >
-              {[130, 270, 400].map((y) => (
-                <path key={y} d={delta > 0 ? `M156 ${y} H76` : `M76 ${y} H156`} markerEnd={`url(#${uid}arrow)`} />
-              ))}
-            </g>
-          )}
-          <defs>
-            <marker
-              id={`${uid}arrow`}
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M0 0 L10 5 L0 10 z" fill="var(--amber-500)" />
-            </marker>
-          </defs>
+            {/* Heat flow through the wall. Illustrative: direction follows the measured temperatures, speed is scaled to them. */}
+            {delta !== null && Math.abs(delta) >= 1 && (
+              <g
+                className={styles.flow}
+                style={{ ['--flow-seconds' as string]: `${flowSeconds}s` }}
+                data-reduced={reduced}
+                aria-hidden="true"
+              >
+                {[130, 270, 400].map((y) => (
+                  <path key={y} d={delta > 0 ? `M156 ${y} H76` : `M76 ${y} H156`} markerEnd={`url(#${uid}arrow)`} />
+                ))}
+              </g>
+            )}
+            <defs>
+              <marker
+                id={`${uid}arrow`}
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M0 0 L10 5 L0 10 z" fill="var(--amber-500)" />
+              </marker>
+            </defs>
 
-          {/* The surfaces */}
-          {kindsDrawn.map((kind) => {
-            const s = first(kind);
-            if (kind === 'externalCorner') {
-              const measured = s?.temperature != null;
+            {/* The surfaces */}
+            {kindsDrawn.map((kind) => {
+              const s = first(kind);
+              if (kind === 'externalCorner') {
+                const measured = s?.temperature != null;
+                return (
+                  <g
+                    key={kind}
+                    className={styles.surface}
+                    role="button"
+                    tabIndex={s ? 0 : -1}
+                    aria-label={
+                      s ? `${s.label}${measured ? `, ${fixed(s.temperature!, 1)} degrees` : ', no reading'}` : undefined
+                    }
+                    aria-pressed={s ? selectedId === s.id : undefined}
+                    onClick={() => s && onSelect(selectedId === s.id ? null : s.id)}
+                    onKeyDown={s ? onKey(s.id) : undefined}
+                    style={{ display: s ? undefined : 'none' }}
+                  >
+                    {measured && (
+                      <path
+                        d={`M${CORNER.x} ${CORNER.y} h${CORNER.size} a${CORNER.size} ${CORNER.size} 0 0 1 -${CORNER.size} ${CORNER.size} z`}
+                        fill={`url(#${uid}corner)`}
+                      />
+                    )}
+                    <rect x={CORNER.x} y={CORNER.y} width={CORNER.size} height={CORNER.size} fill="transparent" />
+                    <circle
+                      cx="172"
+                      cy="112"
+                      r="7"
+                      fill={fillFor(s)}
+                      stroke={selectedId === s?.id ? 'var(--graphite-0)' : 'var(--graphite-900)'}
+                      strokeWidth="2"
+                    />
+                  </g>
+                );
+              }
+              const shapes = SHAPES[kind] ?? [];
               return (
                 <g
                   key={kind}
@@ -331,128 +367,99 @@ export function RoomScene({
                   role="button"
                   tabIndex={s ? 0 : -1}
                   aria-label={
-                    s ? `${s.label}${measured ? `, ${fixed(s.temperature!, 1)} degrees` : ', no reading'}` : undefined
+                    s
+                      ? `${s.label}${s.temperature != null ? `, ${fixed(s.temperature, 1)} degrees` : ', no reading'}`
+                      : undefined
                   }
                   aria-pressed={s ? selectedId === s.id : undefined}
                   onClick={() => s && onSelect(selectedId === s.id ? null : s.id)}
                   onKeyDown={s ? onKey(s.id) : undefined}
                   style={{ display: s ? undefined : 'none' }}
                 >
-                  {measured && (
-                    <path
-                      d={`M${CORNER.x} ${CORNER.y} h${CORNER.size} a${CORNER.size} ${CORNER.size} 0 0 1 -${CORNER.size} ${CORNER.size} z`}
-                      fill={`url(#${uid}corner)`}
-                    />
+                  {shapes.map((r, i) => (
+                    <g key={i}>
+                      <rect x={r.x - 8} y={r.y - 8} width={r.w + 16} height={r.h + 16} fill="transparent" />
+                      <rect
+                        x={r.x}
+                        y={r.y}
+                        width={r.w}
+                        height={r.h}
+                        rx="3"
+                        fill={fillFor(s)}
+                        stroke={selectedId === s?.id ? 'var(--graphite-0)' : 'none'}
+                        strokeWidth="2"
+                        className={s?.temperature == null ? styles.noReading : undefined}
+                      />
+                    </g>
+                  ))}
+                  {s?.analysis && s.analysis.atOrAboveThreshold && !s.analysis.belowDewPoint && (
+                    <>
+                      {shapes.map((r, i) => (
+                        <rect
+                          key={i}
+                          x={r.x - 5}
+                          y={r.y - 5}
+                          width={r.w + 10}
+                          height={r.h + 10}
+                          rx="6"
+                          className={styles.halo}
+                          data-reduced={reduced}
+                        />
+                      ))}
+                    </>
                   )}
-                  <rect x={CORNER.x} y={CORNER.y} width={CORNER.size} height={CORNER.size} fill="transparent" />
-                  <circle
-                    cx="172"
-                    cy="112"
-                    r="7"
-                    fill={fillFor(s)}
-                    stroke={selectedId === s?.id ? 'var(--graphite-0)' : 'var(--graphite-900)'}
-                    strokeWidth="2"
-                  />
                 </g>
               );
-            }
-            const shapes = SHAPES[kind] ?? [];
-            return (
-              <g
-                key={kind}
-                className={styles.surface}
-                role="button"
-                tabIndex={s ? 0 : -1}
-                aria-label={
-                  s
-                    ? `${s.label}${s.temperature != null ? `, ${fixed(s.temperature, 1)} degrees` : ', no reading'}`
-                    : undefined
-                }
-                aria-pressed={s ? selectedId === s.id : undefined}
-                onClick={() => s && onSelect(selectedId === s.id ? null : s.id)}
-                onKeyDown={s ? onKey(s.id) : undefined}
-                style={{ display: s ? undefined : 'none' }}
-              >
-                {shapes.map((r, i) => (
-                  <g key={i}>
-                    <rect x={r.x - 8} y={r.y - 8} width={r.w + 16} height={r.h + 16} fill="transparent" />
-                    <rect
-                      x={r.x}
-                      y={r.y}
-                      width={r.w}
-                      height={r.h}
-                      rx="3"
-                      fill={fillFor(s)}
-                      stroke={selectedId === s?.id ? 'var(--graphite-0)' : 'none'}
-                      strokeWidth="2"
-                      className={s?.temperature == null ? styles.noReading : undefined}
-                    />
-                  </g>
-                ))}
-                {s?.analysis && s.analysis.atOrAboveThreshold && !s.analysis.belowDewPoint && (
-                  <>
-                    {shapes.map((r, i) => (
-                      <rect
-                        key={i}
-                        x={r.x - 5}
-                        y={r.y - 5}
-                        width={r.w + 10}
-                        height={r.h + 10}
-                        rx="6"
-                        className={styles.halo}
-                        data-reduced={reduced}
-                      />
-                    ))}
-                  </>
-                )}
-              </g>
-            );
-          })}
-
-          {/* Condensation: shown wherever a surface is at or below the dew point. Number and speed are illustrative. */}
-          {surfaces.map((s) =>
-            // Only the surface that is drawn and labelled for its kind: others are in the list below the room.
-            first(s.kind) === s && s.analysis?.belowDewPoint
-              ? (DROPS[s.kind] ?? []).map(([x, y], i) => (
-                  <path
-                    key={`${s.id}-${i}`}
-                    d={`M${x} ${y - 6} C${x + 4} ${y} ${x + 4} ${y + 4} ${x} ${y + 5} C${x - 4} ${y + 4} ${x - 4} ${y} ${x} ${y - 6} Z`}
-                    className={styles.drop}
-                    data-reduced={reduced}
-                    style={{ animationDelay: `${(i * 0.6) % 3}s` }}
-                    aria-hidden="true"
-                  />
-                ))
-              : null,
-          )}
-
-          {/* Labels for measured surfaces */}
-          {surfaces
-            .filter((s, i, all) => s.temperature !== null && all.findIndex((x) => x.kind === s.kind) === i)
-            .map((s) => {
-              const at = LABEL_AT[s.kind];
-              if (!at) return null;
-              return (
-                <text key={s.id} x={at.x} y={at.y} textAnchor={at.anchor} className={styles.sceneValue}>
-                  <tspan x={at.x} dy="0">
-                    {fixed(s.temperature!, 1)} °C
-                  </tspan>
-                  {s.analysis && (
-                    <tspan x={at.x} dy="16" className={styles.sceneSub}>
-                      {s.analysis.surfaceRelativeHumidity > 100
-                        ? 'above 100 %'
-                        : `${fixed(s.analysis.surfaceRelativeHumidity, 0)} % RH`}
-                    </tspan>
-                  )}
-                </text>
-              );
             })}
-        </svg>
-        <Vapour count={Math.round(particleCount)} animate={!reduced} />
-        {!air && (
-          <p className={styles.sceneEmpty}>Enter the inside air temperature and humidity to bring the room to life.</p>
-        )}
+
+            {/* Condensation: shown wherever a surface is at or below the dew point. Number and speed are illustrative. */}
+            {surfaces.map((s) =>
+              // Only the surface that is drawn and labelled for its kind: others are in the list below the room.
+              first(s.kind) === s && s.analysis?.belowDewPoint
+                ? (DROPS[s.kind] ?? []).map(([x, y], i) => (
+                    <path
+                      key={`${s.id}-${i}`}
+                      d={`M${x} ${y - 6} C${x + 4} ${y} ${x + 4} ${y + 4} ${x} ${y + 5} C${x - 4} ${y + 4} ${x - 4} ${y} ${x} ${y - 6} Z`}
+                      className={styles.drop}
+                      data-reduced={reduced}
+                      style={{ animationDelay: `${(i * 0.6) % 3}s` }}
+                      aria-hidden="true"
+                    />
+                  ))
+                : null,
+            )}
+
+            {/* Labels for measured surfaces */}
+            {surfaces
+              .filter((s, i, all) => s.temperature !== null && all.findIndex((x) => x.kind === s.kind) === i)
+              .map((s) => {
+                const at = LABEL_AT[s.kind];
+                if (!at) return null;
+                return (
+                  <text key={s.id} x={at.x} y={at.y} textAnchor={at.anchor} className={styles.sceneValue}>
+                    <tspan x={at.x} dy="0">
+                      {fixed(s.temperature!, 1)} °C
+                    </tspan>
+                    {s.analysis && (
+                      <tspan x={at.x} dy="16" className={styles.sceneSub}>
+                        {s.analysis.surfaceRelativeHumidity > 100
+                          ? 'above 100 %'
+                          : `${fixed(s.analysis.surfaceRelativeHumidity, 0)} % RH`}
+                      </tspan>
+                    )}
+                  </text>
+                );
+              })}
+          </svg>
+          <Vapour count={Math.round(particleCount)} animate={!reduced} />
+          {!air && (
+            <p className={styles.sceneEmpty}>
+              Enter the inside air temperature and humidity to bring the room to life.
+            </p>
+          )}
+        </div>
       </div>
+      <p className={styles.scrollHint}>Drag sideways to see all of it.</p>
       <figcaption id={`${uid}cap`} className={styles.sceneCaption}>
         <span>
           <Badge kind="calculated" /> Surface colours, values and which surfaces are at or below the dew point.

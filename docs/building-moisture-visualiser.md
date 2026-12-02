@@ -71,6 +71,10 @@ The page opens on a **Simple | Full tool** switch set to Simple. The simple view
 - **Motion**: with reduced motion nothing moves and nothing advances by itself; the pictures show their finished state. Moving on by hand is announced to screen readers, and moving on by itself is not.
 - **Where**: `tool/simple-view.tsx` (steps, controls, timing) and the `tool/scene-*.tsx` files (pictures). Tests: `apps/web/e2e/moisture-simple.spec.ts`. The other moisture specs start in the full tool.
 
+## Diagrams on a phone
+
+The room view, the condensation lab, the psychrometric chart, the wall map and the logger charts keep a minimum width and scroll sideways inside their own frame on a narrow screen, with a line saying so, instead of being squeezed until their labels are a few pixels high. Each frame can be reached and scrolled by keyboard. The humidity jars are drawn with the same glass, light and molecules as the simple view and sit three across on a phone.
+
 ## Logger data
 
 - **Import** (`logger.ts`): a CSV file from any logger. The user says what each column is (time, inside or outside air temperature or humidity, a named surface temperature, pressure); likely columns are guessed from their names, and a column that cannot be recognised is left as "Not used". Delimiters, quotes, a byte-order mark and header lines before the data are handled. Dates are read day first unless every date in the file can only be month first; where either reading would work, the page says so and asks the user to check the first and last times. Temperatures in °F can be converted. A record can hold up to 12 channels, 20,000 readings a channel and 60,000 in all; larger files are refused with the reason, never silently cut.

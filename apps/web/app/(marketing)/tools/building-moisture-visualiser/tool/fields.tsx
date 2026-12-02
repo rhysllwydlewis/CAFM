@@ -138,3 +138,8 @@ export function Badge({ kind }: { kind: 'calculated' | 'illustrative' | 'measure
   }[kind];
   return <span className={`${styles.badge} ${styles[`badge_${kind}`]}`}>{text}</span>;
 }
+
+/** Props for a diagram that scrolls sideways on a narrow screen: it can be reached and moved by keyboard, and is named. */
+export function scrollable(label: string) {
+  return { role: 'region' as const, 'aria-label': label, tabIndex: 0 };
+}
