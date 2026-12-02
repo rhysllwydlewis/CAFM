@@ -117,4 +117,12 @@ export default [
     viewport: 'tablet',
     html: page('evidence-meter'),
   },
+  {
+    id: 'tools-12-moisture-logger',
+    group,
+    title: 'Logger data over time',
+    desc: 'A week of readings from a temperature and humidity logger: what the record shows in sentences (gaps, time at a humidity level, time a recorded surface was at or below the dew point), a player that steps the room view through the record, and charts of temperature, humidity, water in the air and surface humidity with gaps hatched and lines that stop at them. Nothing is estimated across a gap; a surface appears only when a surface was recorded.',
+    viewport: 'tablet',
+    html: page('logger'),
+  },
 ];
