@@ -123,6 +123,29 @@ function intervalOf(c: Channel): number {
   return median(d);
 }
 
+/**
+ * A channel's points in runs with no gap between them, so a line is never drawn across missing readings. A gap is the
+ * same thing here as in the analysis: an interval longer than gapFactor times the channel's usual one.
+ */
+export function splitAtGaps(
+  points: Array<[number, number]>,
+  gapFactor = defaultTimelineOptions().gapFactor,
+): Array<Array<[number, number]>> {
+  if (points.length < 2) return points.length ? [points] : [];
+  const interval = Math.max(1000, intervalOf({ points } as Channel));
+  const runs: Array<Array<[number, number]>> = [];
+  let run: Array<[number, number]> = [points[0]!];
+  for (let i = 1; i < points.length; i++) {
+    if (points[i]![0] - points[i - 1]![0] > gapFactor * interval) {
+      runs.push(run);
+      run = [];
+    }
+    run.push(points[i]!);
+  }
+  runs.push(run);
+  return runs;
+}
+
 /** The value of a channel at a time: its own reading, or a straight line between its two nearest readings when they are close together. */
 function valueAt(c: Channel, t: number, interval: number, gapFactor: number): number | null {
   const p = c.points;

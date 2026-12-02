@@ -10,7 +10,13 @@ import { HUMIDITY_KINDS, type Investigation } from './investigation';
 import { interpret, STATUS_LABELS, type Assessment } from './interpret';
 import { interpretReading, SCALES } from './meter';
 import { PdfBuilder, jpegFromDataUrl, type ChartSeries, type PdfChart, type RGB } from './pdf';
-import { analyseTimeline, defaultTimelineOptions, describeTimeline, type TimelineOptions } from './timeline';
+import {
+  analyseTimeline,
+  defaultTimelineOptions,
+  describeTimeline,
+  splitAtGaps,
+  type TimelineOptions,
+} from './timeline';
 import { OBSERVATIONS } from './wall';
 
 export type ReportKind = 'technical' | 'client';
@@ -94,30 +100,18 @@ const GREY: RGB = [0.3, 0.3, 0.35];
 /** Points for a chart with a break wherever the channel has a gap, thinned to a size a page can show. */
 function seriesFor(
   channel: { label: string; points: Array<[number, number]> },
-  gaps: Array<{ channel: string; start: number; end: number }>,
   style: Omit<ChartSeries, 'points' | 'label'>,
   label = channel.label,
 ): ChartSeries {
-  const mine = gaps.filter((g) => g.channel === channel.label);
-  const segments: Array<Array<[number, number]>> = [];
-  let current: Array<[number, number]> = [];
-  for (const p of channel.points) {
-    const prev = current[current.length - 1];
-    if (prev && mine.some((g) => g.start === prev[0] && g.end === p[0])) {
-      segments.push(current);
-      current = [];
-    }
-    current.push(p);
-  }
-  if (current.length) segments.push(current);
-  const budget = Math.max(2, Math.floor(500 / segments.length));
+  const runs = splitAtGaps(channel.points);
+  const budget = Math.max(2, Math.floor(500 / Math.max(1, runs.length)));
   const points: ChartSeries['points'] = [];
-  segments.forEach((seg, i) => {
-    const step = Math.max(1, Math.ceil(seg.length / budget));
-    seg.forEach((p, k) => {
-      if (k % step === 0 || k === seg.length - 1) points.push(p);
+  runs.forEach((run, i) => {
+    const step = Math.max(1, Math.ceil(run.length / budget));
+    run.forEach((p, k) => {
+      if (k % step === 0 || k === run.length - 1) points.push(p);
     });
-    if (i < segments.length - 1) points.push(null);
+    if (i < runs.length - 1) points.push(null);
   });
   return { label, points, ...style };
 }
@@ -138,7 +132,7 @@ function loggerCharts(inv: Investigation, options: TimelineOptions): { charts: P
       title: 'Temperatures',
       unit: '°C',
       series: temps.map((c, i) =>
-        seriesFor(c, gaps, { colour: colours[i % colours.length]!, dash: dashes[i % dashes.length] }),
+        seriesFor(c, { colour: colours[i % colours.length]!, dash: dashes[i % dashes.length] }),
       ),
       bands,
       formatX: clock,
@@ -151,7 +145,7 @@ function loggerCharts(inv: Investigation, options: TimelineOptions): { charts: P
       title: 'Relative humidity',
       unit: '%',
       series: humid.map((c, i) =>
-        seriesFor(c, gaps, { colour: colours[i % colours.length]!, dash: dashes[i % dashes.length] }),
+        seriesFor(c, { colour: colours[i % colours.length]!, dash: dashes[i % dashes.length] }),
       ),
       bands,
       level: { value: options.roomRhThreshold, label: `Level counted: ${fixed(options.roomRhThreshold, 0)} %` },

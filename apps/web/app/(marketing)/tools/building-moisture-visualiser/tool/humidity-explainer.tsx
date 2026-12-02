@@ -22,6 +22,7 @@ function Jar({ title, air, scaleMax, note }: { title: string; air: AirProperties
     <div className={styles.jar}>
       <h3>{title}</h3>
       <svg
+        data-image={title}
         viewBox="0 0 150 250"
         role="img"
         aria-label={`${title}: ${fixed(air.absoluteHumidity, 1)} grams of water per cubic metre, out of ${fixed(air.saturationAbsoluteHumidity, 1)} possible at ${fixed(air.dryBulb, 1)} degrees, which is ${fixed(air.relativeHumidity, 0)} percent relative humidity`}

@@ -64,6 +64,17 @@ test('the example record shows its gaps, periods and a surface humidity chart, w
   await expect(page.getByText('Hypothetical, not recorded')).toBeVisible();
 });
 
+test('a line stops at a gap in the record instead of crossing it', async ({ page }) => {
+  await open(page);
+  await loadLoggerExample(page);
+  const chart = page
+    .locator('figure')
+    .filter({ has: page.getByText('Temperatures', { exact: true }) })
+    .first();
+  // Four lines, each in two runs either side of the gap.
+  await expect(chart.locator('svg[data-image] polyline')).toHaveCount(8);
+});
+
 test('an imported file is mapped by the user, UK dates are read day first and no surface humidity is invented', async ({
   page,
 }) => {
@@ -191,3 +202,32 @@ for (const [button, name] of [
     expect(requests).toEqual([]);
   });
 }
+
+test('a view saves as a PNG made in the browser, for each tab that has a picture', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (r) => {
+    if (!r.url().startsWith('http://localhost:3000')) requests.push(r.url());
+  });
+  await open(page);
+  await loadLoggerExample(page);
+  for (const name of ['Logger data', 'Room', 'Humidity', 'Mechanisms']) {
+    await tab(page, name);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save this view as an image' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(/\.png$/);
+    const { readFileSync } = await import('node:fs');
+    const bytes = readFileSync((await file.path())!);
+    expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    // A picture of several charts is taller than wide; a blank one would be tiny.
+    expect(bytes.length).toBeGreaterThan(5000);
+  }
+  expect(requests).toEqual([]);
+});
+
+test('saving an image on a tab with no picture says so', async ({ page }) => {
+  await open(page);
+  await tab(page, 'Evidence');
+  await page.getByRole('button', { name: 'Save this view as an image' }).click();
+  await expect(page.getByText('There is no picture on this tab to save')).toBeVisible();
+});

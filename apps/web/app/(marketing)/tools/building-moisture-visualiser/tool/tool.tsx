@@ -30,6 +30,7 @@ import { EvidenceList, ExplanationList } from './insight-panel';
 import { Presentation } from './presentation';
 import { PsychroChart } from './psychro-chart';
 import { PrintSummary } from './print-summary';
+import { savableSvgs, svgsToPng } from './save-image';
 import { ReadingsPanel } from './readings-panel';
 import { RoomScene, type SceneSurface } from './room-scene';
 import { scenarioSentences, WhatIfPanel } from './whatif-panel';
@@ -79,6 +80,7 @@ export function MoistureTool() {
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [preparedBy, setPreparedBy] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   // Marks that the page's scripts are running, so nothing typed before then is lost (and so tests know when to start).
   useEffect(() => setReady(true), []);
 
@@ -236,6 +238,27 @@ export function MoistureTool() {
       : serialiseInvestigation(investigation);
   };
 
+  const saveImage = async () => {
+    const svgs = panel.current ? savableSvgs(panel.current) : [];
+    if (svgs.length === 0) {
+      setMessage(
+        'There is no picture on this tab to save. Try Room, Condensation, Humidity, Chart, Wall map, Logger data or Mechanisms.',
+      );
+      return;
+    }
+    try {
+      const where = [investigation.title, investigation.location, investigation.room].filter(Boolean).join(' · ');
+      const blob = await svgsToPng(svgs, {
+        heading: where || 'Building moisture visualiser',
+        footer: `FM Stead building moisture visualiser${investigation.example ? ' · Illustrative example, not a real building' : ''}${tab === 'mechanisms' ? ' · An illustration of a mechanism, not evidence of conditions in a building' : ''}`,
+      });
+      download(`${slug}-${tab}.png`, 'image/png', blob);
+      setMessage('The picture was made in your browser and downloaded.');
+    } catch {
+      setMessage('The picture could not be made in this browser.');
+    }
+  };
+
   const makeReport = (kind: 'technical' | 'client') => {
     try {
       const bytes = buildReport({
@@ -342,6 +365,9 @@ export function MoistureTool() {
               value={preparedBy}
               onChange={(e) => setPreparedBy(e.target.value)}
             />
+            <button type="button" className="btn" onClick={() => void saveImage()}>
+              Save this view as an image
+            </button>
             <button type="button" className="btn" onClick={() => makeReport('technical')}>
               Technical report (PDF)
             </button>
@@ -481,7 +507,13 @@ export function MoistureTool() {
               </ul>
             )}
 
-            <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className={styles.panel}>
+            <div
+              ref={panel}
+              role="tabpanel"
+              id={`panel-${tab}`}
+              aria-labelledby={`tab-${tab}`}
+              className={styles.panel}
+            >
               {tab === 'room' && (
                 <section aria-labelledby="room-title">
                   <div className={styles.labHead}>

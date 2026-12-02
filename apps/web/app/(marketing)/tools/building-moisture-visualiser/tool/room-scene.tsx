@@ -233,6 +233,7 @@ export function RoomScene({
     <figure className={styles.scene}>
       <div className={styles.sceneFrame}>
         <svg
+          data-image="Room view"
           viewBox="0 0 920 540"
           role="group"
           aria-label={label ?? 'Cross-section of a room showing each surface'}

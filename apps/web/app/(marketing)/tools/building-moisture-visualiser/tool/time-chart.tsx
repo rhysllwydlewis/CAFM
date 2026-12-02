@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useMemo } from 'react';
-import { clock, fixed } from '@fmstead/moisture';
+import { clock, fixed, splitAtGaps } from '@fmstead/moisture';
 import styles from '../tool.module.css';
 
 export interface ChartLine {
@@ -70,7 +70,11 @@ export function TimeChart({
   yFloor?: number;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const drawn = useMemo(() => lines.map((l) => ({ ...l, points: downsample(l.points, 450) })), [lines]);
+  // Each line is drawn in runs that stop at a gap, so it never crosses missing readings.
+  const drawn = useMemo(
+    () => lines.map((l) => ({ ...l, runs: splitAtGaps(l.points).map((run) => downsample(run, 450)) })),
+    [lines],
+  );
   const values = lines.flatMap((l) => l.points.map((p) => p[1])).concat(levels.map((l) => l.value));
   if (values.length === 0) return null;
   let lo = Math.min(...values);
@@ -89,6 +93,7 @@ export function TimeChart({
     <figure className={styles.timeChart}>
       <figcaption>{title}</figcaption>
       <svg
+        data-image={title}
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-label={label}
@@ -145,14 +150,21 @@ export function TimeChart({
             </text>
           </g>
         ))}
-        {drawn.map((l, i) => (
-          <polyline
-            key={i}
-            points={l.points.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}
-            className={`${styles.seriesLine} ${styles[`line${l.style}`]}`}
-            strokeDasharray={DASH[l.style]}
-          />
-        ))}
+        {drawn.map((l, i) =>
+          l.runs.map((run, k) =>
+            // A single reading between two gaps has no line to draw, so it is a dot.
+            run.length === 1 ? (
+              <circle key={`${i}-${k}`} cx={x(run[0]![0])} cy={y(run[0]![1])} r="2" className={styles.seriesDot} />
+            ) : (
+              <polyline
+                key={`${i}-${k}`}
+                points={run.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}
+                className={`${styles.seriesLine} ${styles[`line${l.style}`]}`}
+                strokeDasharray={DASH[l.style]}
+              />
+            ),
+          ),
+        )}
         <line x1={x(cursor)} x2={x(cursor)} y1={T} y2={H - B} className={styles.cursorLine} />
       </svg>
       <ul className={styles.legend}>

@@ -154,7 +154,13 @@ export function PsychroChart({
       </div>
 
       <div className={styles.chartFrame}>
-        <svg viewBox="0 0 960 620" className={styles.chartSvg} role="group" aria-label={label}>
+        <svg
+          data-image="Psychrometric chart"
+          viewBox="0 0 960 620"
+          className={styles.chartSvg}
+          role="group"
+          aria-label={label}
+        >
           <defs>
             <clipPath id="chart-clip">
               <rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} />

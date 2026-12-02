@@ -8,6 +8,7 @@ import {
   describeTimeline,
   readingsFromSample,
   sampleIndexAt,
+  splitAtGaps,
   type Channel,
   type LoggerData,
 } from '../src';
@@ -65,6 +66,12 @@ describe('the timeline from a logger', () => {
     expect(tl.gaps).toHaveLength(2);
     const text = describeTimeline(tl, defaultTimelineOptions()).join(' ');
     expect(text).toContain('1 gap in the record (2 counting each channel)');
+  });
+  it('splits a line at a gap so it is never drawn across missing readings', () => {
+    const runs = splitAtGaps(series(Array(12).fill(18), HOUR, [4, 5, 6, 7, 8]));
+    expect(runs.map((r) => r.length)).toEqual([4, 3]);
+    expect(splitAtGaps(series([1, 2, 3]))).toHaveLength(1);
+    expect(splitAtGaps([])).toEqual([]);
   });
   it('does not join readings across a gap when lining channels up', () => {
     const data: LoggerData = {

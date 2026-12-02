@@ -94,6 +94,7 @@ function ProfileChart({
     <figure className={styles.profile}>
       <figcaption>{title}</figcaption>
       <svg
+        data-image={title}
         viewBox={`0 0 ${w} ${h}`}
         role="img"
         aria-label={`${title}: ${points.map((p) => `${fixed(p.value, 0)} at ${fixed(p.pos, 0)} millimetres`).join(', ') || 'no readings'}`}
@@ -407,6 +408,7 @@ export function WallMap({
       <div className={styles.mapFrame}>
         <svg
           ref={svgRef}
+          data-image="Wall map"
           viewBox={`0 0 ${W} ${svgH}`}
           role="group"
           aria-label={`Elevation of ${wall.name}, ${wall.widthMm} by ${wall.heightMm} millimetres, with ${displayed.length} readings`}
