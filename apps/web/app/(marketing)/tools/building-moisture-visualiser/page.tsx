@@ -20,8 +20,22 @@ export function generateMetadata(): Metadata {
     title: { absolute: TITLE },
     description: DESCRIPTION,
     ...(base ? { metadataBase: new URL(base), alternates: { canonical: PATH } } : {}),
-    openGraph: { title: TITLE, description: DESCRIPTION, type: 'website', locale: 'en_GB', siteName: 'FM Stead' },
-    twitter: { card: 'summary', title: TITLE, description: DESCRIPTION },
+    openGraph: {
+      title: TITLE,
+      description: DESCRIPTION,
+      type: 'website',
+      locale: 'en_GB',
+      siteName: 'FM Stead',
+      images: [
+        {
+          url: '/moisture/og.jpg',
+          width: 1200,
+          height: 630,
+          alt: 'A brick wall at night, with a window glowing amber and a faint haze of condensation at its cold corners',
+        },
+      ],
+    },
+    twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: ['/moisture/og.jpg'] },
   };
 }
 

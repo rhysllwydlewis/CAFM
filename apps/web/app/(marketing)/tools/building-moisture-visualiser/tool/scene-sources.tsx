@@ -41,6 +41,14 @@ function Card({ id, x, label, children }: { id: string; x: number; label: string
   );
 }
 
+/**
+ * The painted picture on a card. The plate is drawn a card's height tall and shifted sideways to show the part that matters;
+ * the card's own clip trims the rest. It is a picture only: the live drops, rain and rising damp are drawn over it.
+ */
+function Painted({ src, offset }: { src: string; offset: number }) {
+  return <image href={src} x={offset} y="0" width="603" height="392" preserveAspectRatio="none" aria-hidden="true" />;
+}
+
 /** Step 5: not all damp is condensation. A leak, rain and the ground each get a wall wet in their own way. */
 function SourcesSceneDrawing() {
   const id = useSceneId();
@@ -52,15 +60,6 @@ function SourcesSceneDrawing() {
         dur: 0.9 + seeded(i, 3) * 0.6,
         len: 12 + seeded(i, 4) * 10,
         rest: 10 + seeded(i, 11) * 120,
-      })),
-    [],
-  );
-  const soil = useMemo(
-    () =>
-      Array.from({ length: 34 }, (_, i) => ({
-        x: 8 + seeded(i, 5) * 220,
-        y: 4 + seeded(i, 6) * 64,
-        r: 1 + seeded(i, 7) * 2.2,
       })),
     [],
   );
@@ -83,39 +82,10 @@ function SourcesSceneDrawing() {
           {stop(0, 'graphite-800')}
           {stop(1, 'graphite-900')}
         </linearGradient>
-        <pattern id={`${id}-brick`} width="56" height="28" patternUnits="userSpaceOnUse">
-          <rect width="56" height="28" style={{ fill: 'var(--graphite-900)' }} />
-          <rect x="1.5" y="1.5" width="25" height="11" rx="2" style={{ fill: 'var(--graphite-700)' }} />
-          <rect x="29.5" y="1.5" width="25" height="11" rx="2" style={{ fill: 'var(--graphite-600)' }} />
-          <rect x="-12.5" y="15.5" width="25" height="11" rx="2" style={{ fill: 'var(--graphite-600)' }} />
-          <rect x="15.5" y="15.5" width="25" height="11" rx="2" style={{ fill: 'var(--graphite-700)' }} />
-          <rect x="43.5" y="15.5" width="25" height="11" rx="2" style={{ fill: 'var(--graphite-600)' }} />
-        </pattern>
-        <linearGradient id={`${id}-copper`} x1="0" x2="0" y1="0" y2="1">
-          {stop(0, 'amber-100')}
-          {stop(0.3, 'amber-500')}
-          {stop(1, 'amber-700')}
-        </linearGradient>
-        <linearGradient id={`${id}-cloud`} x1="0" x2="0" y1="0" y2="1">
-          {stop(0, 'graphite-300')}
-          {stop(1, 'graphite-500')}
-        </linearGradient>
         <linearGradient id={`${id}-fade`} x1="0" x2="0" y1="0" y2="1">
           {stop(0, 'graphite-900', 0)}
           {stop(1, 'graphite-900', 0.95)}
         </linearGradient>
-        <linearGradient id={`${id}-soil`} x1="0" x2="0" y1="0" y2="1">
-          {stop(0, 'amber-700')}
-          {stop(1, 'graphite-900')}
-        </linearGradient>
-        <linearGradient id={`${id}-wet`} x1="0" x2="0" y1="1" y2="0">
-          {stop(0, 'petrol-500', 0.75)}
-          {stop(1, 'petrol-500', 0)}
-        </linearGradient>
-        <radialGradient id={`${id}-stain`} cx="0.5" cy="0.2" r="0.8">
-          {stop(0, 'petrol-600', 0.85)}
-          {stop(1, 'petrol-600', 0)}
-        </radialGradient>
         <linearGradient id={`${id}-streak`} x1="0" x2="0" y1="0" y2="1">
           {stop(0, 'petrol-200', 0)}
           {stop(1, 'petrol-200', 0.9)}
@@ -130,19 +100,13 @@ function SourcesSceneDrawing() {
 
       {/* A leak */}
       <Card id={id} x={PANELS[0]!} label="A leak">
-        <rect x="0" y="104" width={PANEL_W} height="242" fill={`url(#${id}-brick)`} />
-        <ellipse cx="118" cy="190" rx="70" ry="64" fill={`url(#${id}-stain)`} className={styles.scStain} data-loop="" />
-        <rect x="0" y="64" width={PANEL_W} height="30" fill={`url(#${id}-copper)`} />
-        <rect x="0" y="68" width={PANEL_W} height="4" style={{ fill: 'var(--graphite-0)', opacity: 0.45 }} />
-        <rect x="100" y="60" width="16" height="38" rx="3" style={{ fill: 'var(--amber-600)' }} />
-        <rect x="200" y="60" width="16" height="38" rx="3" style={{ fill: 'var(--amber-600)' }} />
-        <ellipse cx="118" cy="98" rx="5" ry="3" style={{ fill: 'var(--petrol-300)' }} />
+        <Painted src="/moisture/leak.webp" offset={-260} />
         {[0, 1, 2].map((i) => (
-          <g key={i} transform="translate(118 100)">
+          <g key={i} transform="translate(40 216)">
             <g
               className={styles.scFall}
               data-loop=""
-              style={{ animationDelay: `${-i * 0.8}s`, '--rest': `${30 + i * 45}px` } as CSSProperties}
+              style={{ animationDelay: `${-i * 0.8}s`, '--rest': `${20 + i * 38}px` } as CSSProperties}
             >
               <ellipse rx="4.6" ry="6.4" fill={`url(#${id}-drop)`} />
             </g>
@@ -152,25 +116,9 @@ function SourcesSceneDrawing() {
 
       {/* Rain */}
       <Card id={id} x={PANELS[1]!} label="Rain">
-        <rect x="0" y="150" width={PANEL_W} height="196" fill={`url(#${id}-brick)`} />
-        <ellipse
-          cx="118"
-          cy="226"
-          rx="104"
-          ry="64"
-          fill={`url(#${id}-stain)`}
-          className={styles.scStain}
-          data-loop=""
-          style={{ animationDelay: '-1.5s' }}
-        />
-        <g filter={`url(#${id}-shadow)`}>
-          <ellipse cx="118" cy="62" rx="62" ry="26" fill={`url(#${id}-cloud)`} />
-          <ellipse cx="78" cy="76" rx="42" ry="22" fill={`url(#${id}-cloud)`} />
-          <ellipse cx="160" cy="76" rx="44" ry="22" fill={`url(#${id}-cloud)`} />
-          <ellipse cx="118" cy="78" rx="70" ry="16" fill={`url(#${id}-cloud)`} />
-        </g>
+        <Painted src="/moisture/rain.webp" offset={-250} />
         {rain.map((r, i) => (
-          <g key={i} transform={`translate(${r.x + 6} 96)`}>
+          <g key={i} transform={`translate(${r.x + 6} 14)`}>
             <g
               className={styles.scRainDrop}
               data-loop=""
@@ -198,32 +146,12 @@ function SourcesSceneDrawing() {
 
       {/* The ground */}
       <Card id={id} x={PANELS[2]!} label="The ground">
-        <rect x="0" y="40" width={PANEL_W} height="224" fill={`url(#${id}-brick)`} />
-        <rect x="0" y="264" width={PANEL_W} height="82" fill={`url(#${id}-soil)`} />
-        {soil.map((s, i) => (
-          <circle key={i} cx={s.x} cy={264 + s.y} r={s.r} style={{ fill: 'var(--graphite-900)', opacity: 0.55 }} />
-        ))}
-        <path
-          d="M0 268 Q 30 262 60 268 T 120 268 T 180 268 T 240 268"
-          fill="none"
-          style={{ stroke: 'var(--petrol-300)' }}
-          strokeWidth="2"
-          opacity="0.7"
-        />
-        <rect
-          x="0"
-          y="120"
-          width={PANEL_W}
-          height="144"
-          fill={`url(#${id}-wet)`}
-          className={styles.scRise}
-          data-loop=""
-        />
+        <Painted src="/moisture/ground.webp" offset={-180} />
         {rise.map((r, i) => (
           <circle
             key={i}
             cx={r.x}
-            cy="262"
+            cy="330"
             r="3"
             className={styles.scBubble}
             data-loop=""

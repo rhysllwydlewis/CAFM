@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, type CSSProperties, memo } from 'react';
-import { Kit, Molecule, Stage, seeded, stop, useSceneId } from './scene-kit';
+import { Kit, Molecule, Plate, PlateShade, Stage, seeded, stop, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
 
 /**
@@ -22,11 +22,12 @@ function AirSceneDrawing({ label = true, cover = false }: { label?: boolean; cov
       rot: number;
       dur: number;
       delay: number;
-    }> = [{ x: 610, y: 292, size: 1.55, opacity: 1, dx: 18, dy: -14, rot: 24, dur: 7, delay: -2 }];
-    for (let i = 0; out.length < 24 && i < 400; i++) {
-      const x = 350 + seeded(i, 1) * 410;
-      const top = 52 + ((x - 320) / 480) * 188;
-      const bottom = 330 + ((x - 320) / 480) * 108;
+    }> = [{ x: 470, y: 300, size: 1.55, opacity: 1, dx: 18, dy: -14, rot: 24, dur: 7, delay: -2 }];
+    for (let i = 0; out.length < 14 && i < 400; i++) {
+      // The beam in the painted plate runs from the window, down and to the right.
+      const x = 300 + seeded(i, 1) * 320;
+      const top = 100 + (x - 300) * 0.4;
+      const bottom = 400;
       const y = top + 16 + seeded(i, 2) * (bottom - top - 32);
       const depth = seeded(i, 3);
       const size = 0.55 + depth * 0.85;
@@ -61,10 +62,10 @@ function AirSceneDrawing({ label = true, cover = false }: { label?: boolean; cov
   );
   const motes = useMemo(
     () =>
-      Array.from({ length: 36 }, (_, i) => {
-        const x = 340 + seeded(i + 90, 1) * 430;
-        const top = 52 + ((x - 320) / 480) * 188;
-        const bottom = 330 + ((x - 320) / 480) * 108;
+      Array.from({ length: 22 }, (_, i) => {
+        const x = 300 + seeded(i + 90, 1) * 320;
+        const top = 100 + (x - 300) * 0.4;
+        const bottom = 400;
         return {
           x,
           y: top + seeded(i + 90, 2) * (bottom - top),
@@ -93,71 +94,14 @@ function AirSceneDrawing({ label = true, cover = false }: { label?: boolean; cov
     >
       <defs>
         <Kit id={id} />
-        <linearGradient id={`${id}-wall`} x1="0" x2="0" y1="0" y2="1">
-          {stop(0, 'graphite-800')}
-          {stop(1, 'graphite-950')}
-        </linearGradient>
-        <linearGradient id={`${id}-floor`} x1="0" x2="0" y1="0" y2="1">
-          {stop(0, 'graphite-700', 0.9)}
-          {stop(1, 'graphite-950')}
-        </linearGradient>
-        <linearGradient id={`${id}-beam`} x1="0" x2="1" y1="0" y2="0">
-          {stop(0, 'petrol-200', 0.5)}
-          {stop(0.45, 'petrol-300', 0.2)}
-          {stop(1, 'petrol-300', 0.03)}
-        </linearGradient>
-        <linearGradient id={`${id}-sky`} x1="0" x2="0" y1="0" y2="1">
-          {stop(0, 'petrol-100', 0.85)}
-          {stop(1, 'petrol-300', 0.35)}
-        </linearGradient>
+        <PlateShade id={id} />
         <radialGradient id={`${id}-vignette`} cx="0.5" cy="0.45" r="0.75">
           {stop(0.55, 'graphite-950', 0)}
           {stop(1, 'graphite-950', 0.75)}
         </radialGradient>
-        <filter id={`${id}-beamblur`} x="-10%" y="-20%" width="120%" height="140%">
-          <feGaussianBlur stdDeviation="9" />
-        </filter>
-        <clipPath id={`${id}-win`}>
-          <rect x="82" y="52" width="226" height="276" rx="4" />
-        </clipPath>
       </defs>
 
-      <rect width="800" height="440" fill={`url(#${id}-wall)`} />
-      <polygon points="0,372 800,372 800,440 0,440" fill={`url(#${id}-floor)`} />
-      <line x1="0" x2="800" y1="372" y2="372" style={{ stroke: 'var(--graphite-0)', opacity: 0.08 }} />
-
-      {/* The light: soft, wide, and brightest at the window. */}
-      <polygon points="318,54 800,236 800,440 318,330" fill={`url(#${id}-beam)`} filter={`url(#${id}-beamblur)`} />
-      <polygon points="318,330 800,440 560,440 318,372" fill={`url(#${id}-beam)`} opacity="0.55" />
-
-      {/* Window */}
-      <rect x="70" y="40" width="250" height="300" rx="8" style={{ fill: 'var(--graphite-700)' }} />
-      <g clipPath={`url(#${id}-win)`}>
-        <rect x="82" y="52" width="226" height="276" fill={`url(#${id}-sky)`} />
-        <circle cx="230" cy="110" r="46" fill={`url(#${id}-warm)`} opacity="0.7" />
-        <circle
-          cx="230"
-          cy="110"
-          r="20"
-          style={{ fill: 'var(--graphite-0)', opacity: 0.8 }}
-          filter={`url(#${id}-soft)`}
-        />
-      </g>
-      <g style={{ stroke: 'var(--graphite-700)' }} strokeWidth="9">
-        <line x1="195" x2="195" y1="52" y2="328" />
-        <line x1="82" x2="308" y1="190" y2="190" />
-      </g>
-      <rect
-        x="82"
-        y="52"
-        width="226"
-        height="276"
-        rx="4"
-        fill="none"
-        style={{ stroke: 'var(--graphite-0)', opacity: 0.18 }}
-      />
-      <rect x="58" y="340" width="274" height="12" rx="5" style={{ fill: 'var(--graphite-600)' }} />
-      <rect x="58" y="340" width="274" height="3" rx="1.5" style={{ fill: 'var(--graphite-0)', opacity: 0.2 }} />
+      <Plate id={id} src="/moisture/air.webp" />
 
       {/* Water vapour in the dark: always there, never seen. */}
       {dark.map((m, i) => (
@@ -209,7 +153,7 @@ function AirSceneDrawing({ label = true, cover = false }: { label?: boolean; cov
 
       {label && (
         <>
-          <g transform="translate(610 292)">
+          <g transform="translate(470 300)">
             <circle
               r="40"
               fill="none"
@@ -221,7 +165,7 @@ function AirSceneDrawing({ label = true, cover = false }: { label?: boolean; cov
             />
             <line x1="0" y1="-42" x2="0" y2="-150" style={{ stroke: 'var(--amber-500)' }} strokeWidth="1.6" />
           </g>
-          <g transform="translate(610 142)">
+          <g transform="translate(470 142)">
             <rect
               x="-92"
               y="-24"

@@ -248,3 +248,36 @@ for (const width of [320, 768, 1180]) {
     }
   });
 }
+
+test('every painted picture and texture the steps use is served, and none is missing', async ({ page }) => {
+  const painted = new Map<string, number>();
+  page.on('response', (r) => {
+    // The file's own URL constant shadows the global one here, so the path is read from the text.
+    const path = r
+      .url()
+      .replace(/^https?:\/\/[^/]+/, '')
+      .split('?')[0]!;
+    if (path.startsWith('/moisture/')) painted.set(path, r.status());
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  for (let n = 1; n <= 6; n++) {
+    await step(page, n).click();
+    await expect(step(page, n)).toHaveAttribute('aria-current', 'step');
+  }
+  // The steps use the plates for the air, the glass, the corner, the three sources and the brick of the meter's wall.
+  for (const file of ['air', 'glass', 'cutaway', 'leak', 'rain', 'ground', 'tex-brick']) {
+    await expect.poll(() => painted.get(`/moisture/${file}.webp`)).toBe(200);
+  }
+  expect([...painted.values()].filter((status) => status !== 200)).toEqual([]);
+});
+
+test('the page declares a share picture that is served', async ({ page, request }) => {
+  await open(page);
+  const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+  expect(image).toMatch(/\/moisture\/og\.jpg$/);
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+  const response = await request.get('/moisture/og.jpg');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('image/jpeg');
+});

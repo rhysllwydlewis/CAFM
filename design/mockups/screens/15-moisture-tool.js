@@ -12,7 +12,11 @@ const stylesheet = fs.readFileSync(
   path.join(here, '../../../apps/web/app/(marketing)/tools/building-moisture-visualiser/tool.module.css'),
   'utf8',
 );
-const fragmentHtml = (name) => fs.readFileSync(path.join(here, '../fragments/moisture', `${name}.html`), 'utf8');
+// The page serves its painted pictures from /moisture/ (apps/web/public/moisture). A mockup is a file opened from
+// mockups/html, so the same files are reached by a path relative to it, and the mockup shows the real artwork.
+const PAINTED = '../../../apps/web/public/moisture/';
+const fragmentHtml = (name) =>
+  fs.readFileSync(path.join(here, '../fragments/moisture', `${name}.html`), 'utf8').replaceAll('href="/moisture/', `href="${PAINTED}`);
 
 // The page's styles are CSS modules, so their class names cannot collide with the design system's. Here they are plain
 // names beside the design system's own styles (a .badge, a .callout, a .metrics), so each is given an "mm-" prefix, in

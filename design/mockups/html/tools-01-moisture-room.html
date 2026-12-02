@@ -1534,7 +1534,8 @@
 }
 .mm-observations {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  /* The minimum is capped at the room there is, so on a narrow phone it is one column and never wider than its box. */
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   gap: var(--space-2) var(--space-3);
 }
 .mm-observation {
@@ -1674,13 +1675,18 @@
   color: var(--ink-muted);
   font-size: 13px;
 }
-.mm-profileKey i {
+.mm-keySwatch {
   display: inline-block;
   width: 12px;
   height: 12px;
   margin-right: 4px;
   border-radius: 50%;
   vertical-align: -1px;
+}
+.mm-keyPicture {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -2px;
 }
 .mm-floorLine {
   stroke: var(--ink-faint);

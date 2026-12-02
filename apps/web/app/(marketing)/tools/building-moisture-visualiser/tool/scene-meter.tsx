@@ -31,13 +31,8 @@ function MeterStepDrawing() {
     <Stage label="A hand-held moisture meter counting up to 78 on a relative scale, beside four places on a brick wall with readings of 26, 41, 62 and 78. A label says it is not a percentage of water: the readings compare one place with another.">
       <defs>
         <Kit id={id} />
-        <pattern id={`${id}-brick`} width="56" height="28" patternUnits="userSpaceOnUse">
-          <rect width="56" height="28" style={{ fill: 'var(--graphite-950)' }} />
-          <rect x="1.5" y="1.5" width="25" height="11" rx="2" style={{ fill: 'var(--graphite-800)' }} />
-          <rect x="29.5" y="1.5" width="25" height="11" rx="2" style={{ fill: 'var(--graphite-700)' }} />
-          <rect x="-12.5" y="15.5" width="25" height="11" rx="2" style={{ fill: 'var(--graphite-700)' }} />
-          <rect x="15.5" y="15.5" width="25" height="11" rx="2" style={{ fill: 'var(--graphite-800)' }} />
-          <rect x="43.5" y="15.5" width="25" height="11" rx="2" style={{ fill: 'var(--graphite-700)' }} />
+        <pattern id={`${id}-brick`} width="230" height="230" patternUnits="userSpaceOnUse">
+          <image href="/moisture/tex-brick.webp" width="230" height="230" />
         </pattern>
         <linearGradient id={`${id}-body`} x1="0" x2="1" y1="0" y2="0">
           {stop(0, 'graphite-600')}

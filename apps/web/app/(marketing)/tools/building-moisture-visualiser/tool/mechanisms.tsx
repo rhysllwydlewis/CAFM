@@ -65,24 +65,15 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
           {stop(0, 'graphite-600')}
           {stop(1, 'graphite-800')}
         </linearGradient>
-        <pattern id={`${u}t-soil`} width="22" height="22" patternUnits="userSpaceOnUse">
-          <circle cx="4" cy="5" r="1.4" style={{ fill: 'var(--graphite-0)', opacity: 0.1 }} />
-          <circle cx="15" cy="9" r="1" style={{ fill: 'var(--graphite-950)', opacity: 0.4 }} />
-          <circle cx="9" cy="17" r="1.6" style={{ fill: 'var(--graphite-950)', opacity: 0.3 }} />
-          <circle cx="19" cy="19" r="1" style={{ fill: 'var(--graphite-0)', opacity: 0.08 }} />
+        <pattern id={`${u}t-soil`} width="330" height="330" patternUnits="userSpaceOnUse">
+          <image href="/moisture/tex-soil.webp" width="330" height="330" />
         </pattern>
         <linearGradient id={`${u}m-masonry`} x1="0" x2="1" y1="0" y2="0">
           {stop(0, 'graphite-600')}
           {stop(1, 'graphite-700')}
         </linearGradient>
-        <pattern id={`${u}t-brick`} width="40" height="20" patternUnits="userSpaceOnUse">
-          <path
-            d="M0 0H40M0 10H40M20 0V10M0 10V20M40 10V20"
-            fill="none"
-            style={{ stroke: 'var(--graphite-950)', strokeOpacity: 0.4 }}
-            strokeWidth="1.2"
-          />
-          <path d="M1 1H19M21 1H39M1 11H39" fill="none" style={{ stroke: 'var(--graphite-0)', strokeOpacity: 0.07 }} />
+        <pattern id={`${u}t-brick`} width="200" height="200" patternUnits="userSpaceOnUse">
+          <image href="/moisture/tex-brick.webp" width="200" height="200" />
         </pattern>
         <linearGradient id={`${u}m-plaster`} x1="0" x2="1" y1="0" y2="0">
           {stop(0, 'graphite-300')}
@@ -96,13 +87,8 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
           {stop(0, 'graphite-500')}
           {stop(1, 'graphite-700')}
         </linearGradient>
-        <pattern id={`${u}t-slate`} width="16" height="10" patternUnits="userSpaceOnUse">
-          <path
-            d="M0 5Q4 9 8 5T16 5M0 0H16"
-            fill="none"
-            style={{ stroke: 'var(--graphite-950)', strokeOpacity: 0.4 }}
-            strokeWidth="1"
-          />
+        <pattern id={`${u}t-slate`} width="150" height="150" patternUnits="userSpaceOnUse">
+          <image href="/moisture/tex-slate.webp" width="150" height="150" />
         </pattern>
         <linearGradient id={`${u}m-insul`} x1="0" x2="1" y1="0" y2="0">
           {stop(0, 'amber-100', 0.95)}
@@ -120,13 +106,8 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
           {stop(0, 'amber-600')}
           {stop(1, 'amber-700')}
         </linearGradient>
-        <pattern id={`${u}t-grain`} width="40" height="8" patternUnits="userSpaceOnUse">
-          <path
-            d="M0 3Q10 0 20 3T40 3M0 7Q10 4 20 7T40 7"
-            fill="none"
-            style={{ stroke: 'var(--amber-100)', strokeOpacity: 0.25 }}
-            strokeWidth="1"
-          />
+        <pattern id={`${u}t-grain`} width="170" height="170" patternUnits="userSpaceOnUse">
+          <image href="/moisture/tex-timber.webp" width="170" height="170" />
         </pattern>
         <linearGradient id={`${u}m-steel`} x1="0" x2="1" y1="0" y2="0">
           {stop(0, 'graphite-500')}
@@ -261,7 +242,7 @@ function Scene({ els, label, reduced }: { els: El[]; label: string; reduced: boo
                   />
                 )}
                 <rect x={e.x} y={e.y} width={e.w} height={e.h} rx="2" fill={base} />
-                {texture && <rect x={e.x} y={e.y} width={e.w} height={e.h} rx="2" fill={texture} />}
+                {texture && <rect x={e.x} y={e.y} width={e.w} height={e.h} rx="2" fill={texture} opacity="0.92" />}
                 {e.tone === 'water' && (
                   <rect x={e.x} y={e.y} width={e.w} height={Math.min(3, e.h)} fill="#fff" opacity="0.3" />
                 )}

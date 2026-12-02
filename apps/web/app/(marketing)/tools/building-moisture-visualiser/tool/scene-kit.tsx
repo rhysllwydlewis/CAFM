@@ -128,6 +128,46 @@ export function Molecule({
   );
 }
 
+/**
+ * A painted plate behind a scene: generated artwork in the design palette, with the live parts of the scene (molecules,
+ * beads, labels) drawn over it. It is a picture and carries no meaning of its own, so it is hidden from assistive
+ * technology and each scene's label says what is shown. A soft shade at the top and bottom keeps labels readable.
+ */
+export function Plate({
+  id,
+  src,
+  x = 0,
+  y = 0,
+  w = 800,
+  h = 440,
+}: {
+  id: string;
+  src: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+}) {
+  return (
+    <g aria-hidden="true">
+      <image href={src} x={x} y={y} width={w} height={h} preserveAspectRatio="xMidYMid slice" />
+      <rect x={x} y={y} width={w} height={h} fill={`url(#${id}-plateShade)`} />
+    </g>
+  );
+}
+
+/** The soft shade a Plate uses. Put once inside each scene's <defs>, next to <Kit>. */
+export function PlateShade({ id }: { id: string }) {
+  return (
+    <linearGradient id={`${id}-plateShade`} x1="0" x2="0" y1="0" y2="1">
+      {stop(0, 'graphite-950', 0.45)}
+      {stop(0.3, 'graphite-950', 0)}
+      {stop(0.75, 'graphite-950', 0)}
+      {stop(1, 'graphite-950', 0.55)}
+    </linearGradient>
+  );
+}
+
 /** The frame every illustration is drawn in: a fixed shape, so the steps do not jump about as they change. */
 export function Stage({
   label,
