@@ -111,7 +111,7 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
         ) : (
           <div className={`${styles.simpleScene} ${styles.simpleEndScene}`}>
             <div aria-hidden="true" className={styles.simpleEndBackdrop}>
-              <AirScene label={false} />
+              <AirScene label={false} cover />
             </div>
             <div className={styles.simpleEnd}>
               <h3 className={styles.simpleTitle}>Now try it</h3>

@@ -26,7 +26,7 @@ function Panel({ id, t }: { id: string; t: number }) {
   const f = Math.min(1, Math.max(0, (t - COLD) / (HOT - COLD)));
   const w = 150 + p.capacity * 14;
   const left = 380 - w / 2;
-  const top = 96;
+  const top = 84;
   const h = 252;
   const rh = Math.min(100, p.relativeHumidity);
   const mercury = 20 + f * 190;
@@ -95,7 +95,7 @@ function Panel({ id, t }: { id: string; t: number }) {
       </text>
 
       {/* Thermometer */}
-      <g transform="translate(88 0)">
+      <g transform="translate(88 -8)">
         <rect
           x="-15"
           y="84"
@@ -138,7 +138,7 @@ function Panel({ id, t }: { id: string; t: number }) {
       </g>
 
       {/* How full it is */}
-      <g transform="translate(694 214)">
+      <g transform="translate(694 200)">
         <circle r="76" fill="none" style={{ stroke: 'var(--graphite-700)' }} strokeWidth="16" />
         <circle
           r="76"
@@ -170,6 +170,7 @@ function WarmSceneDrawing({ paused }: { paused: boolean }) {
   const id = useSceneId();
   const reduced = useReducedMotion();
   const [t, setT] = useState(COLD);
+  const [hand, setHand] = useState(COLD);
   // How far through its cycle the picture is, so Play carries on from where Pause stopped it.
   const elapsed = useRef(0);
   useEffect(() => {
@@ -186,7 +187,7 @@ function WarmSceneDrawing({ paused }: { paused: boolean }) {
     return () => cancelAnimationFrame(frame);
   }, [reduced, paused]);
 
-  return (
+  const stage = (
     <Stage label="The same amount of water in air at different temperatures. As the air warms, the space it could fill grows and the percentage full falls; as it cools the space shrinks and the percentage rises.">
       <defs>
         <Kit id={id} />
@@ -196,19 +197,28 @@ function WarmSceneDrawing({ paused }: { paused: boolean }) {
         </linearGradient>
       </defs>
       <rect width="800" height="440" fill={`url(#${id}-bg)`} />
-      {reduced ? (
-        <>
-          <g transform="translate(0 70) scale(0.5)">
-            <Panel id={id} t={COLD} />
-          </g>
-          <g transform="translate(400 70) scale(0.5)">
-            <Panel id={id} t={HOT} />
-          </g>
-        </>
-      ) : (
-        <Panel id={id} t={t} />
-      )}
+      <Panel id={id} t={reduced ? hand : t} />
     </Stage>
+  );
+  if (!reduced) return stage;
+  // With reduced motion nothing swings by itself: the person sets the temperature, and the picture follows.
+  return (
+    <div>
+      {stage}
+      <label className={styles.simpleSlider}>
+        <span>Temperature</span>
+        <input
+          type="range"
+          min={COLD}
+          max={HOT}
+          step="0.5"
+          value={hand}
+          onChange={(e) => setHand(Number(e.target.value))}
+          aria-valuetext={`${fixed(hand, 1)} degrees`}
+        />
+        <output>{fixed(hand, 1)} °C</output>
+      </label>
+    </div>
   );
 }
 

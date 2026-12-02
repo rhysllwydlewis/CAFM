@@ -1974,7 +1974,7 @@
   animation: simpleIn 0.5s ease-out;
 }
 .mm-simpleCaption {
-  min-height: 7.6em; /* room for a two-line heading and line, so the controls stay put from step to step */
+  min-height: 6.6em; /* room for a two-line heading and line, so the controls stay put from step to step */
 }
 @media (min-width: 700px) {
   .mm-simpleCaption {
@@ -2006,18 +2006,20 @@
 }
 .mm-simpleEndScene {
   position: relative;
+  min-height: 340px;
 }
 .mm-simpleEndBackdrop {
-  opacity: 0.55;
-  filter: saturate(0.9);
-}
-.mm-simpleEnd {
   position: absolute;
   inset: 0;
+  opacity: 0.55;
+}
+.mm-simpleEnd {
+  position: relative;
   display: grid;
   gap: var(--space-3);
   align-content: center;
   justify-items: center;
+  min-height: 340px;
   padding: var(--space-5);
   background: radial-gradient(ellipse at center, rgb(12 16 22 / 0.78), rgb(12 16 22 / 0.15) 75%);
 }
@@ -2351,22 +2353,25 @@
   .mm-simpleStageWrap {
     animation: none;
   }
-  /* These start invisible and only show while they move, so a still picture shows them where they would be. */
+  /* These start invisible and only show while they move, so a still picture shows each where it would be, spread out. */
   .mm-scFall {
     opacity: 0.95;
-    transform: translateY(56px);
+    transform: translateY(var(--rest, 60px));
   }
   .mm-scRainDrop {
     opacity: 0.85;
-    transform: translate(-8px, 70px);
+    transform: translate(calc(var(--rest, 60px) * -0.1), var(--rest, 60px));
   }
   .mm-scBubble {
     opacity: 0.7;
-    transform: translateY(-60px);
+    transform: translateY(calc(var(--rest, 60px) * -1));
   }
   .mm-scRun {
-    opacity: 0.6;
-    transform: translateY(70px);
+    opacity: 0;
+  }
+  .mm-scFlow {
+    opacity: 0.95;
+    transform: translate(var(--sx, 0px), var(--bob, 0px));
   }
 }
 
@@ -2374,6 +2379,31 @@
   .mm-simpleDots {
     order: 0;
     width: auto;
+  }
+}
+
+.mm-simpleSlider {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-3);
+  padding-inline: var(--space-3);
+  color: var(--ink-muted);
+}
+.mm-simpleSlider output {
+  min-width: 4.5em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+@media (max-width: 699px) {
+  .mm-simpleTitle {
+    margin-top: var(--space-3);
+    font-size: 24px;
+  }
+  .mm-simpleLine {
+    font-size: 16px;
   }
 }
 

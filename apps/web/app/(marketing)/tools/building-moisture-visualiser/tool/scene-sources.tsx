@@ -51,6 +51,7 @@ function SourcesSceneDrawing() {
         delay: -seeded(i, 2) * 1.4,
         dur: 0.9 + seeded(i, 3) * 0.6,
         len: 12 + seeded(i, 4) * 10,
+        rest: 10 + seeded(i, 11) * 120,
       })),
     [],
   );
@@ -69,6 +70,7 @@ function SourcesSceneDrawing() {
         x: 40 + seeded(i, 8) * 156,
         delay: -seeded(i, 9) * 5,
         dur: 3.6 + seeded(i, 10) * 2.6,
+        rest: 10 + seeded(i, 12) * 100,
       })),
     [],
   );
@@ -137,7 +139,11 @@ function SourcesSceneDrawing() {
         <ellipse cx="118" cy="98" rx="5" ry="3" style={{ fill: 'var(--petrol-300)' }} />
         {[0, 1, 2].map((i) => (
           <g key={i} transform="translate(118 100)">
-            <g className={styles.scFall} data-loop="" style={{ animationDelay: `${-i * 0.8}s` }}>
+            <g
+              className={styles.scFall}
+              data-loop=""
+              style={{ animationDelay: `${-i * 0.8}s`, '--rest': `${30 + i * 45}px` } as CSSProperties}
+            >
               <ellipse rx="4.6" ry="6.4" fill={`url(#${id}-drop)`} />
             </g>
           </g>
@@ -168,7 +174,13 @@ function SourcesSceneDrawing() {
             <g
               className={styles.scRainDrop}
               data-loop=""
-              style={{ animationDelay: `${r.delay}s`, animationDuration: `${r.dur}s` } as CSSProperties}
+              style={
+                {
+                  animationDelay: `${r.delay}s`,
+                  animationDuration: `${r.dur}s`,
+                  '--rest': `${r.rest}px`,
+                } as CSSProperties
+              }
             >
               <line
                 x1="0"
@@ -215,7 +227,14 @@ function SourcesSceneDrawing() {
             r="3"
             className={styles.scBubble}
             data-loop=""
-            style={{ fill: 'var(--petrol-200)', animationDelay: `${r.delay}s`, animationDuration: `${r.dur}s` }}
+            style={
+              {
+                fill: 'var(--petrol-200)',
+                animationDelay: `${r.delay}s`,
+                animationDuration: `${r.dur}s`,
+                '--rest': `${r.rest}px`,
+              } as CSSProperties
+            }
           />
         ))}
       </Card>

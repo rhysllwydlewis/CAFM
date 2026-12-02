@@ -23,7 +23,9 @@ function DewSceneDrawing() {
   const beads = useMemo(
     () =>
       Array.from({ length: 44 }, (_, i) => {
-        const y = TOP + 26 + seeded(i, 1) * (BOTTOM - TOP - 44);
+        // Most beads sit on the empty upper part of the glass, where they read as water on the outside and not as bubbles.
+        const upper = seeded(i, 9) < 0.62;
+        const y = upper ? TOP + 22 + seeded(i, 1) * 74 : 170 + seeded(i, 1) * (BOTTOM - 190);
         const e = edge(y);
         const x = e.left + 12 + seeded(i, 2) * (e.right - e.left - 24);
         return { x, y, s: 0.55 + seeded(i, 3) * 0.95, delay: 3.4 + seeded(i, 4) * 3.6 };
@@ -46,6 +48,8 @@ function DewSceneDrawing() {
         delay: -seeded(i + 20, 3) * 9,
         dur: 8 + seeded(i + 20, 4) * 4,
         bob: (seeded(i + 20, 5) - 0.5) * 36,
+        // Where it rests when nothing moves: spread across the room instead of stacked at the start.
+        sx: 20 + seeded(i + 20, 6) * 330,
       })),
     [],
   );
@@ -90,6 +94,10 @@ function DewSceneDrawing() {
           />
           <ellipse cx="-1.7" cy="-2.2" rx="1.5" ry="1.1" fill="#fff" opacity="0.85" />
         </g>
+        <linearGradient id={`${id}-mist`} x1="0" x2="0" y1="0" y2="1">
+          {stop(0, 'graphite-0', 0.2)}
+          {stop(1, 'graphite-0', 0.04)}
+        </linearGradient>
         <clipPath id={`${id}-clip`}>
           <path d={body} />
         </clipPath>
@@ -110,7 +118,12 @@ function DewSceneDrawing() {
             className={styles.scFlow}
             data-loop=""
             style={
-              { animationDuration: `${m.dur}s`, animationDelay: `${m.delay}s`, '--bob': `${m.bob}px` } as CSSProperties
+              {
+                animationDuration: `${m.dur}s`,
+                animationDelay: `${m.delay}s`,
+                '--bob': `${m.bob}px`,
+                '--sx': `${m.sx}px`,
+              } as CSSProperties
             }
           >
             <Molecule id={id} x={70} y={0} size={m.size} loop={false} />
@@ -160,6 +173,15 @@ function DewSceneDrawing() {
         style={{ fill: 'var(--graphite-0)', opacity: 0.12 }}
       />
 
+      {/* A faint mist over the glass as it chills. */}
+      <path
+        d={body}
+        fill={`url(#${id}-mist)`}
+        className={styles.scReveal}
+        data-once=""
+        style={{ animationDelay: '3s', animationDuration: '3s' }}
+      />
+
       {/* Water forming on the glass: beads that come up one by one, and a few that grow and run. */}
       <g clipPath={`url(#${id}-clip)`}>
         {beads.map((b, i) => (
@@ -198,13 +220,13 @@ function DewSceneDrawing() {
 
       {/* The air cooling, step by step: its humidity climbs to 100 % at the dew point. */}
       <g>
-        <rect x="64" y="364" width="580" height="8" rx="4" fill={`url(#${id}-track)`} opacity="0.9" />
+        <rect x="64" y="352" width="580" height="8" rx="4" fill={`url(#${id}-track)`} opacity="0.9" />
         {story.stages.map((s, i) => (
           <g key={i} className={styles.scReveal} data-once="" style={{ animationDelay: `${0.4 + i * 0.5}s` }}>
-            {s.saturated && <circle cx={nodeX(i)} cy="368" r="26" fill={`url(#${id}-cold)`} />}
+            {s.saturated && <circle cx={nodeX(i)} cy="356" r="26" fill={`url(#${id}-cold)`} />}
             <circle
               cx={nodeX(i)}
-              cy="368"
+              cy="356"
               r="11"
               style={{
                 fill: s.saturated ? 'var(--petrol-200)' : 'var(--graphite-900)',
@@ -212,16 +234,16 @@ function DewSceneDrawing() {
               }}
               strokeWidth="3"
             />
-            <text x={nodeX(i)} y="342" textAnchor="middle" className={s.saturated ? styles.scBigAccent : styles.scBig}>
+            <text x={nodeX(i)} y="334" textAnchor="middle" className={s.saturated ? styles.scBigAccent : styles.scBig}>
               {fixed(s.relativeHumidity, 0)} %
             </text>
-            <text x={nodeX(i)} y="400" textAnchor="middle" className={styles.scSmall}>
+            <text x={nodeX(i)} y="394" textAnchor="middle" className={styles.scSmall}>
               {fixed(s.temperature, 1)} °
             </text>
           </g>
         ))}
         <g className={styles.scReveal} data-once="" style={{ animationDelay: `${0.4 + 5 * 0.5 + 0.3}s` }}>
-          <text x={nodeX(5)} y="422" textAnchor="middle" className={styles.scAccentSmall}>
+          <text x={nodeX(5)} y="424" textAnchor="middle" className={styles.scAccentSmall}>
             Dew point
           </text>
         </g>

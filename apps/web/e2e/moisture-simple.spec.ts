@@ -191,6 +191,25 @@ test('with reduced motion nothing moves by itself and there is no play button', 
   await expect(step(page, 2)).toHaveAttribute('aria-current', 'step');
 });
 
+test('with reduced motion the warm and cool picture is driven by a slider the person moves', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await step(page, 2).click();
+  const slider = page.getByRole('slider', { name: 'Temperature' });
+  await expect(slider).toBeVisible();
+  const ring = page
+    .locator('svg text')
+    .filter({ hasText: /^\d{2,3}$/ })
+    .first();
+  const cold = Number(await ring.textContent());
+  await slider.fill('24');
+  const warm = Number(await ring.textContent());
+  // The same water in a bigger space: the percentage full falls as the air warms.
+  expect(warm).toBeLessThan(cold);
+  expect(cold).toBeGreaterThan(85);
+  expect(warm).toBeLessThan(45);
+});
+
 test('the pictures use the engine’s numbers: the room view and the cooling bands agree on the dew point', async ({
   page,
 }) => {

@@ -8,7 +8,7 @@ import styles from '../tool.module.css';
  * Step 1: air carries water. A shaft of window light shows what is always there and never seen: water vapour, drawn as
  * molecules drifting in the beam, and fainter ones in the dark around it.
  */
-function AirSceneDrawing({ label = true }: { label?: boolean }) {
+function AirSceneDrawing({ label = true, cover = false }: { label?: boolean; cover?: boolean }) {
   const id = useSceneId();
   const lit = useMemo(() => {
     // Molecules are placed one at a time, and a place too close to one already there is passed over, so they do not pile up.
@@ -87,7 +87,10 @@ function AirSceneDrawing({ label = true }: { label?: boolean }) {
     }) as CSSProperties;
 
   return (
-    <Stage label="A shaft of window light across a room, lit up with drifting water molecules: the invisible water vapour that is always in the air.">
+    <Stage
+      cover={cover}
+      label="A shaft of window light across a room, lit up with drifting water molecules: the invisible water vapour that is always in the air."
+    >
       <defs>
         <Kit id={id} />
         <linearGradient id={`${id}-wall`} x1="0" x2="0" y1="0" y2="1">
@@ -206,7 +209,6 @@ function AirSceneDrawing({ label = true }: { label?: boolean }) {
 
       {label && (
         <>
-          {/* A label, so the picture says what it is showing. */}
           <g transform="translate(610 292)">
             <circle
               r="40"
@@ -217,21 +219,21 @@ function AirSceneDrawing({ label = true }: { label?: boolean }) {
               strokeWidth="2"
               strokeDasharray="5 7"
             />
-            <line x1="-26" y1="-32" x2="-66" y2="-78" style={{ stroke: 'var(--amber-500)' }} strokeWidth="1.6" />
-            <g transform="translate(-66 -78)">
-              <rect
-                x="-128"
-                y="-26"
-                width="128"
-                height="34"
-                rx="17"
-                style={{ fill: 'var(--graphite-900)', stroke: 'var(--amber-500)' }}
-                strokeWidth="1.6"
-              />
-              <text x="-88" y="0" textAnchor="middle" className={styles.scChip}>
-                Water vapour
-              </text>
-            </g>
+            <line x1="0" y1="-42" x2="0" y2="-150" style={{ stroke: 'var(--amber-500)' }} strokeWidth="1.6" />
+          </g>
+          <g transform="translate(610 142)">
+            <rect
+              x="-92"
+              y="-24"
+              width="184"
+              height="48"
+              rx="24"
+              style={{ fill: 'var(--graphite-900)', stroke: 'var(--amber-500)' }}
+              strokeWidth="1.8"
+            />
+            <text x="0" y="8" textAnchor="middle" className={styles.scChip}>
+              Water vapour
+            </text>
           </g>
         </>
       )}

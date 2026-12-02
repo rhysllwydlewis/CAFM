@@ -114,18 +114,25 @@ export function Stage({
   label,
   children,
   viewBox = '0 0 800 440',
+  cover = false,
 }: {
   label: string;
   children: ReactNode;
   viewBox?: string;
+  /** Fills whatever shape it is given, cropping the edges, instead of fitting inside it. Used behind other content. */
+  cover?: boolean;
 }) {
   return (
     <svg
       viewBox={viewBox}
-      className=""
+      preserveAspectRatio={cover ? 'xMidYMid slice' : 'xMidYMid meet'}
       role="img"
       aria-label={label}
-      style={{ display: 'block', width: '100%', height: 'auto' }}
+      style={
+        cover
+          ? { display: 'block', width: '100%', height: '100%' }
+          : { display: 'block', width: '100%', height: 'auto' }
+      }
     >
       {children}
     </svg>
