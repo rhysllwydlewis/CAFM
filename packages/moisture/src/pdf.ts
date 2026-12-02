@@ -687,7 +687,7 @@ export class PdfBuilder {
     const stamp = `D:${created.toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`;
     beginObject(infoId);
     push(
-      `<< /Title <${winAnsiHex(this.opts.title)}> /Producer <${winAnsiHex('FM Stead building moisture visualiser')}>${this.opts.author ? ` /Author <${winAnsiHex(this.opts.author)}>` : ''}${this.opts.subject ? ` /Subject <${winAnsiHex(this.opts.subject)}>` : ''} /CreationDate (${stamp}) >>\nendobj\n`,
+      `<< /Title <${winAnsiHex(toWinAnsiText(this.opts.title))}> /Producer <${winAnsiHex('FM Stead building moisture visualiser')}>${this.opts.author ? ` /Author <${winAnsiHex(toWinAnsiText(this.opts.author))}>` : ''}${this.opts.subject ? ` /Subject <${winAnsiHex(toWinAnsiText(this.opts.subject))}>` : ''} /CreationDate (${stamp}) >>\nendobj\n`,
     );
 
     const xrefAt = length;

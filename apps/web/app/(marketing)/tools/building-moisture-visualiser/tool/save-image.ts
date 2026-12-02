@@ -27,6 +27,13 @@ const PROPERTIES = [
   'stop-color',
   'stop-opacity',
   'mix-blend-mode',
+  // Points are placed with a CSS transform, so without these they would all sit at the corner.
+  'transform',
+  'transform-origin',
+  'transform-box',
+  'clip-path',
+  'filter',
+  'visibility',
 ];
 
 function inlineStyles(source: Element, copy: Element) {
@@ -128,7 +135,11 @@ async function legendOf(svg: SVGSVGElement): Promise<LegendEntry[]> {
 function notesOf(svg: SVGSVGElement): string[] {
   return (svg.getAttribute('data-image-notes') ?? '')
     .split(' ')
-    .map((id) => document.getElementById(id)?.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+    .map((id) => {
+      const el = document.getElementById(id);
+      // innerText keeps the break between separate lines of a caption; textContent would run them together.
+      return (el?.innerText ?? el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    })
     .filter(Boolean);
 }
 
