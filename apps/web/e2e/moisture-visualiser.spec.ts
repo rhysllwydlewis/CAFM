@@ -209,6 +209,9 @@ test('readings are kept in this browser, exported, imported and cleared', async 
   await expect(inside(page).getByRole('spinbutton', { name: 'Air temperature' })).toHaveValue('');
 
   await page.locator('input[type="file"]').setInputFiles(path!);
+  // Importing reads the file first, and on a narrow screen the readings fold away when it is done: wait for that
+  // before opening them, or they are opened a moment too early and then folded.
+  await expect(page.getByText('Investigation loaded.')).toBeVisible();
   await showReadings(page);
   await expect(inside(page).getByRole('spinbutton', { name: 'Air temperature' })).toHaveValue('19');
 
