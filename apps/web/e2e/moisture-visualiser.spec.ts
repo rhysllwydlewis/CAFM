@@ -224,6 +224,70 @@ test('readings are kept in this browser, exported, imported and cleared', async 
   await expect(inside(page).getByRole('spinbutton', { name: 'Air temperature' })).toHaveValue('19');
 });
 
+test('the room view shows its values, including on a phone', async ({ page }) => {
+  await open(page);
+  await loadExample(page, 'A cold bedroom with high humidity');
+  const room = page.locator('svg[data-image="Room view"]');
+  // The window reveal is below the dew point in this example; its value is drawn in the room and is not hidden.
+  await expect(room.getByText('10.8 °C')).toBeVisible();
+  await expect(room.getByText('above 100 %')).toBeVisible();
+});
+
+test('the vapour pressure graph keeps every marker on it, even for extreme values', async ({ page }) => {
+  // With reduced motion the markers are placed at once instead of gliding there, so what is measured is where they end up.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await loadExample(page, 'A cold bedroom with high humidity');
+  await page.getByRole('tab', { name: 'Condensation' }).click();
+  // Very dry air and a very cold surface put the dew point and surface far below 0 °C; hot, humid air puts the water
+  // vapour near the top of the graph. Each marker must stay inside the picture.
+  const graph = page.locator('svg[data-image="Saturation vapour pressure"]');
+  for (const [humidity, surface, air] of [
+    ['5', '-10', '17.5'],
+    ['95', '40', '40'],
+  ] as const) {
+    await page.getByRole('slider', { name: 'Room air temperature' }).fill(air);
+    await page.getByRole('slider', { name: 'Room relative humidity' }).fill(humidity);
+    await page.getByRole('slider', { name: 'Surface temperature' }).fill(surface);
+    await expect
+      .poll(async () =>
+        graph.evaluate((svg) => {
+          const frame = svg.getBoundingClientRect();
+          const markers = Array.from(svg.querySelectorAll('[class*="move"]'));
+          return (
+            markers.length === 3 &&
+            markers.every((m) => {
+              const box = m.getBoundingClientRect();
+              return (
+                box.left >= frame.left - 1 &&
+                box.right <= frame.right + 1 &&
+                box.top >= frame.top - 1 &&
+                box.bottom <= frame.bottom + 1
+              );
+            })
+          );
+        }),
+      )
+      .toBe(true);
+  }
+});
+
+test('the first step of the client presentation gives its large figures room, so they do not sit on their labels', async ({
+  page,
+}) => {
+  await open(page);
+  await loadExample(page, 'A cold bedroom with high humidity');
+  await page.getByRole('button', { name: 'Present to a client' }).click();
+  const figure = page.getByRole('dialog', { name: 'Client presentation' }).locator('ul li strong').first();
+  await expect(figure).toBeVisible();
+  // The page's own line height is a fixed 20px. A 48px figure in a 20px line spills onto the text above and below it.
+  const { lineBox, fontSize } = await figure.evaluate((el) => ({
+    lineBox: el.getBoundingClientRect().height,
+    fontSize: parseFloat(getComputedStyle(el).fontSize),
+  }));
+  expect(lineBox).toBeGreaterThanOrEqual(fontSize);
+});
+
 test('reduced motion stops the animation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page);

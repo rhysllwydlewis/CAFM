@@ -521,6 +521,10 @@
   stroke: var(--graphite-0);
   stroke-width: 3;
 }
+/* The glow and the highlight strip are decoration: only the surface itself takes the focus ring. */
+.surface:focus-visible .surfaceFx {
+  stroke: none;
+}
 .noReading {
   opacity: 0.5;
   stroke-dasharray: 3 3;
@@ -1210,9 +1214,12 @@
 .tiles small {
   color: var(--ink-muted);
   font-size: 15px;
+  line-height: 1.4;
 }
 .tiles strong {
   font-size: clamp(30px, 4vw, 48px);
+  /* The page's own line height is a fixed 20px, which would squash a figure this size onto the label above it. */
+  line-height: 1.1;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

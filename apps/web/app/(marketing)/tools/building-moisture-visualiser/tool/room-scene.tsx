@@ -83,7 +83,7 @@ const LABEL_AT: Partial<Record<SurfaceKind, { x: number; y: number; anchor: 'sta
   windowReveal: { x: 186, y: 238, anchor: 'start' },
   ceiling: { x: 500, y: 140, anchor: 'middle' },
   internalWall: { x: 816, y: 304, anchor: 'end' },
-  floor: { x: 500, y: 418, anchor: 'middle' },
+  floor: { x: 500, y: 392, anchor: 'middle' },
 };
 
 function drawingId(raw: string) {
@@ -93,16 +93,28 @@ function drawingId(raw: string) {
 /** The most molecules drawn. Their number follows the water the air holds; the drawing is a picture of "more" and "less". */
 const MAX_MOLECULES = 44;
 
-/** Where each molecule rests and how it drifts, fixed for the same index so the room looks the same every time. */
-const MOLECULES = Array.from({ length: MAX_MOLECULES }, (_, i) => ({
-  x: 196 + seeded(i, 1) * 600,
-  y: 132 + seeded(i, 2) * 270,
-  size: 0.55 + seeded(i, 3) * 0.4,
-  dx: (seeded(i, 4) - 0.5) * 90,
-  dy: (seeded(i, 5) - 0.5) * 60,
-  dur: 7 + seeded(i, 6) * 6,
-  delay: -seeded(i, 7) * 8,
-}));
+/**
+ * Where each molecule rests and how it drifts, fixed for the same index so the room looks the same every time. The room is
+ * cut into a grid, one molecule to a cell with a little jitter, and the cells are taken in a shuffled order. However many
+ * are drawn they are spread about the room, not clumped, and each new one lands in an empty cell.
+ */
+const COLS = 11;
+const ROWS = 4;
+const CELL_ORDER = Array.from({ length: MAX_MOLECULES }, (_, i) => i).sort((a, b) => seeded(a, 9) - seeded(b, 9));
+const MOLECULES = Array.from({ length: MAX_MOLECULES }, (_, i) => {
+  const cell = CELL_ORDER[i]!;
+  const w = 600 / COLS;
+  const h = 270 / ROWS;
+  return {
+    x: 196 + (cell % COLS) * w + w * (0.2 + seeded(i, 1) * 0.6),
+    y: 132 + Math.floor(cell / COLS) * h + h * (0.2 + seeded(i, 2) * 0.6),
+    size: 0.55 + seeded(i, 3) * 0.4,
+    dx: (seeded(i, 4) - 0.5) * 60,
+    dy: (seeded(i, 5) - 0.5) * 40,
+    dur: 7 + seeded(i, 6) * 6,
+    delay: -seeded(i, 7) * 8,
+  };
+});
 
 /** A pill behind a value, so it reads clearly over whatever is drawn beneath it. */
 function Chip({
@@ -445,6 +457,7 @@ export function RoomScene({
                           rx="5"
                           fill={fillFor(s)}
                           opacity="0.5"
+                          className={styles.surfaceFx}
                           filter={`url(#${uid}-soft)`}
                         />
                       )}
@@ -469,6 +482,7 @@ export function RoomScene({
                             rx="1"
                             fill="#fff"
                             opacity="0.35"
+                            className={styles.surfaceFx}
                           />
                         ) : (
                           <rect
@@ -479,6 +493,7 @@ export function RoomScene({
                             rx="1"
                             fill="#fff"
                             opacity="0.35"
+                            className={styles.surfaceFx}
                           />
                         ))}
                     </g>

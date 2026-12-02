@@ -17,6 +17,12 @@ import styles from '../tool.module.css';
 
 const BANDS = 8;
 
+// The vapour-pressure graph covers every value the sliders allow: air and surface from -10 to 40 °C, and a dew point that
+// can fall well below that in dry air. 40 °C air at saturation holds about 7.4 kPa.
+const T_MIN = -40;
+const T_MAX = 40;
+const P_MAX = 8;
+
 /** Where each molecule in the lab's air rests, fixed so the picture is the same every time. */
 const LAB_MOLECULES = Array.from({ length: 20 }, (_, i) => ({
   x: 44 + seeded(i + 40, 1) * 420,
@@ -82,11 +88,12 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
   // Saturation vapour pressure curve (kPa) for the graph.
   const curve = useMemo(() => {
     const pts: Array<[number, number]> = [];
-    for (let x = 0; x <= 35; x += 1) pts.push([x, saturationPressureWater(x) / 1000]);
+    for (let x = T_MIN; x <= T_MAX; x += 1) pts.push([x, saturationPressureWater(x) / 1000]);
     return pts;
   }, []);
-  const gx = (temp: number) => 50 + (temp / 35) * 330;
-  const gy = (kpa: number) => 250 - (kpa / 6) * 220;
+  // Positions are held inside the graph, so a value outside it sits on its edge and is never lost off the side.
+  const gx = (temp: number) => 50 + ((Math.min(T_MAX, Math.max(T_MIN, temp)) - T_MIN) / (T_MAX - T_MIN)) * 330;
+  const gy = (kpa: number) => 250 - (Math.min(P_MAX, Math.max(0, kpa)) / P_MAX) * 220;
   const path = curve.map(([x, y], i) => `${i ? 'L' : 'M'}${gx(x).toFixed(1)} ${gy(y).toFixed(1)}`).join(' ');
 
   return (
@@ -356,28 +363,25 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
                     </filter>
                   </defs>
                   <rect width="420" height="300" fill={`url(#${uid}gbg)`} />
-                  {[0, 2, 4, 6].map((y) => (
+                  {[0, 2, 4, 6, 8].map((y) => (
                     <line key={`h${y}`} x1="50" x2="390" y1={gy(y)} y2={gy(y)} className={styles.gridLine} />
                   ))}
-                  {[0, 10, 20, 30].map((x) => (
+                  {[-40, -20, 0, 20, 40].map((x) => (
                     <line key={`v${x}`} x1={gx(x)} x2={gx(x)} y1="30" y2="250" className={styles.gridLine} />
                   ))}
                   {/* Below the curve the air can hold its water; the area is only there to show which side is which. */}
-                  <path d={`${path} L${gx(35).toFixed(1)} 250 L50 250 Z`} fill={`url(#${uid}garea)`} />
+                  <path d={`${path} L${gx(T_MAX).toFixed(1)} 250 L50 250 Z`} fill={`url(#${uid}garea)`} />
                   <path d={path} className={styles.curve} style={{ opacity: 0.45 }} filter={`url(#${uid}gglow)`} />
                   <path d={path} className={styles.curve} />
-                  <text x="300" y="52" textAnchor="end" className={styles.curveLabel}>
-                    Most vapour the air can hold
-                  </text>
                   {/* Axes */}
                   <line x1="50" y1="250" x2="390" y2="250" className={styles.axis} />
                   <line x1="50" y1="30" x2="50" y2="250" className={styles.axis} />
-                  {[0, 10, 20, 30].map((x) => (
+                  {[-40, -20, 0, 20, 40].map((x) => (
                     <text key={x} x={gx(x)} y="268" textAnchor="middle" className={styles.tick}>
                       {x}
                     </text>
                   ))}
-                  {[0, 2, 4, 6].map((y) => (
+                  {[0, 2, 4, 6, 8].map((y) => (
                     <text key={y} x="44" y={gy(y) + 4} textAnchor="end" className={styles.tick}>
                       {y}
                     </text>
@@ -396,9 +400,17 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
                     y2={gy(air.vapourPressure / 1000)}
                     className={styles.vpLine}
                   />
-                  <text x="388" y={gy(air.vapourPressure / 1000) - 6} textAnchor="end" className={styles.curveLabel}>
-                    Water in the air: {fixed(air.vapourPressure / 1000, 2)} kPa
-                  </text>
+                  {/* What the two lines are, in the empty corner at the top left where nothing is plotted */}
+                  <g>
+                    <line x1="58" x2="82" y1="40" y2="40" className={styles.vpLine} />
+                    <text x="90" y="44" className={styles.curveLabel}>
+                      Water in the air: {fixed(air.vapourPressure / 1000, 2)} kPa
+                    </text>
+                    <line x1="58" x2="82" y1="58" y2="58" className={styles.curve} />
+                    <text x="90" y="62" className={styles.curveLabel}>
+                      Most vapour the air can hold
+                    </text>
+                  </g>
                   <line
                     x1={gx(dew)}
                     x2={gx(dew)}
@@ -412,7 +424,13 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
                     style={{ transform: `translate(${gx(air.dryBulb)}px, ${gy(air.vapourPressure / 1000)}px)` }}
                   >
                     <circle r="6" className={styles.pointAir} />
-                    <text y="-12" textAnchor="middle" className={styles.tick}>
+                    {/* To the right of its marker, or below it when the marker is so far right that the label would run off the graph. */}
+                    <text
+                      x={gx(air.dryBulb) > 340 ? 0 : 8}
+                      y={gx(air.dryBulb) > 340 ? 20 : -12}
+                      textAnchor={gx(air.dryBulb) > 340 ? 'middle' : 'start'}
+                      className={styles.tick}
+                    >
                       Room air
                     </text>
                   </g>
@@ -422,7 +440,15 @@ export function CondensationLab({ investigation, derived }: { investigation: Inv
                     style={{ transform: `translate(${gx(dew)}px, ${gy(air.vapourPressure / 1000)}px)` }}
                   >
                     <circle r="6" className={styles.pointDew} />
-                    <text y="20" textAnchor="middle" className={styles.tick}>
+                    {/* The two labels flank their markers, above them: the dew point's to the left and the room air's to the
+                        right, so they never meet and the space below is left for the surface. A dew point so far to the left
+                        that its label would run off the graph has its label on the right instead. */}
+                    <text
+                      x={gx(dew) >= 100 ? -8 : 8}
+                      y="-12"
+                      textAnchor={gx(dew) >= 100 ? 'end' : 'start'}
+                      className={styles.tick}
+                    >
                       Dew point {fixed(dew, 1)}°
                     </text>
                   </g>
