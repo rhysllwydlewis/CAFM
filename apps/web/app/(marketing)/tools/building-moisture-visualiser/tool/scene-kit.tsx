@@ -1,0 +1,133 @@
+'use client';
+
+import { useId, type CSSProperties, type ReactNode } from 'react';
+
+/**
+ * Shared parts of the simple view's illustrations: a safe id for each drawing, the gradients and filters they share, and
+ * the water molecule that stands for vapour. Colours are the design tokens only; depth comes from layering them with
+ * opacity, light and blur, not from new colours.
+ */
+
+/** An id that is safe inside an SVG url(#…) reference, and different for each drawing on the page. */
+export function useSceneId(): string {
+  return 's' + useId().replace(/[^a-zA-Z0-9]/g, '');
+}
+
+/** A number between 0 and 1 that is always the same for the same inputs, so a scene looks the same every time. */
+export const seeded = (i: number, k: number): number => {
+  const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+  // Rounded, so the server and the browser draw the very same numbers.
+  return Math.round((x - Math.floor(x)) * 10000) / 10000;
+};
+
+export const stop = (offset: number, token: string, opacity = 1) => (
+  <stop offset={offset} style={{ stopColor: `var(--${token})`, stopOpacity: opacity }} />
+);
+
+/** Gradients, filters and the molecule symbol every scene can use. Put once inside each scene's <defs>. */
+export function Kit({ id }: { id: string }) {
+  return (
+    <>
+      {/* Glass: a light edge on the left, a dark body, a faint light edge on the right. */}
+      <linearGradient id={`${id}-glass`} x1="0" x2="1" y1="0" y2="0">
+        {stop(0, 'graphite-0', 0.5)}
+        {stop(0.08, 'graphite-0', 0.14)}
+        {stop(0.5, 'graphite-0', 0.03)}
+        {stop(0.92, 'graphite-0', 0.1)}
+        {stop(1, 'graphite-0', 0.32)}
+      </linearGradient>
+      <linearGradient id={`${id}-water`} x1="0" x2="0" y1="0" y2="1">
+        {stop(0, 'petrol-200', 0.55)}
+        {stop(0.35, 'petrol-400', 0.5)}
+        {stop(1, 'petrol-600', 0.7)}
+      </linearGradient>
+      <radialGradient id={`${id}-warm`} cx="0.5" cy="0.5" r="0.5">
+        {stop(0, 'amber-500', 0.55)}
+        {stop(0.5, 'amber-500', 0.16)}
+        {stop(1, 'amber-500', 0)}
+      </radialGradient>
+      <radialGradient id={`${id}-cold`} cx="0.5" cy="0.5" r="0.5">
+        {stop(0, 'petrol-300', 0.6)}
+        {stop(0.5, 'petrol-400', 0.2)}
+        {stop(1, 'petrol-400', 0)}
+      </radialGradient>
+      <radialGradient id={`${id}-oxygen`} cx="0.35" cy="0.3" r="0.8">
+        {stop(0, 'petrol-100')}
+        {stop(0.45, 'petrol-300')}
+        {stop(1, 'petrol-500')}
+      </radialGradient>
+      <radialGradient id={`${id}-hydrogen`} cx="0.35" cy="0.3" r="0.8">
+        {stop(0, 'graphite-0')}
+        {stop(1, 'petrol-200')}
+      </radialGradient>
+      <filter id={`${id}-glow`} x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="6" />
+      </filter>
+      <filter id={`${id}-soft`} x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="2.5" />
+      </filter>
+      <filter id={`${id}-shadow`} x="-30%" y="-30%" width="160%" height="170%">
+        <feDropShadow dx="0" dy="8" stdDeviation="9" floodColor="#000" floodOpacity="0.45" />
+      </filter>
+      {/* A water molecule: one oxygen and two hydrogens at the real angle, about 104.5 degrees. */}
+      <g id={`${id}-h2o`}>
+        <circle cx="-10.5" cy="8" r="6.2" fill={`url(#${id}-hydrogen)`} />
+        <circle cx="10.5" cy="8" r="6.2" fill={`url(#${id}-hydrogen)`} />
+        <circle cx="0" cy="-2" r="10" fill={`url(#${id}-oxygen)`} />
+        <ellipse cx="-3.2" cy="-5.6" rx="3.2" ry="2" fill="#fff" opacity="0.55" />
+      </g>
+    </>
+  );
+}
+
+/** One molecule at a place and size. `loop` marks it as an animation that keeps going, so Pause can hold it. */
+export function Molecule({
+  id,
+  x,
+  y,
+  size = 1,
+  opacity = 1,
+  className,
+  style,
+  loop = true,
+}: {
+  id: string;
+  x: number;
+  y: number;
+  size?: number;
+  opacity?: number;
+  className?: string;
+  style?: CSSProperties;
+  loop?: boolean;
+}) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${size})`} opacity={opacity}>
+      <g className={className} style={style} data-loop={loop ? '' : undefined}>
+        <use href={`#${id}-h2o`} />
+      </g>
+    </g>
+  );
+}
+
+/** The frame every illustration is drawn in: a fixed shape, so the steps do not jump about as they change. */
+export function Stage({
+  label,
+  children,
+  viewBox = '0 0 800 440',
+}: {
+  label: string;
+  children: ReactNode;
+  viewBox?: string;
+}) {
+  return (
+    <svg
+      viewBox={viewBox}
+      className=""
+      role="img"
+      aria-label={label}
+      style={{ display: 'block', width: '100%', height: 'auto' }}
+    >
+      {children}
+    </svg>
+  );
+}

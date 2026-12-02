@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useReducedMotion } from './anim';
-import { CoolingScene, MeterScene, OtherSourcesScene, RoomSimple, VapourScene, WarmCoolScene } from './simple-scenes';
+import { AirScene } from './scene-air';
+import { DewScene } from './scene-dew';
+import { MeterStep } from './scene-meter';
+import { RoomStep } from './scene-room';
+import { SourcesScene } from './scene-sources';
+import { WarmScene } from './scene-warm';
 import styles from '../tool.module.css';
 
 const STEP_MS = 9000;
@@ -15,31 +20,31 @@ interface Step {
 }
 
 const STEPS: Step[] = [
-  { title: 'Air carries water', line: 'An invisible vapour, in every room.', scene: () => <VapourScene /> },
+  { title: 'Air carries water', line: 'An invisible vapour, in every room.', scene: () => <AirScene /> },
   {
     title: 'Warm air holds more',
     line: 'The same water in a bigger jar: the percentage falls.',
-    scene: (paused) => <WarmCoolScene paused={paused} />,
+    scene: (paused) => <WarmScene paused={paused} />,
   },
   {
     title: 'Cool it and it lets go',
     line: 'At the dew point the air is full. Colder than that, water forms.',
-    scene: () => <CoolingScene />,
+    scene: () => <DewScene />,
   },
   {
     title: 'Cold spots go first',
     line: 'The same air is damper against cold surfaces.',
-    scene: (paused) => <RoomSimple paused={paused} />,
+    scene: () => <RoomStep />,
   },
   {
     title: 'Not all damp is condensation',
     line: 'Leaks, rain and the ground can wet a wall too.',
-    scene: () => <OtherSourcesScene />,
+    scene: () => <SourcesScene />,
   },
   {
     title: 'A meter compares, it does not count',
     line: 'A reading is not a percentage of water.',
-    scene: () => <MeterScene />,
+    scene: () => <MeterStep />,
   },
 ];
 
@@ -105,16 +110,21 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
             <p className={styles.simpleLine}>{current.line}</p>
           </>
         ) : (
-          <div className={styles.simpleEnd}>
-            <h3 className={styles.simpleTitle}>Now try it</h3>
-            <p className={styles.simpleLine}>Enter your own readings, or start from an example.</p>
-            <div className={styles.buttonRow}>
-              <button type="button" className="btn primary lg" onClick={onOpenFull}>
-                Use the full tool
-              </button>
-              <button type="button" className="btn lg" onClick={onExample}>
-                Start from an example
-              </button>
+          <div className={`${styles.simpleScene} ${styles.simpleEndScene}`}>
+            <div aria-hidden="true" className={styles.simpleEndBackdrop}>
+              <AirScene label={false} />
+            </div>
+            <div className={styles.simpleEnd}>
+              <h3 className={styles.simpleTitle}>Now try it</h3>
+              <p className={styles.simpleLine}>Enter your own readings, or start from an example.</p>
+              <div className={styles.buttonRow}>
+                <button type="button" className="btn primary lg" onClick={onOpenFull}>
+                  Use the full tool
+                </button>
+                <button type="button" className="btn lg" onClick={onExample}>
+                  Start from an example
+                </button>
+              </div>
             </div>
           </div>
         )}

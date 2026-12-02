@@ -1172,7 +1172,7 @@
     "id": "tools-14-moisture-simple-cooling",
     "group": "Public tools: Building Moisture Visualiser",
     "title": "Simple view: cool it and it lets go",
-    "desc": "Room air cooling band by band to its dew point, with its humidity climbing to 100 %, and water forming on a colder surface. The numbers are the engine's, for made-up readings.",
+    "desc": "Room air drifting towards a cold glass while its humidity climbs step by step to 100 % at the dew point, and water forms on the glass as beads that grow and run. The numbers are the engine's, for made-up readings.",
     "viewport": "tablet",
     "theme": "light",
     "file": "15-moisture-tool.js"
@@ -1181,7 +1181,7 @@
     "id": "tools-15-moisture-simple-room",
     "group": "Public tools: Building Moisture Visualiser",
     "title": "Simple view: cold spots go first",
-    "desc": "The full tool's room cross-section with made-up readings, its caption text left out: the cold corner and window reveal are below the dew point and the warm surfaces are not.",
+    "desc": "A room seen into a corner, with the cold shown as a glow around the external corner and the window and each marked surface labelled from the engine: the corner and window reveal are below the dew point so water can form there, and the internal wall stays dry.",
     "viewport": "tablet",
     "theme": "light",
     "file": "15-moisture-tool.js"
@@ -1190,7 +1190,34 @@
     "id": "tools-16-moisture-simple-end",
     "group": "Public tools: Building Moisture Visualiser",
     "title": "Simple view: now try it",
-    "desc": "The last step offers the full tool or an example to start from. The Simple and Full tool switch stays at the top, and the choice is remembered in the browser.",
+    "desc": "The last step offers the full tool or an example to start from, over a soft version of the first picture. The Simple and Full tool switch stays at the top, and the choice is remembered in the browser.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-17-moisture-simple-air",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Simple view: air carries water",
+    "desc": "The first step: a shaft of window light shows the water vapour that is always in the air, drawn as molecules, with a label.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-18-moisture-simple-sources",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Simple view: not all damp is condensation",
+    "desc": "A leak, rain and the ground each wetting a brick wall in their own way, as three small scenes.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-19-moisture-simple-meter",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Simple view: a meter compares, it does not count",
+    "desc": "A hand-held meter reading 78 on a relative scale beside four places on a wall with readings from 26 to 78, and a label that says the number is not a percentage of water.",
     "viewport": "tablet",
     "theme": "light",
     "file": "15-moisture-tool.js"

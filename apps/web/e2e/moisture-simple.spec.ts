@@ -47,7 +47,7 @@ test('it moves on by itself, and stops when paused', async ({ page }) => {
 test('Pause holds the pictures still as well as the steps, and Play carries on', async ({ page }) => {
   await open(page);
   // The drifting dots are a CSS animation: Pause must stop it.
-  const dot = page.locator('svg circle').first();
+  const dot = page.locator('svg [data-loop]').first();
   await expect(dot).toBeVisible();
   const state = () => dot.evaluate((el) => getComputedStyle(el).animationPlayState);
   expect(await state()).toBe('running');
@@ -61,7 +61,7 @@ test('Pause holds the pictures still as well as the steps, and Play carries on',
   await step(page, 2).click();
   const readout = page
     .locator('svg text')
-    .filter({ hasText: /^\d+ %$/ })
+    .filter({ hasText: /^\d{2,3}$/ })
     .first();
   await expect(readout).toBeVisible();
   await page.getByRole('button', { name: 'Play' }).click();
@@ -160,9 +160,7 @@ test('the pictures use the engine’s numbers: the room view and the cooling ban
   await expect(page.getByRole('img', { name: /dew point, 13\.2 degrees/ })).toBeAttached();
   await expect(page.getByText('100 %')).toHaveCount(1);
   await step(page, 4).click();
-  await expect(
-    page.getByRole('group', { name: /cold corner and window reveal are below the dew point/ }),
-  ).toBeVisible();
+  await expect(page.getByRole('img', { name: /corner and window reveal are below the dew point/ })).toBeVisible();
 });
 
 test('nothing leaves the browser', async ({ page }) => {

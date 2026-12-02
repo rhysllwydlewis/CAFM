@@ -187,7 +187,6 @@ export function RoomScene({
   onSelect,
   threshold,
   label,
-  paused = false,
 }: {
   air: AirProperties | null;
   insideTemperature: number | null;
@@ -198,8 +197,6 @@ export function RoomScene({
   onSelect: (id: string | null) => void;
   threshold: number;
   label?: string;
-  /** Holds the moving particles still, for a view that has a Pause control. Arrows and droplets are paused in CSS. */
-  paused?: boolean;
 }) {
   const reduced = useReducedMotion();
   const uid = drawingId(useId());
@@ -451,7 +448,7 @@ export function RoomScene({
               );
             })}
         </svg>
-        <Vapour count={Math.round(particleCount)} animate={!reduced && !paused} />
+        <Vapour count={Math.round(particleCount)} animate={!reduced} />
         {!air && (
           <p className={styles.sceneEmpty}>Enter the inside air temperature and humidity to bring the room to life.</p>
         )}

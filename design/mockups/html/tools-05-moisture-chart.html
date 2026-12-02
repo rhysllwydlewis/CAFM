@@ -2002,11 +2002,25 @@
   font-size: 18px;
   text-align: center;
 }
+.mm-simpleEndScene {
+  position: relative;
+}
+.mm-simpleEndBackdrop {
+  opacity: 0.55;
+  filter: saturate(0.9);
+}
 .mm-simpleEnd {
+  position: absolute;
+  inset: 0;
   display: grid;
   gap: var(--space-3);
-  place-items: center;
-  padding: var(--space-6) 0;
+  align-content: center;
+  justify-items: center;
+  padding: var(--space-5);
+  background: radial-gradient(ellipse at center, rgb(12 16 22 / 0.78), rgb(12 16 22 / 0.15) 75%);
+}
+.mm-simpleEnd .mm-simpleTitle {
+  margin: 0;
 }
 .mm-simpleEnd .mm-buttonRow {
   justify-content: center;
@@ -2068,211 +2082,270 @@
   }
 }
 
-/* The pictures */
-.mm-simpleRoom {
-  fill: rgb(255 255 255 / 0.03);
-  stroke: var(--ink-faint);
-  stroke-width: 2;
+/* Pause holds the pictures that keep moving still, not only the steps. Each looping animation is marked data-loop; a picture
+   that plays once as it arrives is left to finish, so stepping while paused still shows the new step. */
+.mm-simple[data-paused='true'] [data-loop] {
+  animation-play-state: paused;
 }
-.mm-simpleDot {
-  fill: var(--petrol-200);
-  opacity: 0.85;
-  animation: simpleDrift 7s ease-in-out infinite alternate;
-}
-@keyframes simpleDrift {
-  from {
-    transform: translate(0, 0);
-  }
-  to {
-    transform: translate(var(--dx), var(--dy));
-  }
-}
-.mm-simpleBig {
-  fill: var(--ink);
-  font-size: 26px;
-  font-weight: 600;
-}
-.mm-simpleSmall {
-  fill: var(--ink-muted);
-  font-size: 15px;
-}
-.mm-simpleLabel {
-  fill: var(--ink);
-  font-size: 20px;
-  font-weight: 600;
-}
-.mm-simpleStage {
-  animation: simpleReveal 0.6s ease-out backwards;
-}
-@keyframes simpleReveal {
-  from {
-    opacity: 0;
-  }
-}
-.mm-simpleColdSurface {
-  fill: var(--petrol-600);
-  stroke: var(--petrol-300);
-  stroke-width: 2;
-}
-.mm-simpleDroplet {
-  fill: var(--petrol-100);
-  animation: simpleBead 0.9s ease-out backwards;
+
+/* The illustrations. Only transform and opacity are animated, so they stay smooth. */
+.mm-scDrift {
+  animation: scDrift 8s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
   transform-box: fill-box;
   transform-origin: center;
 }
-@keyframes simpleBead {
+@keyframes scDrift {
   from {
-    opacity: 0;
-    transform: scale(0.2);
+    transform: translate(0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate(var(--dx, 20px), var(--dy, 20px)) rotate(var(--rot, 0deg));
   }
 }
-.mm-simplePipe {
-  fill: var(--graphite-500);
+.mm-scRing {
+  animation: scSpin 14s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
 }
-.mm-simpleWall {
-  fill: var(--graphite-800);
-  stroke: var(--ink-faint);
-  stroke-width: 1.5;
+@keyframes scSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
-.mm-simpleFall {
+.mm-scChip {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.mm-simpleScene {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
+}
+.mm-scSmall {
+  fill: var(--ink-muted);
+  font-size: 15px;
+}
+.mm-scBig {
+  fill: var(--ink);
+  font-size: 24px;
+  font-weight: 600;
+}
+.mm-scHuge {
+  fill: var(--ink);
+  font-size: 46px;
+  font-weight: 700;
+}
+.mm-scBigAccent {
   fill: var(--petrol-200);
-  animation: simpleFall 2.1s ease-in infinite;
+  font-size: 24px;
+  font-weight: 700;
 }
-@keyframes simpleFall {
-  from {
+.mm-scAccentSmall {
+  fill: var(--petrol-200);
+  font-size: 15px;
+  font-weight: 600;
+}
+.mm-scFlow {
+  animation: scFlow 9s linear infinite;
+}
+@keyframes scFlow {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12% {
     opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(400px, var(--bob, 0px));
+  }
+}
+.mm-scBead {
+  animation: scBead 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scBead {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+}
+.mm-scRun {
+  animation: scRun 6s cubic-bezier(0.55, 0, 0.7, 0.6) infinite;
+  opacity: 0;
+}
+@keyframes scRun {
+  0% {
+    opacity: 0;
     transform: translateY(0);
   }
-  to {
-    opacity: 0.2;
-    transform: translateY(196px);
+  8% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(var(--len, 110px));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--len, 110px));
   }
 }
-.mm-simplePuddle {
-  fill: var(--petrol-400);
-  opacity: 0.7;
+.mm-scReveal {
+  animation: scReveal 0.7s ease-out backwards;
 }
-.mm-simpleCloud {
-  fill: var(--graphite-500);
-}
-.mm-simpleRain {
-  stroke: var(--petrol-200);
-  stroke-width: 3;
-  stroke-linecap: round;
-  animation: simpleRain 1.2s linear infinite;
-}
-@keyframes simpleRain {
+@keyframes scReveal {
   from {
-    opacity: 1;
-    transform: translateY(0);
+    opacity: 0;
+  }
+}
+.mm-scPulse {
+  animation: scPulse 2.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scPulse {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
   }
   to {
     opacity: 0;
-    transform: translateY(36px);
+    transform: scale(2.4);
   }
 }
-.mm-simpleWet {
-  fill: var(--petrol-400);
-  opacity: 0.4;
-  animation: simpleWet 4s ease-in-out infinite alternate;
+.mm-scBreathe {
+  animation: scBreathe 6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
 }
-@keyframes simpleWet {
+@keyframes scBreathe {
   from {
-    opacity: 0.05;
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.05);
   }
 }
-.mm-simpleGround {
-  fill: var(--amber-700);
-  opacity: 0.55;
+.mm-scFall {
+  animation: scFall 2.4s cubic-bezier(0.5, 0, 0.9, 0.6) infinite;
+  opacity: 0;
 }
-.mm-simpleRise {
-  fill: var(--petrol-400);
-  opacity: 0.45;
-  transform: scaleY(0.55);
+@keyframes scFall {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(8px) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(150px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(160px) scale(0.6);
+  }
+}
+.mm-scStain {
+  animation: scStain 7s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+@keyframes scStain {
+  from {
+    opacity: 0.4;
+    transform: scale(0.7, 0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+}
+.mm-scRainDrop {
+  animation: scRainDrop 1.2s linear infinite;
+  opacity: 0;
+}
+@keyframes scRainDrop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-16px, 150px);
+  }
+}
+.mm-scRise {
+  animation: scRise 6s ease-in-out infinite alternate;
   transform-box: fill-box;
   transform-origin: bottom;
-  animation: simpleRise 3.2s ease-out backwards;
 }
-@keyframes simpleRise {
+@keyframes scRise {
   from {
-    transform: scaleY(0.02);
+    opacity: 0.45;
+    transform: scaleY(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
   }
 }
-.mm-simpleArrow {
-  fill: none;
-  stroke: var(--amber-500);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  animation: simpleArrow 2s ease-in-out infinite;
+.mm-scBubble {
+  animation: scBubble 4.4s ease-out infinite;
+  opacity: 0;
 }
-@keyframes simpleArrow {
-  50% {
-    opacity: 0.3;
-    transform: translateY(-10px);
-  }
-}
-.mm-simpleArc {
-  fill: none;
-  stroke: var(--ink-faint);
-  stroke-width: 3;
-}
-.mm-simpleTick {
-  stroke: var(--ink-faint);
-  stroke-width: 2;
-}
-.mm-simpleNeedle {
-  transform: rotate(50deg);
-  transform-origin: 400px 300px;
-  animation: simpleSwing 3.4s ease-out backwards;
-}
-@keyframes simpleSwing {
+@keyframes scBubble {
   0% {
-    transform: rotate(-80deg);
+    opacity: 0;
+    transform: translateY(0);
   }
-  55% {
-    transform: rotate(62deg);
+  15% {
+    opacity: 0.9;
   }
-  75% {
-    transform: rotate(44deg);
+  100% {
+    opacity: 0;
+    transform: translateY(-120px);
   }
 }
-.mm-simpleNeedleLine {
-  stroke: var(--amber-500);
-  stroke-width: 5;
-  stroke-linecap: round;
+.mm-scLcd {
+  fill: var(--petrol-200);
+  font-size: 76px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 0 8px var(--petrol-400));
 }
-.mm-simpleHub {
-  fill: var(--graphite-0);
+.mm-scLcdSmall {
+  fill: var(--petrol-300);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
-.mm-simpleNotChip {
-  fill: none;
-  stroke: var(--amber-500);
-  stroke-width: 2;
-}
-.mm-simpleStrike {
-  stroke: var(--amber-500);
-  stroke-width: 3;
-}
-.mm-simple [data-reduced='true'] {
-  animation: none;
-}
+
 @media (prefers-reduced-motion: reduce) {
-  .mm-simpleStageWrap,
-  .mm-simpleStage,
-  .mm-simpleDot,
-  .mm-simpleDroplet,
-  .mm-simpleFall,
-  .mm-simpleRain,
-  .mm-simpleWet,
-  .mm-simpleRise,
-  .mm-simpleArrow,
-  .mm-simpleNeedle {
+  .mm-simple [data-loop],
+  .mm-simple [data-once],
+  .mm-simpleStageWrap {
     animation: none;
   }
-}
-.mm-simpleScene figcaption {
-  display: none;
 }
 
 .mm-simple *, .mm-simple { animation: none !important; }</style><div class="mm-page"><div class="mm-toolWrap" style="padding-top:24px"><div class="mm-toolRoot" id="tool" data-ready="true"><div class="mm-toolbar" role="toolbar" aria-label="Investigation"><div class="mm-toolbarGroup"><label for="example-select" class="mm-srOnly">Load an example</label><select id="example-select"><option value="" selected="">Load an example…</option><option value="cold-bedroom">A cold bedroom with high humidity</option><option value="bathroom">A bathroom after a shower</option><option value="window-reveal">A cold window reveal</option><option value="external-corner">An external corner with elevated surface humidity</option><option value="warm-vs-cold-air">Warm indoor air against cold outdoor air</option><option value="low-level-readings">A wall with elevated low-level moisture readings</option><option value="plumbing-leak">A suspected plumbing leak</option><option value="rainwater-goods">A wall affected by defective rainwater goods</option><option value="drying-after-leak">A building drying following a repaired leak</option><option value="inconclusive-moisture">An inconclusive moisture investigation</option><option value="logger-week">A week of logger readings in a cold bedroom</option></select><button type="button" class="btn primary">Present to a client</button></div><div class="mm-toolbarGroup"><button type="button" class="btn">Export investigation</button><button type="button" class="btn">Import</button><input type="file" accept="application/json,.json" hidden=""><button type="button" class="btn">Readings as CSV</button><button type="button" class="btn">Print summary</button></div><div class="mm-toolbarGroup" role="group" aria-label="Reports"><label for="prepared-by" class="mm-srOnly">Prepared by, shown on the reports (optional)</label><input id="prepared-by" type="text" class="mm-preparedBy" placeholder="Prepared by (optional)" maxlength="80" value=""><button type="button" class="btn">Save this view as an image</button><button type="button" class="btn">Technical report (PDF)</button><button type="button" class="btn">Client report (PDF)</button><button type="button" class="btn">Clear</button></div></div><p class="mm-privacy" role="status">Loaded “A cold bedroom with high humidity”. This is illustrative example data.</p><p class="mm-exampleBanner" role="note">Illustrative example: these readings are made up to show what the tool can do. They are not a real building.</p><div class="mm-workspace"><aside class="mm-sidebar" aria-label="Readings"><details open="" class="mm-sidebarDetails"><summary><h2>Readings</h2><span class="mm-summaryHint"></span></summary><p class="mm-fieldHint">Enter any combination. Blank means no reading, and is never treated as zero. Results appear as you type.</p><div class="mm-readings"><fieldset class="mm-group"><legend>Inside air</legend><div class="mm-field"><label for="_R_4era5fiv5ubtb_">Air temperature</label><div class="mm-fieldRow"><input id="_R_4era5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="17.5"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Air temperature, slider" type="range" value="17.5"></div><div class="mm-field"><label for="inside-air-humidity-kind">Humidity reading</label><select id="inside-air-humidity-kind"><option value="relativeHumidity" selected="">Relative humidity<!-- --> (<!-- -->%<!-- -->)</option><option value="dewPoint">Dew point<!-- --> (<!-- -->°C<!-- -->)</option><option value="wetBulb">Wet-bulb temperature<!-- --> (<!-- -->°C<!-- -->)</option><option value="vapourPressure">Vapour pressure<!-- --> (<!-- -->Pa<!-- -->)</option><option value="humidityRatio">Humidity ratio<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="specificHumidity">Specific humidity<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="absoluteHumidity">Absolute humidity<!-- --> (<!-- -->g/m³<!-- -->)</option></select></div><div class="mm-field"><label for="_R_8era5fiv5ubtb_">Relative humidity</label><div class="mm-fieldRow"><input id="_R_8era5fiv5ubtb_" type="number" step="0.5" placeholder="No reading" value="68"><span class="mm-unit">%</span></div><input class="mm-range" min="0" max="100" step="0.5" aria-label="Relative humidity, slider" type="range" value="68"></div></fieldset><fieldset class="mm-group"><legend>Outside air</legend><div class="mm-field"><label for="_R_4mra5fiv5ubtb_">Air temperature</label><div class="mm-fieldRow"><input id="_R_4mra5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="4"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Air temperature, slider" type="range" value="4"></div><div class="mm-field"><label for="outside-air-humidity-kind">Humidity reading</label><select id="outside-air-humidity-kind"><option value="relativeHumidity" selected="">Relative humidity<!-- --> (<!-- -->%<!-- -->)</option><option value="dewPoint">Dew point<!-- --> (<!-- -->°C<!-- -->)</option><option value="wetBulb">Wet-bulb temperature<!-- --> (<!-- -->°C<!-- -->)</option><option value="vapourPressure">Vapour pressure<!-- --> (<!-- -->Pa<!-- -->)</option><option value="humidityRatio">Humidity ratio<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="specificHumidity">Specific humidity<!-- --> (<!-- -->g/kg<!-- -->)</option><option value="absoluteHumidity">Absolute humidity<!-- --> (<!-- -->g/m³<!-- -->)</option></select></div><div class="mm-field"><label for="_R_8mra5fiv5ubtb_">Relative humidity</label><div class="mm-fieldRow"><input id="_R_8mra5fiv5ubtb_" type="number" step="0.5" placeholder="No reading" value="88"><span class="mm-unit">%</span></div><input class="mm-range" min="0" max="100" step="0.5" aria-label="Relative humidity, slider" type="range" value="88"></div></fieldset><fieldset class="mm-group"><legend>Surface temperatures</legend><p class="mm-fieldHint">Enter any you have measured. Select a surface here or in the room to see it explained.</p><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_4mura5fiv5ubtb_">Main external wall</label><div class="mm-fieldRow"><input id="_R_4mura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="15"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Main external wall, slider" type="range" value="15"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Main external wall">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_56ura5fiv5ubtb_">External corner</label><div class="mm-fieldRow"><input id="_R_56ura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="12.4"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="External corner, slider" type="range" value="12.4"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain External corner">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_5mura5fiv5ubtb_">Window reveal</label><div class="mm-fieldRow"><input id="_R_5mura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="10.8"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Window reveal, slider" type="range" value="10.8"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Window reveal">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_66ura5fiv5ubtb_">Internal wall</label><div class="mm-fieldRow"><input id="_R_66ura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="17.2"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Internal wall, slider" type="range" value="17.2"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Internal wall">Explain</button></div><div class="mm-surfaceRow "><div class="mm-field"><label for="_R_6mura5fiv5ubtb_">Ceiling</label><div class="mm-fieldRow"><input id="_R_6mura5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="16.8"><span class="mm-unit">°C</span></div><input class="mm-range" min="-10" max="40" step="0.1" aria-label="Ceiling, slider" type="range" value="16.8"></div><button type="button" class="btn mm-small" aria-pressed="false" aria-label="Explain Ceiling">Explain</button></div><div class="mm-addRow"><label for="add-surface" class="mm-srOnly">Kind of surface to add</label><select id="add-surface"><option value="externalWall">Main external wall</option><option value="externalCorner">External corner</option><option value="windowReveal">Window reveal</option><option value="internalWall">Internal wall</option><option value="ceiling">Ceiling</option><option value="floor" selected="">Floor</option><option value="custom">Other surface</option></select><button type="button" class="btn">Add surface</button></div></fieldset><details class="mm-group"><summary>Conditions and details</summary><div class="mm-field"><label for="_R_56ra5fiv5ubtb_">Atmospheric pressure</label><div class="mm-fieldRow"><input id="_R_56ra5fiv5ubtb_" type="number" step="1" placeholder="No reading" aria-describedby="_R_56ra5fiv5ubtb_-note" value=""><span class="mm-unit">hPa</span></div><p id="_R_56ra5fiv5ubtb_-note" class="mm-fieldHint">Blank: standard pressure, 1,013.25 hPa, is assumed.</p></div><div class="mm-field"><label for="_R_76ra5fiv5ubtb_">Surface humidity screening level</label><div class="mm-fieldRow"><input id="_R_76ra5fiv5ubtb_" type="number" step="1" placeholder="No reading" aria-describedby="_R_76ra5fiv5ubtb_-note" value="80"><span class="mm-unit">%</span></div><p id="_R_76ra5fiv5ubtb_-note" class="mm-fieldHint">80 % is a common screening level for mould risk. It is not a universal threshold.</p></div><div class="mm-field"><label for="f-title">Investigation title</label><input id="f-title" type="text" maxlength="200" value="A cold bedroom with high humidity"></div><div class="mm-field"><label for="f-location">Property or location</label><input id="f-location" type="text" maxlength="200" value=""></div><div class="mm-field"><label for="f-room">Room</label><input id="f-room" type="text" maxlength="200" value="Bedroom"></div><div class="mm-field"><label for="f-instrument">Instrument make and model</label><input id="f-instrument" type="text" maxlength="200" value=""></div><div class="mm-field"><label for="f-date">Date of readings</label><input id="f-date" type="date" value=""></div><div class="mm-field"><label for="f-observations">Observations</label><textarea id="f-observations" rows="4" maxlength="4000">Illustrative example. Readings taken early morning with the heating off overnight.</textarea></div></details></div></details></aside><div class="mm-stage"><div role="tablist" aria-label="Views" class="mm-tabs"><button type="button" role="tab" id="tab-room" aria-selected="false" tabindex="-1">Room</button><button type="button" role="tab" id="tab-condensation" aria-selected="false" tabindex="-1">Condensation</button><button type="button" role="tab" id="tab-humidity" aria-selected="false" tabindex="-1">Humidity</button><button type="button" role="tab" id="tab-whatif" aria-selected="false" tabindex="-1">What if</button><button type="button" role="tab" id="tab-chart" aria-selected="true" tabindex="0" aria-controls="panel-chart">Chart</button><button type="button" role="tab" id="tab-meter" aria-selected="false" tabindex="-1">Meter readings</button><button type="button" role="tab" id="tab-wall" aria-selected="false" tabindex="-1">Wall map</button><button type="button" role="tab" id="tab-logger" aria-selected="false" tabindex="-1">Logger data</button><button type="button" role="tab" id="tab-mechanisms" aria-selected="false" tabindex="-1">Mechanisms</button><button type="button" role="tab" id="tab-meaning" aria-selected="false" tabindex="-1">What it means</button><button type="button" role="tab" id="tab-evidence" aria-selected="false" tabindex="-1">Evidence</button></div><div role="tabpanel" id="panel-chart" aria-labelledby="tab-chart" class="mm-panel"><section class="mm-lab" aria-labelledby="chart-title"><div class="mm-labHead"><h2 id="chart-title">Psychrometric chart</h2><p>Across is the air temperature; up is the water in the air. The curved lines are relative humidity: the top one, 100 %, is saturation. An air point is a pair of readings; moving up means more water, moving right means warmer. The shaded band is air at 80 % relative humidity or more (your screening level), up to saturation.</p><div class="mm-buttonRow"><div class="mm-segment" role="group" aria-label="Chart view"><button type="button" aria-pressed="true">Simple</button><button type="button" aria-pressed="false">Engineering</button></div><label class="mm-check"><input type="checkbox"> Show cooling towards saturation</label></div></div><div class="mm-chartFrame"><svg data-image="Psychrometric chart" viewBox="0 0 960 620" class="mm-chartSvg" role="group" aria-label="Psychrometric chart with Outside air at 4.0 degrees and 88 percent, Inside air at 17.5 degrees and 68 percent"><defs><clipPath id="chart-clip"><rect x="70" y="30" width="830" height="530"></rect></clipPath></defs><rect x="70" y="30" width="830" height="530" class="mm-chartBg"></rect><g clip-path="url(#chart-clip)"><path d="M70.0 528.8 L78.3 527.6 L86.6 526.3 L94.9 524.9 L103.2 523.5 L111.5 522.1 L119.8 520.6 L128.1 519.0 L136.4 517.4 L144.7 515.8 L153.0 514.1 L161.3 512.3 L169.6 510.5 L177.9 508.6 L186.2 506.6 L194.5 504.6 L202.8 502.5 L211.1 500.3 L219.4 498.0 L227.7 495.7 L236.0 493.3 L244.3 490.8 L252.6 488.3 L260.9 485.6 L269.2 482.9 L277.5 480.1 L285.8 477.2 L294.1 474.2 L302.4 471.1 L310.7 467.9 L319.0 464.6 L327.3 461.2 L335.6 457.6 L343.9 454.0 L352.2 450.3 L360.5 446.4 L368.8 442.4 L377.1 438.3 L385.4 434.1 L393.7 429.7 L402.0 425.2 L410.3 420.6 L418.6 415.8 L426.9 410.8 L435.2 405.8 L443.5 400.5 L451.8 395.1 L460.1 389.6 L468.4 383.9 L476.7 378.0 L485.0 371.9 L493.3 365.6 L501.6 359.2 L509.9 352.6 L518.2 345.8 L526.5 338.7 L534.8 331.5 L543.1 324.0 L551.4 316.4 L559.7 308.5 L568.0 300.4 L576.3 292.0 L584.6 283.4 L592.9 274.6 L601.2 265.5 L609.5 256.2 L617.8 246.5 L626.1 236.6 L634.4 226.5 L642.7 216.0 L651.0 205.2 L659.3 194.2 L667.6 182.8 L675.9 171.1 L684.2 159.0 L692.5 146.7 L700.8 134.0 L709.1 120.9 L717.4 107.4 L725.7 93.6 L734.0 79.4 L742.3 64.8 L750.6 49.8 L758.9 34.4 L767.2 18.6 L775.5 2.3 L783.8 -14.5 L792.1 -31.7 L800.4 -49.3 L808.7 -67.5 L817.0 -76.0 L825.3 -76.0 L833.6 -76.0 L841.9 -76.0 L850.2 -76.0 L858.5 -76.0 L866.8 -76.0 L875.1 -76.0 L883.4 -76.0 L891.7 -76.0 L900.0 -76.0 L900.0 -76.0 L891.7 -76.0 L883.4 -76.0 L875.1 -64.6 L866.8 -47.1 L858.5 -30.0 L850.2 -13.3 L841.9 2.9 L833.6 18.7 L825.3 34.1 L817.0 49.1 L808.7 63.7 L800.4 77.9 L792.1 91.7 L783.8 105.2 L775.5 118.3 L767.2 131.1 L758.9 143.5 L750.6 155.6 L742.3 167.4 L734.0 178.9 L725.7 190.0 L717.4 200.9 L709.1 211.5 L700.8 221.8 L692.5 231.8 L684.2 241.6 L675.9 251.0 L667.6 260.3 L659.3 269.3 L651.0 278.0 L642.7 286.5 L634.4 294.8 L626.1 302.8 L617.8 310.7 L609.5 318.3 L601.2 325.7 L592.9 332.9 L584.6 339.9 L576.3 346.7 L568.0 353.3 L559.7 359.7 L551.4 366.0 L543.1 372.0 L534.8 378.0 L526.5 383.7 L518.2 389.3 L509.9 394.7 L501.6 399.9 L493.3 405.1 L485.0 410.0 L476.7 414.9 L468.4 419.5 L460.1 424.1 L451.8 428.5 L443.5 432.8 L435.2 437.0 L426.9 441.0 L418.6 444.9 L410.3 448.7 L402.0 452.4 L393.7 456.0 L385.4 459.5 L377.1 462.9 L368.8 466.1 L360.5 469.3 L352.2 472.4 L343.9 475.4 L335.6 478.3 L327.3 481.1 L319.0 483.8 L310.7 486.4 L302.4 489.0 L294.1 491.4 L285.8 493.8 L277.5 496.2 L269.2 498.4 L260.9 500.6 L252.6 502.7 L244.3 504.7 L236.0 506.7 L227.7 508.6 L219.4 510.5 L211.1 512.3 L202.8 514.0 L194.5 515.7 L186.2 517.3 L177.9 518.9 L169.6 520.4 L161.3 521.9 L153.0 523.3 L144.7 524.7 L136.4 526.0 L128.1 527.3 L119.8 528.5 L111.5 529.7 L103.2 530.8 L94.9 532.0 L86.6 533.0 L78.3 534.1 L70.0 535.1 Z" class="mm-nearSat"></path><path d="M70.0 556.9 L78.3 556.8 L86.6 556.6 L94.9 556.5 L103.2 556.4 L111.5 556.2 L119.8 556.1 L128.1 555.9 L136.4 555.8 L144.7 555.6 L153.0 555.4 L161.3 555.2 L169.6 555.1 L177.9 554.9 L186.2 554.7 L194.5 554.5 L202.8 554.3 L211.1 554.1 L219.4 553.8 L227.7 553.6 L236.0 553.4 L244.3 553.1 L252.6 552.9 L260.9 552.6 L269.2 552.3 L277.5 552.1 L285.8 551.8 L294.1 551.5 L302.4 551.2 L310.7 550.9 L319.0 550.5 L327.3 550.2 L335.6 549.8 L343.9 549.5 L352.2 549.1 L360.5 548.7 L368.8 548.4 L377.1 548.0 L385.4 547.5 L393.7 547.1 L402.0 546.7 L410.3 546.2 L418.6 545.7 L426.9 545.3 L435.2 544.8 L443.5 544.3 L451.8 543.7 L460.1 543.2 L468.4 542.6 L476.7 542.1 L485.0 541.5 L493.3 540.9 L501.6 540.2 L509.9 539.6 L518.2 538.9 L526.5 538.3 L534.8 537.6 L543.1 536.9 L551.4 536.1 L559.7 535.4 L568.0 534.6 L576.3 533.8 L584.6 533.0 L592.9 532.1 L601.2 531.2 L609.5 530.4 L617.8 529.4 L626.1 528.5 L634.4 527.5 L642.7 526.5 L651.0 525.5 L659.3 524.5 L667.6 523.4 L675.9 522.3 L684.2 521.2 L692.5 520.0 L700.8 518.8 L709.1 517.6 L717.4 516.4 L725.7 515.1 L734.0 513.8 L742.3 512.4 L750.6 511.0 L758.9 509.6 L767.2 508.2 L775.5 506.7 L783.8 505.1 L792.1 503.6 L800.4 502.0 L808.7 500.3 L817.0 498.6 L825.3 496.9 L833.6 495.1 L841.9 493.3 L850.2 491.5 L858.5 489.6 L866.8 487.6 L875.1 485.6 L883.4 483.6 L891.7 481.5 L900.0 479.3" class="mm-rhLine"></path><path d="M70.0 553.8 L78.3 553.5 L86.6 553.3 L94.9 553.0 L103.2 552.7 L111.5 552.4 L119.8 552.1 L128.1 551.8 L136.4 551.5 L144.7 551.2 L153.0 550.8 L161.3 550.5 L169.6 550.1 L177.9 549.7 L186.2 549.4 L194.5 549.0 L202.8 548.5 L211.1 548.1 L219.4 547.7 L227.7 547.2 L236.0 546.7 L244.3 546.2 L252.6 545.7 L260.9 545.2 L269.2 544.7 L277.5 544.1 L285.8 543.5 L294.1 542.9 L302.4 542.3 L310.7 541.7 L319.0 541.0 L327.3 540.4 L335.6 539.7 L343.9 539.0 L352.2 538.2 L360.5 537.5 L368.8 536.7 L377.1 535.9 L385.4 535.0 L393.7 534.2 L402.0 533.3 L410.3 532.4 L418.6 531.5 L426.9 530.5 L435.2 529.5 L443.5 528.5 L451.8 527.4 L460.1 526.3 L468.4 525.2 L476.7 524.1 L485.0 522.9 L493.3 521.7 L501.6 520.4 L509.9 519.1 L518.2 517.8 L526.5 516.4 L534.8 515.0 L543.1 513.6 L551.4 512.1 L559.7 510.6 L568.0 509.0 L576.3 507.4 L584.6 505.8 L592.9 504.1 L601.2 502.3 L609.5 500.5 L617.8 498.7 L626.1 496.8 L634.4 494.9 L642.7 492.9 L651.0 490.8 L659.3 488.7 L667.6 486.6 L675.9 484.4 L684.2 482.1 L692.5 479.7 L700.8 477.4 L709.1 474.9 L717.4 472.4 L725.7 469.8 L734.0 467.1 L742.3 464.4 L750.6 461.6 L758.9 458.8 L767.2 455.8 L775.5 452.8 L783.8 449.7 L792.1 446.6 L800.4 443.3 L808.7 440.0 L817.0 436.6 L825.3 433.1 L833.6 429.5 L841.9 425.8 L850.2 422.1 L858.5 418.2 L866.8 414.3 L875.1 410.2 L883.4 406.1 L891.7 401.8 L900.0 397.5" class="mm-rhLine"></path><path d="M70.0 550.7 L78.3 550.3 L86.6 549.9 L94.9 549.5 L103.2 549.1 L111.5 548.7 L119.8 548.2 L128.1 547.7 L136.4 547.3 L144.7 546.8 L153.0 546.3 L161.3 545.7 L169.6 545.2 L177.9 544.6 L186.2 544.0 L194.5 543.4 L202.8 542.8 L211.1 542.2 L219.4 541.5 L227.7 540.8 L236.0 540.1 L244.3 539.3 L252.6 538.6 L260.9 537.8 L269.2 537.0 L277.5 536.1 L285.8 535.3 L294.1 534.4 L302.4 533.5 L310.7 532.5 L319.0 531.5 L327.3 530.5 L335.6 529.5 L343.9 528.4 L352.2 527.3 L360.5 526.2 L368.8 525.0 L377.1 523.8 L385.4 522.5 L393.7 521.2 L402.0 519.9 L410.3 518.5 L418.6 517.1 L426.9 515.7 L435.2 514.2 L443.5 512.6 L451.8 511.1 L460.1 509.4 L468.4 507.7 L476.7 506.0 L485.0 504.2 L493.3 502.4 L501.6 500.5 L509.9 498.6 L518.2 496.6 L526.5 494.5 L534.8 492.4 L543.1 490.3 L551.4 488.0 L559.7 485.7 L568.0 483.4 L576.3 481.0 L584.6 478.5 L592.9 475.9 L601.2 473.3 L609.5 470.6 L617.8 467.8 L626.1 465.0 L634.4 462.0 L642.7 459.0 L651.0 455.9 L659.3 452.7 L667.6 449.5 L675.9 446.1 L684.2 442.7 L692.5 439.2 L700.8 435.6 L709.1 431.8 L717.4 428.0 L725.7 424.1 L734.0 420.1 L742.3 416.0 L750.6 411.8 L758.9 407.4 L767.2 403.0 L775.5 398.4 L783.8 393.7 L792.1 388.9 L800.4 384.0 L808.7 379.0 L817.0 373.8 L825.3 368.5 L833.6 363.1 L841.9 357.5 L850.2 351.8 L858.5 345.9 L866.8 339.9 L875.1 333.8 L883.4 327.5 L891.7 321.0 L900.0 314.4" class="mm-rhLine"></path><path d="M70.0 547.6 L78.3 547.1 L86.6 546.5 L94.9 546.0 L103.2 545.4 L111.5 544.9 L119.8 544.3 L128.1 543.7 L136.4 543.0 L144.7 542.4 L153.0 541.7 L161.3 541.0 L169.6 540.2 L177.9 539.5 L186.2 538.7 L194.5 537.9 L202.8 537.1 L211.1 536.2 L219.4 535.3 L227.7 534.4 L236.0 533.4 L244.3 532.4 L252.6 531.4 L260.9 530.4 L269.2 529.3 L277.5 528.2 L285.8 527.0 L294.1 525.8 L302.4 524.6 L310.7 523.3 L319.0 522.0 L327.3 520.7 L335.6 519.3 L343.9 517.8 L352.2 516.4 L360.5 514.8 L368.8 513.3 L377.1 511.6 L385.4 510.0 L393.7 508.3 L402.0 506.5 L410.3 504.6 L418.6 502.8 L426.9 500.8 L435.2 498.8 L443.5 496.8 L451.8 494.6 L460.1 492.5 L468.4 490.2 L476.7 487.9 L485.0 485.5 L493.3 483.1 L501.6 480.6 L509.9 478.0 L518.2 475.3 L526.5 472.5 L534.8 469.7 L543.1 466.8 L551.4 463.8 L559.7 460.8 L568.0 457.6 L576.3 454.4 L584.6 451.0 L592.9 447.6 L601.2 444.1 L609.5 440.4 L617.8 436.7 L626.1 432.9 L634.4 429.0 L642.7 424.9 L651.0 420.8 L659.3 416.5 L667.6 412.2 L675.9 407.7 L684.2 403.1 L692.5 398.3 L700.8 393.5 L709.1 388.5 L717.4 383.3 L725.7 378.1 L734.0 372.7 L742.3 367.1 L750.6 361.5 L758.9 355.6 L767.2 349.6 L775.5 343.5 L783.8 337.2 L792.1 330.7 L800.4 324.1 L808.7 317.3 L817.0 310.3 L825.3 303.2 L833.6 295.9 L841.9 288.3 L850.2 280.6 L858.5 272.7 L866.8 264.6 L875.1 256.3 L883.4 247.8 L891.7 239.1 L900.0 230.1" class="mm-rhLine"></path><path d="M70.0 544.4 L78.3 543.8 L86.6 543.2 L94.9 542.5 L103.2 541.8 L111.5 541.1 L119.8 540.3 L128.1 539.6 L136.4 538.8 L144.7 537.9 L153.0 537.1 L161.3 536.2 L169.6 535.3 L177.9 534.3 L186.2 533.4 L194.5 532.3 L202.8 531.3 L211.1 530.2 L219.4 529.1 L227.7 528.0 L236.0 526.8 L244.3 525.5 L252.6 524.3 L260.9 522.9 L269.2 521.6 L277.5 520.2 L285.8 518.7 L294.1 517.3 L302.4 515.7 L310.7 514.1 L319.0 512.5 L327.3 510.8 L335.6 509.1 L343.9 507.3 L352.2 505.4 L360.5 503.5 L368.8 501.5 L377.1 499.5 L385.4 497.4 L393.7 495.2 L402.0 493.0 L410.3 490.7 L418.6 488.4 L426.9 485.9 L435.2 483.4 L443.5 480.8 L451.8 478.2 L460.1 475.4 L468.4 472.6 L476.7 469.7 L485.0 466.7 L493.3 463.7 L501.6 460.5 L509.9 457.3 L518.2 453.9 L526.5 450.5 L534.8 446.9 L543.1 443.3 L551.4 439.5 L559.7 435.7 L568.0 431.7 L576.3 427.6 L584.6 423.4 L592.9 419.1 L601.2 414.7 L609.5 410.2 L617.8 405.5 L626.1 400.7 L634.4 395.7 L642.7 390.7 L651.0 385.4 L659.3 380.1 L667.6 374.6 L675.9 368.9 L684.2 363.1 L692.5 357.2 L700.8 351.0 L709.1 344.7 L717.4 338.3 L725.7 331.7 L734.0 324.9 L742.3 317.9 L750.6 310.7 L758.9 303.3 L767.2 295.8 L775.5 288.0 L783.8 280.1 L792.1 271.9 L800.4 263.5 L808.7 255.0 L817.0 246.1 L825.3 237.1 L833.6 227.8 L841.9 218.3 L850.2 208.6 L858.5 198.5 L866.8 188.3 L875.1 177.7 L883.4 167.0 L891.7 155.9 L900.0 144.5" class="mm-rhLine"></path><path d="M70.0 541.3 L78.3 540.6 L86.6 539.8 L94.9 539.0 L103.2 538.2 L111.5 537.3 L119.8 536.4 L128.1 535.5 L136.4 534.5 L144.7 533.5 L153.0 532.5 L161.3 531.4 L169.6 530.3 L177.9 529.2 L186.2 528.0 L194.5 526.8 L202.8 525.5 L211.1 524.2 L219.4 522.9 L227.7 521.5 L236.0 520.1 L244.3 518.6 L252.6 517.1 L260.9 515.5 L269.2 513.9 L277.5 512.2 L285.8 510.5 L294.1 508.7 L302.4 506.8 L310.7 504.9 L319.0 502.9 L327.3 500.9 L335.6 498.8 L343.9 496.6 L352.2 494.4 L360.5 492.1 L368.8 489.8 L377.1 487.3 L385.4 484.8 L393.7 482.2 L402.0 479.5 L410.3 476.8 L418.6 473.9 L426.9 471.0 L435.2 468.0 L443.5 464.9 L451.8 461.7 L460.1 458.4 L468.4 455.0 L476.7 451.5 L485.0 447.9 L493.3 444.2 L501.6 440.4 L509.9 436.5 L518.2 432.4 L526.5 428.3 L534.8 424.0 L543.1 419.6 L551.4 415.1 L559.7 410.5 L568.0 405.7 L576.3 400.8 L584.6 395.7 L592.9 390.5 L601.2 385.2 L609.5 379.7 L617.8 374.0 L626.1 368.2 L634.4 362.3 L642.7 356.2 L651.0 349.9 L659.3 343.4 L667.6 336.7 L675.9 329.9 L684.2 322.9 L692.5 315.7 L700.8 308.3 L709.1 300.7 L717.4 292.9 L725.7 284.8 L734.0 276.6 L742.3 268.2 L750.6 259.5 L758.9 250.6 L767.2 241.4 L775.5 232.0 L783.8 222.4 L792.1 212.5 L800.4 202.3 L808.7 191.9 L817.0 181.2 L825.3 170.2 L833.6 159.0 L841.9 147.4 L850.2 135.5 L858.5 123.4 L866.8 110.9 L875.1 98.1 L883.4 84.9 L891.7 71.5 L900.0 57.6" class="mm-rhLine"></path><path d="M70.0 538.2 L78.3 537.3 L86.6 536.4 L94.9 535.5 L103.2 534.5 L111.5 533.5 L119.8 532.4 L128.1 531.4 L136.4 530.2 L144.7 529.1 L153.0 527.9 L161.3 526.6 L169.6 525.4 L177.9 524.0 L186.2 522.7 L194.5 521.2 L202.8 519.8 L211.1 518.3 L219.4 516.7 L227.7 515.1 L236.0 513.4 L244.3 511.7 L252.6 509.9 L260.9 508.1 L269.2 506.1 L277.5 504.2 L285.8 502.2 L294.1 500.1 L302.4 497.9 L310.7 495.7 L319.0 493.4 L327.3 491.0 L335.6 488.5 L343.9 486.0 L352.2 483.4 L360.5 480.7 L368.8 478.0 L377.1 475.1 L385.4 472.2 L393.7 469.1 L402.0 466.0 L410.3 462.8 L418.6 459.4 L426.9 456.0 L435.2 452.5 L443.5 448.9 L451.8 445.1 L460.1 441.3 L468.4 437.3 L476.7 433.2 L485.0 429.0 L493.3 424.7 L501.6 420.2 L509.9 415.6 L518.2 410.9 L526.5 406.0 L534.8 401.0 L543.1 395.9 L551.4 390.6 L559.7 385.2 L568.0 379.6 L576.3 373.8 L584.6 367.9 L592.9 361.8 L601.2 355.5 L609.5 349.1 L617.8 342.4 L626.1 335.6 L634.4 328.6 L642.7 321.4 L651.0 314.0 L659.3 306.4 L667.6 298.6 L675.9 290.6 L684.2 282.4 L692.5 273.9 L700.8 265.2 L709.1 256.3 L717.4 247.1 L725.7 237.6 L734.0 228.0 L742.3 218.0 L750.6 207.8 L758.9 197.3 L767.2 186.5 L775.5 175.4 L783.8 164.1 L792.1 152.4 L800.4 140.4 L808.7 128.1 L817.0 115.5 L825.3 102.6 L833.6 89.3 L841.9 75.6 L850.2 61.6 L858.5 47.2 L866.8 32.4 L875.1 17.3 L883.4 1.7 L891.7 -14.2 L900.0 -30.6" class="mm-rhLine"></path><path d="M70.0 535.1 L78.3 534.1 L86.6 533.0 L94.9 532.0 L103.2 530.8 L111.5 529.7 L119.8 528.5 L128.1 527.3 L136.4 526.0 L144.7 524.7 L153.0 523.3 L161.3 521.9 L169.6 520.4 L177.9 518.9 L186.2 517.3 L194.5 515.7 L202.8 514.0 L211.1 512.3 L219.4 510.5 L227.7 508.6 L236.0 506.7 L244.3 504.7 L252.6 502.7 L260.9 500.6 L269.2 498.4 L277.5 496.2 L285.8 493.8 L294.1 491.4 L302.4 489.0 L310.7 486.4 L319.0 483.8 L327.3 481.1 L335.6 478.3 L343.9 475.4 L352.2 472.4 L360.5 469.3 L368.8 466.1 L377.1 462.9 L385.4 459.5 L393.7 456.0 L402.0 452.4 L410.3 448.7 L418.6 444.9 L426.9 441.0 L435.2 437.0 L443.5 432.8 L451.8 428.5 L460.1 424.1 L468.4 419.5 L476.7 414.9 L485.0 410.0 L493.3 405.1 L501.6 399.9 L509.9 394.7 L518.2 389.3 L526.5 383.7 L534.8 378.0 L543.1 372.0 L551.4 366.0 L559.7 359.7 L568.0 353.3 L576.3 346.7 L584.6 339.9 L592.9 332.9 L601.2 325.7 L609.5 318.3 L617.8 310.7 L626.1 302.8 L634.4 294.8 L642.7 286.5 L651.0 278.0 L659.3 269.3 L667.6 260.3 L675.9 251.0 L684.2 241.6 L692.5 231.8 L700.8 221.8 L709.1 211.5 L717.4 200.9 L725.7 190.0 L734.0 178.9 L742.3 167.4 L750.6 155.6 L758.9 143.5 L767.2 131.1 L775.5 118.3 L783.8 105.2 L792.1 91.7 L800.4 77.9 L808.7 63.7 L817.0 49.1 L825.3 34.1 L833.6 18.7 L841.9 2.9 L850.2 -13.3 L858.5 -30.0 L866.8 -47.1 L875.1 -64.6 L883.4 -76.0 L891.7 -76.0 L900.0 -76.0" class="mm-rhLine"></path><path d="M70.0 532.0 L78.3 530.8 L86.6 529.7 L94.9 528.4 L103.2 527.2 L111.5 525.9 L119.8 524.5 L128.1 523.2 L136.4 521.7 L144.7 520.2 L153.0 518.7 L161.3 517.1 L169.6 515.4 L177.9 513.7 L186.2 512.0 L194.5 510.1 L202.8 508.2 L211.1 506.3 L219.4 504.3 L227.7 502.2 L236.0 500.0 L244.3 497.8 L252.6 495.5 L260.9 493.1 L269.2 490.7 L277.5 488.1 L285.8 485.5 L294.1 482.8 L302.4 480.0 L310.7 477.2 L319.0 474.2 L327.3 471.1 L335.6 468.0 L343.9 464.7 L352.2 461.3 L360.5 457.9 L368.8 454.3 L377.1 450.6 L385.4 446.8 L393.7 442.9 L402.0 438.8 L410.3 434.7 L418.6 430.4 L426.9 425.9 L435.2 421.4 L443.5 416.7 L451.8 411.8 L460.1 406.9 L468.4 401.7 L476.7 396.4 L485.0 391.0 L493.3 385.4 L501.6 379.6 L509.9 373.7 L518.2 367.6 L526.5 361.3 L534.8 354.8 L543.1 348.1 L551.4 341.2 L559.7 334.2 L568.0 326.9 L576.3 319.4 L584.6 311.7 L592.9 303.8 L601.2 295.7 L609.5 287.3 L617.8 278.7 L626.1 269.8 L634.4 260.7 L642.7 251.4 L651.0 241.7 L659.3 231.8 L667.6 221.7 L675.9 211.2 L684.2 200.5 L692.5 189.4 L700.8 178.0 L709.1 166.4 L717.4 154.4 L725.7 142.0 L734.0 129.4 L742.3 116.3 L750.6 103.0 L758.9 89.2 L767.2 75.1 L775.5 60.6 L783.8 45.7 L792.1 30.4 L800.4 14.6 L808.7 -1.5 L817.0 -18.2 L825.3 -35.2 L833.6 -52.7 L841.9 -70.7 L850.2 -76.0 L858.5 -76.0 L866.8 -76.0 L875.1 -76.0 L883.4 -76.0 L891.7 -76.0 L900.0 -76.0" class="mm-rhLine"></path><path d="M70.0 528.8 L78.3 527.6 L86.6 526.3 L94.9 524.9 L103.2 523.5 L111.5 522.1 L119.8 520.6 L128.1 519.0 L136.4 517.4 L144.7 515.8 L153.0 514.1 L161.3 512.3 L169.6 510.5 L177.9 508.6 L186.2 506.6 L194.5 504.6 L202.8 502.5 L211.1 500.3 L219.4 498.0 L227.7 495.7 L236.0 493.3 L244.3 490.8 L252.6 488.3 L260.9 485.6 L269.2 482.9 L277.5 480.1 L285.8 477.2 L294.1 474.2 L302.4 471.1 L310.7 467.9 L319.0 464.6 L327.3 461.2 L335.6 457.6 L343.9 454.0 L352.2 450.3 L360.5 446.4 L368.8 442.4 L377.1 438.3 L385.4 434.1 L393.7 429.7 L402.0 425.2 L410.3 420.6 L418.6 415.8 L426.9 410.8 L435.2 405.8 L443.5 400.5 L451.8 395.1 L460.1 389.6 L468.4 383.9 L476.7 378.0 L485.0 371.9 L493.3 365.6 L501.6 359.2 L509.9 352.6 L518.2 345.8 L526.5 338.7 L534.8 331.5 L543.1 324.0 L551.4 316.4 L559.7 308.5 L568.0 300.4 L576.3 292.0 L584.6 283.4 L592.9 274.6 L601.2 265.5 L609.5 256.2 L617.8 246.5 L626.1 236.6 L634.4 226.5 L642.7 216.0 L651.0 205.2 L659.3 194.2 L667.6 182.8 L675.9 171.1 L684.2 159.0 L692.5 146.7 L700.8 134.0 L709.1 120.9 L717.4 107.4 L725.7 93.6 L734.0 79.4 L742.3 64.8 L750.6 49.8 L758.9 34.4 L767.2 18.6 L775.5 2.3 L783.8 -14.5 L792.1 -31.7 L800.4 -49.3 L808.7 -67.5 L817.0 -76.0 L825.3 -76.0 L833.6 -76.0 L841.9 -76.0 L850.2 -76.0 L858.5 -76.0 L866.8 -76.0 L875.1 -76.0 L883.4 -76.0 L891.7 -76.0 L900.0 -76.0" class="mm-satLine"></path></g><line x1="70" y1="560" x2="900" y2="560" class="mm-axis"></line><line x1="70" y1="30" x2="70" y2="560" class="mm-axis"></line><text x="70" y="580" text-anchor="middle" class="mm-tick">-10</text><text x="236" y="580" text-anchor="middle" class="mm-tick">0</text><text x="402" y="580" text-anchor="middle" class="mm-tick">10</text><text x="568" y="580" text-anchor="middle" class="mm-tick">20</text><text x="734" y="580" text-anchor="middle" class="mm-tick">30</text><text x="900" y="580" text-anchor="middle" class="mm-tick">40</text><text x="62" y="564" text-anchor="end" class="mm-tick">0</text><text x="62" y="475.6666666666667" text-anchor="end" class="mm-tick">5</text><text x="62" y="387.33333333333337" text-anchor="end" class="mm-tick">10</text><text x="62" y="299" text-anchor="end" class="mm-tick">15</text><text x="62" y="210.66666666666669" text-anchor="end" class="mm-tick">20</text><text x="62" y="122.33333333333331" text-anchor="end" class="mm-tick">25</text><text x="62" y="34" text-anchor="end" class="mm-tick">30</text><text x="485" y="606" text-anchor="middle" class="mm-axisTitle">How warm the air is (dry-bulb temperature, °C)</text><text x="20" y="295" text-anchor="middle" transform="rotate(-90 20 295)" class="mm-axisTitle">How much water is in the air (g per kg of dry air)</text><text x="896" y="475.3459535654089" text-anchor="end" class="mm-lineLabel">10 %</text><text x="896" y="393.4990858635341" text-anchor="end" class="mm-lineLabel">20 %</text><text x="896" y="310.4327381772881" text-anchor="end" class="mm-lineLabel">30 %</text><text x="896" y="226.1194514222433" text-anchor="end" class="mm-lineLabel">40 %</text><text x="896" y="140.53093588297213" text-anchor="end" class="mm-lineLabel">50 %</text><text x="896" y="53.638039565719566" text-anchor="end" class="mm-lineLabel">60 %</text><text x="862.8" y="28.44878904678319" text-anchor="end" class="mm-lineLabel">70 %</text><text x="821.3000000000001" y="30.088340312410423" text-anchor="end" class="mm-lineLabel">80 %</text><text x="788.1" y="26.351629633442258" text-anchor="end" class="mm-lineLabel">90 %</text><text x="752.9" y="26.403073376867496" text-anchor="end" class="mm-satLabel">100 % (saturated)</text><text x="800.4" y="489.3333333333333" class="mm-zoneLabel">Drier air</text><text x="119.8" y="100.66666666666663" class="mm-zoneLabel">Air cannot hold this much water as vapour</text><g class="mm-dewGuide"><line x1="526.5" y1="410.49640776134083" x2="427.48260381678307" y2="410.49640776134083"></line><line x1="427.48260381678307" y1="410.49640776134083" x2="427.48260381678307" y2="560"></line><text x="427.48260381678307" y="552" text-anchor="middle" class="mm-dewLabel">Dew point 11.5°</text></g><defs><marker id="chart-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--amber-500)"></path></marker></defs><g class="mm-move" data-reduced="true" style="transform: translate(302.4px, 481.819px);"><g role="button" tabindex="0" aria-pressed="false" aria-label="Outside air: 4.0 degrees, 88 percent. Select to explain." class="mm-pointGroup"><circle r="20" fill="transparent"></circle><circle r="8" class="mm-pointOutside"></circle><text y="-14" text-anchor="middle" class="mm-pointLabel">Outside air</text></g></g><g class="mm-move" data-reduced="true" style="transform: translate(526.5px, 410.496px);"><g role="button" tabindex="0" aria-pressed="true" aria-label="Inside air: 17.5 degrees, 68 percent. Select to explain." class="mm-pointGroup"><circle r="20" fill="transparent"></circle><circle r="8" class="mm-pointAir"></circle><text y="-14" text-anchor="middle" class="mm-pointLabel">Inside air</text></g></g></svg></div><div class="mm-pointCard" aria-live="polite"><h3>Inside air: 17.5 °C, 68 % RH</h3><p>This point is your reading. Cool it with its water content unchanged and it moves left until it meets the saturation curve at 11.5 °C, the dew point. Add water and it moves up; heat it and it moves right.</p><dl class="mm-metrics"><div><dt>Dew point</dt><dd>11.5 °C</dd></div><div><dt>Wet-bulb</dt><dd>13.9 °C</dd></div><div><dt>Humidity ratio</dt><dd>8.5 g/kg</dd></div><div><dt>Vapour pressure</dt><dd>1360 Pa</dd></div><div><dt>Enthalpy</dt><dd>39.0 kJ/kg</dd></div><div><dt>Specific volume</dt><dd>0.835 m³/kg</dd></div><div><dt>Density</dt><dd>1.208 kg/m³</dd></div><div><dt>Vapour pressure deficit</dt><dd>640 Pa</dd></div></dl></div><p class="mm-fieldHint"><span class="mm-badge tool_badge_calculated__iafbn">Calculated</span> Every line and point is computed from the same equations as the numbers (ASHRAE Handbook, Fundamentals, chapter 1), at standard atmospheric pressure, assumed. The cooling path shows where the air would meet saturation; it does not say how much water would condense.</p></section></div></div></div><div class="mm-printRoot"><h1>A cold bedroom with high humidity</h1><p>Bedroom</p><p><strong>Illustrative example. These readings are made up and are not a real building.</strong></p><h2>Readings</h2><table><tbody><tr><th scope="row">Inside air</th><td>17.5 °C, 68 % relative humidity</td></tr><tr><th scope="row">Outside air</th><td>4.0 °C, 88 % relative humidity</td></tr><tr><th scope="row">Atmospheric pressure</th><td>Not entered: standard pressure (1,013.25 hPa) assumed</td></tr><tr><th scope="row">Main external wall</th><td>15.0 °C</td></tr><tr><th scope="row">External corner</th><td>12.4 °C</td></tr><tr><th scope="row">Window reveal</th><td>10.8 °C</td></tr><tr><th scope="row">Internal wall</th><td>17.2 °C</td></tr><tr><th scope="row">Ceiling</th><td>16.8 °C</td></tr></tbody></table><h2>What the surfaces are doing</h2><table><thead><tr><th scope="col">Surface</th><th scope="col">Temperature</th><th scope="col">Surface humidity</th><th scope="col">Against the dew point</th></tr></thead><tbody><tr><th scope="row">Main external wall</th><td>15.0 °C</td><td>80 %</td><td>3.5 K above</td></tr><tr><th scope="row">External corner</th><td>12.4 °C</td><td>94 %</td><td>0.9 K above</td></tr><tr><th scope="row">Window reveal</th><td>10.8 °C</td><td>above 100 %</td><td>0.7 K below: condensation possible</td></tr><tr><th scope="row">Internal wall</th><td>17.2 °C</td><td>69 %</td><td>5.7 K above</td></tr><tr><th scope="row">Ceiling</th><td>16.8 °C</td><td>71 %</td><td>5.3 K above</td></tr></tbody></table><h2>What the readings mean</h2><p><strong>Dew point: 11.5 °C.</strong> If a wall or window is colder than about 11.5 °C, water from the air around it can start to settle on it as droplets.</p><p><strong>Relative humidity: 68 %.</strong> The air is holding 68 % of the water it could hold at 17.5 °C. Warm air can hold more, so the same water in cooler air would feel damper.</p><p><strong>Absolute humidity: 10.1 g/m³.</strong> Every cubic metre of this air contains about 10.1 grams of water, as an invisible gas.</p><p><strong>Surface relative humidity: above 100 % (105 %).</strong> Window reveal is cooler than the air's dew point, so water can form on it.</p><p><strong>Internal moisture excess: 4.5 g/m³.</strong> The air inside the room holds about 4.5 grams more water in every cubic metre than the air outside.</p><h2>What could be going on</h2><p><strong>Surface condensation<!-- -->.</strong> <!-- -->At the time of the readings Window reveal was at or below the room air's dew point of 11.5 °C, so condensation is possible on it.</p><p><strong>Elevated surface humidity (screening at 80 %).</strong> External corner, Window reveal reach a calculated surface humidity of 80 % or more at the time of the readings.</p><p><strong>Thermal bridging<!-- -->.</strong> <!-- -->External corner (12.4 °C), Window reveal (10.8 °C) are colder than the main external wall (15.0 °C) in the same air.</p><p><strong>Water in the room air compared with outside.</strong> The room air holds 10.1 g/m³ and the outside air 5.6 g/m³: an excess of 4.5 g/m³ at the time of the readings.</p><h2>Observations</h2><p>Illustrative example. Readings taken early morning with the heating off overnight.</p><h2>Limits of this summary</h2><p>This summary is calculated from the readings entered, at the time they were taken. It is not a diagnosis, and a single set of readings does not show how conditions vary. Surface humidity is the humidity of the room air cooled to the surface temperature, not a measurement at the surface. Calculations follow ASHRAE Handbook, Fundamentals, chapter 1 and the screening method of BS EN ISO 13788; check the current edition of each. Produced with the FM Stead building moisture visualiser.</p></div></div></div></div></body></html>
