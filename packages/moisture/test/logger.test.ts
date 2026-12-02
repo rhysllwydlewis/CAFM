@@ -223,3 +223,14 @@ describe('which surface a column is', () => {
     expect(guessSurfaceKind(label)).toBe(kind);
   });
 });
+
+describe('timestamps with unusual spacing', () => {
+  it('still reads times with extra white space, and refuses a very long string quickly', () => {
+    expect(parseTimestamp('03/11/2026   14:05')).toBe(parseTimestamp('03/11/2026 14:05'));
+    expect(parseTimestamp('2026-11-03T14:05')).toBe(parseTimestamp('2026-11-03  14:05'));
+    expect(parseTimestamp('03/11/2026, 2:05 pm')).toBe(parseTimestamp('03/11/2026 14:05'));
+    const started = Date.now();
+    expect(parseTimestamp(`2026-11-03 14:05${' '.repeat(50000)}x`)).toBeNull();
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+});

@@ -285,7 +285,7 @@ export class PdfBuilder {
     const flush = () => {
       if (line.length) {
         const last = line[line.length - 1]!;
-        last.text = last.text.replace(/\s+$/, '');
+        last.text = last.text.trimEnd();
       }
       lines.push(line);
       line = [];
@@ -298,7 +298,7 @@ export class PdfBuilder {
         if (pi > 0) flush();
         for (const word of para.match(/\S+\s*|\s+/g) ?? []) {
           const w = textWidth(word, size, font);
-          const trimmed = textWidth(word.replace(/\s+$/, ''), size, font);
+          const trimmed = textWidth(word.trimEnd(), size, font);
           if (used > 0 && used + trimmed > width) flush();
           // A single word wider than the line is broken wherever it fits.
           if (trimmed > width) {

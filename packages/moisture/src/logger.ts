@@ -98,8 +98,9 @@ export type DateOrder = 'dmy' | 'mdy';
  * Returns the wall-clock time as milliseconds, or null.
  */
 export function parseTimestamp(raw: string, order: DateOrder = 'dmy'): number | null {
-  const s = raw.trim();
-  if (!s) return null;
+  // Runs of white space become one space, so the patterns below can allow a single space and nothing can backtrack badly.
+  const s = raw.trim().replace(/\s+/g, ' ');
+  if (!s || s.length > 64) return null;
   const time = (hh: string | undefined, mm: string | undefined, ss: string | undefined, ap: string | undefined) => {
     let h = hh ? Number(hh) : 0;
     const m = mm ? Number(mm) : 0;
@@ -117,7 +118,7 @@ export function parseTimestamp(raw: string, order: DateOrder = 'dmy'): number | 
     return back.getUTCMonth() === mo - 1 && back.getUTCDate() === d ? t : null;
   };
   let m =
-    /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(am|pm)?)?\s*(?:Z|[+-]\d{2}:?\d{2})?$/i.exec(
+    /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)? ?(am|pm)?)? ?(?:Z|[+-]\d{2}:?\d{2})?$/i.exec(
       s,
     );
   if (m) {
@@ -125,7 +126,7 @@ export function parseTimestamp(raw: string, order: DateOrder = 'dmy'): number | 
     const t = time(m[4], m[5], m[6], m[7]);
     return d === null || t === null ? null : d + t;
   }
-  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})(?:[,T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?)?$/i.exec(s);
+  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})(?:[,T ]{1,2}(\d{1,2}):(\d{2})(?::(\d{2}))? ?(am|pm)?)?$/i.exec(s);
   if (m) {
     const a = Number(m[1]);
     const b = Number(m[2]);
