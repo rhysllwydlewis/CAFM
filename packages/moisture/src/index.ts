@@ -16,3 +16,4 @@ export * from './logger';
 export * from './timeline';
 export * from './pdf';
 export * from './report';
+export * from './basic';

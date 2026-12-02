@@ -1158,5 +1158,41 @@
     "viewport": "tablet",
     "theme": "light",
     "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-13-moisture-simple-warm",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Simple view: warm air holds more",
+    "desc": "The view the page opens on. A switch at the top chooses Simple or Full tool. Each step is one animated picture, a heading and one short line, and the steps move on by themselves with Back, Next, Pause and step markers. This step shows the same water in a jar that grows as the air warms, with the percentage falling; with reduced motion two still jars are shown. Every picture is labelled as an illustration.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-14-moisture-simple-cooling",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Simple view: cool it and it lets go",
+    "desc": "Room air cooling band by band to its dew point, with its humidity climbing to 100 %, and water forming on a colder surface. The numbers are the engine's, for made-up readings.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-15-moisture-simple-room",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Simple view: cold spots go first",
+    "desc": "The full tool's room cross-section with made-up readings, its caption text left out: the cold corner and window reveal are below the dew point and the warm surfaces are not.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-16-moisture-simple-end",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Simple view: now try it",
+    "desc": "The last step offers the full tool or an example to start from. The Simple and Full tool switch stays at the top, and the choice is remembered in the browser.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
   }
 ]

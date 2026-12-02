@@ -1,0 +1,173 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useReducedMotion } from './anim';
+import { CoolingScene, MeterScene, OtherSourcesScene, RoomSimple, VapourScene, WarmCoolScene } from './simple-scenes';
+import styles from '../tool.module.css';
+
+const STEP_MS = 9000;
+
+interface Step {
+  title: string;
+  line: string;
+  scene: ReactNode;
+}
+
+const STEPS: Step[] = [
+  { title: 'Air carries water', line: 'An invisible vapour, in every room.', scene: <VapourScene /> },
+  {
+    title: 'Warm air holds more',
+    line: 'The same water in a bigger jar: the percentage falls.',
+    scene: <WarmCoolScene />,
+  },
+  {
+    title: 'Cool it and it lets go',
+    line: 'At the dew point the air is full. Colder than that, water forms.',
+    scene: <CoolingScene />,
+  },
+  {
+    title: 'Cold spots go first',
+    line: 'The same air is damper against cold surfaces.',
+    scene: <RoomSimple />,
+  },
+  {
+    title: 'Not all damp is condensation',
+    line: 'Leaks, rain and the ground can wet a wall too.',
+    scene: <OtherSourcesScene />,
+  },
+  {
+    title: 'A meter compares, it does not count',
+    line: 'A reading is not a percentage of water.',
+    scene: <MeterScene />,
+  },
+];
+
+/**
+ * The simple view: a few animated pictures, one short line each, that move on by themselves and can be paused, stepped
+ * or skipped. It is shown first. Every picture is an illustration with made-up readings, and says so.
+ */
+export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; onExample: () => void }) {
+  const reduced = useReducedMotion();
+  const last = STEPS.length; // the closing step after the pictures
+  const [step, setStep] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [announce, setAnnounce] = useState('');
+  const root = useRef<HTMLDivElement>(null);
+  const auto = playing && !reduced && step < last;
+
+  // Moves on by itself, once per step, until the last. A person who steps, pauses or leaves it alone is never fought.
+  useEffect(() => {
+    if (!auto) return;
+    const timer = window.setTimeout(() => setStep((s) => Math.min(last, s + 1)), STEP_MS);
+    return () => window.clearTimeout(timer);
+  }, [auto, step, last]);
+
+  const go = useCallback(
+    (next: number) => {
+      const to = Math.max(0, Math.min(last, next));
+      setStep(to);
+      // Said aloud only when a person moved it: an automatic change would talk over a screen reader.
+      setAnnounce(`${to === last ? 'Try it' : STEPS[to]!.title}, step ${to + 1} of ${last + 1}`);
+    },
+    [last],
+  );
+
+  const current = step < last ? STEPS[step]! : null;
+
+  return (
+    <section
+      ref={root}
+      className={styles.simple}
+      aria-labelledby="simple-title"
+      aria-roledescription="carousel"
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight') go(step + 1);
+        else if (e.key === 'ArrowLeft') go(step - 1);
+      }}
+    >
+      <div className={styles.simpleHead}>
+        <h2 id="simple-title" className={styles.srOnly}>
+          A quick introduction
+        </h2>
+        <p className={styles.simpleCount} aria-hidden="true">
+          {step + 1} of {last + 1}
+        </p>
+        <span className={styles.simpleTag}>Illustration, not a real building</span>
+      </div>
+
+      <div className={styles.simpleStageWrap} key={step}>
+        {current ? (
+          <>
+            <div className={styles.simpleScene}>{current.scene}</div>
+            <h3 className={styles.simpleTitle}>{current.title}</h3>
+            <p className={styles.simpleLine}>{current.line}</p>
+          </>
+        ) : (
+          <div className={styles.simpleEnd}>
+            <h3 className={styles.simpleTitle}>Now try it</h3>
+            <p className={styles.simpleLine}>Enter your own readings, or start from an example.</p>
+            <div className={styles.buttonRow}>
+              <button type="button" className="btn primary lg" onClick={onOpenFull}>
+                Use the full tool
+              </button>
+              <button type="button" className="btn lg" onClick={onExample}>
+                Start from an example
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className={styles.simpleControls}>
+        <button type="button" className="btn" onClick={() => go(step - 1)} disabled={step === 0}>
+          Back
+        </button>
+        <ol className={styles.simpleDots} aria-label="Steps">
+          {Array.from({ length: last + 1 }, (_, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                aria-label={`Step ${i + 1}: ${i === last ? 'Try it' : STEPS[i]!.title}`}
+                aria-current={i === step ? 'step' : undefined}
+                onClick={() => go(i)}
+                data-active={i === step}
+              >
+                <span
+                  className={styles.simpleFillBar}
+                  data-running={i === step && auto}
+                  style={{ animationDuration: `${STEP_MS}ms` }}
+                />
+              </button>
+            </li>
+          ))}
+        </ol>
+        {!reduced && step < last && (
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={!playing}
+            onClick={() => {
+              setPlaying(!playing);
+              setAnnounce(playing ? 'Paused' : 'Playing');
+            }}
+          >
+            {playing ? 'Pause' : 'Play'}
+          </button>
+        )}
+        {step < last && (
+          <button type="button" className="btn primary" onClick={() => go(step + 1)}>
+            Next
+          </button>
+        )}
+      </div>
+      {reduced && (
+        <p className={styles.fieldHint}>
+          Your device asks for less motion, so the pictures are still and nothing moves on by itself. Use Next and Back.
+        </p>
+      )}
+      <p className={styles.srOnly} role="status" aria-live="polite">
+        {announce}
+      </p>
+    </section>
+  );
+}
