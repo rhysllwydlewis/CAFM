@@ -325,12 +325,14 @@ test('the Mechanisms pictures can be shown in a modern cavity wall, with the lay
   await expect(wall.getByRole('button', { name: 'Modern cavity wall' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('svg[data-image]').first()).toHaveAttribute('aria-label', /modern cavity wall/);
   await expect.poll(() => seen.get('/moisture/section-standard-cavity.webp')).toBe(200);
-  // A suspended timber floor and a lean-to roof each have a cavity version too.
+  // A suspended timber floor has a cavity version too; the roof is one picture of its eaves.
   const picker = page.getByRole('group', { name: 'Choose a mechanism' });
   await picker.getByRole('button', { name: /Subfloor/ }).click();
   await expect.poll(() => seen.get('/moisture/section-subfloor-cavity.webp')).toBe(200);
   await picker.getByRole('button', { name: /roof leak/i }).click();
-  await expect.poll(() => seen.get('/moisture/section-roof-cavity.webp')).toBe(200);
+  await expect.poll(() => seen.get('/moisture/section-roof.webp')).toBe(200);
+  await expect(page.getByText('This picture is the eaves of a roof')).toBeVisible();
+  expect(seen.has('/moisture/section-roof-cavity.webp')).toBe(false);
   // A retained-ground wall is shown solid, and says so.
   await picker.getByRole('button', { name: /Lateral moisture/ }).click();
   await expect(page.getByText('retained-ground wall, which is shown solid')).toBeVisible();

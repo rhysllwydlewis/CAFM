@@ -72,8 +72,8 @@ const PLATE_FOR: Record<string, string> = {
   residual: 'standard',
 };
 
-/** The layouts that also have a modern cavity-wall version. The retained-ground and basement walls are shown solid only. */
-const HAS_CAVITY = new Set(['standard', 'subfloor', 'roof']);
+/** The layouts that also have a modern cavity-wall version. The roof, retained-ground and basement pictures are shown once. */
+const HAS_CAVITY = new Set(['standard', 'subfloor']);
 
 /** Which section a scene is drawn on. Interstitial condensation is about a wall's layers, so it always shows the cavity wall. */
 function plateFor(id: string, wall: 'solid' | 'cavity'): string {
@@ -501,7 +501,11 @@ export function Mechanisms({ assessments }: { assessments: Assessment[] }) {
             <p className={styles.fieldHint}>This one is about a wall's layers, so it always shows a cavity wall.</p>
           )}
           {!HAS_CAVITY.has(PLATE_FOR[mech.id] ?? 'standard') && wall === 'cavity' && (
-            <p className={styles.fieldHint}>This picture is a retained-ground wall, which is shown solid.</p>
+            <p className={styles.fieldHint}>
+              {PLATE_FOR[mech.id] === 'roof'
+                ? 'This picture is the eaves of a roof, which looks the same on either wall.'
+                : 'This picture is a retained-ground wall, which is shown solid.'}
+            </p>
           )}
           <div
             ref={frame}
