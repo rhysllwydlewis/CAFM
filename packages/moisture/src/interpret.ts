@@ -5,6 +5,7 @@
  */
 import type { Derived } from './derive';
 import { fixed, temp } from './format';
+import { interpretMeter } from './meter-evidence';
 import { TEMPERATURE_LIMITS } from './psychrometrics';
 import type { Investigation } from './investigation';
 
@@ -216,5 +217,6 @@ export function interpret(inv: Investigation, d: Derived): Assessment[] {
     });
   }
 
+  out.push(...interpretMeter(inv));
   return out;
 }

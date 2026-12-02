@@ -33,7 +33,7 @@ export function ExplanationList({ items }: { items: Explanation[] }) {
   );
 }
 
-export function EvidenceList({ items }: { items: Assessment[] }) {
+export function EvidenceList({ items, hasMeter }: { items: Assessment[]; hasMeter: boolean }) {
   return (
     <section className={styles.lab} aria-labelledby="ev-title">
       <div className={styles.labHead}>
@@ -41,10 +41,16 @@ export function EvidenceList({ items }: { items: Assessment[] }) {
         <p>
           Each possible explanation is reported as what the readings demonstrate, what supports it, what weighs against
           it and what cannot be concluded. There are no probabilities: several explanations can be true together, and a
-          snapshot of readings cannot settle most of them. Meter readings, wall moisture and other mechanisms are not
-          assessed here yet.
+          snapshot of readings cannot settle most of them. Moisture meter readings and what was observed are assessed
+          where they have been entered in the Meter readings tab.
         </p>
       </div>
+      {!hasMeter && (
+        <p className={styles.fieldHint}>
+          No moisture meter readings have been entered, so ground moisture, penetrating damp, leaks, salts and drying
+          are not assessed. Add readings in the Meter readings tab.
+        </p>
+      )}
       <div className={styles.evidence}>
         {items.map((a) => (
           <article key={a.id} className={`${styles.evidenceItem} ${styles[`status_${a.status}`]}`}>

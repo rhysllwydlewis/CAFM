@@ -23,3 +23,14 @@ export function humidityColour(rh: number, threshold = 80): string {
   if (rh < 100) return mix('--amber-500', '--red-500', (rh - threshold) / Math.max(1, 100 - threshold));
   return 'var(--red-500)';
 }
+
+/**
+ * Colour for a meter reading on the wall map. Readings are compared with each other: lowest to highest on that scale,
+ * wall and visit. Only where a quantity has a published screening level (timber moisture content, in-situ humidity under
+ * a floor finish) are colours split at that level instead. There are no dry, damp and wet bands.
+ */
+export function readingColour(value: number, min: number, max: number, screening: number | null = null): string {
+  if (screening !== null) return value >= screening ? 'var(--red-500)' : 'var(--green-500)';
+  const p = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0.5;
+  return p < 0.5 ? mix('--petrol-300', '--amber-500', p * 2) : mix('--amber-500', '--red-500', (p - 0.5) * 2);
+}

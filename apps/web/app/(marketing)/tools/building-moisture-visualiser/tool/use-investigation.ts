@@ -49,7 +49,8 @@ export function useInvestigation() {
     (change: (inv: Investigation) => Investigation) =>
       setInvestigationState((inv) => {
         const next = change(inv);
-        const readings = (i: Investigation) => JSON.stringify([i.inside, i.outside, i.surfaces, i.pressureHpa]);
+        const readings = (i: Investigation) =>
+          JSON.stringify([i.inside, i.outside, i.surfaces, i.pressureHpa, i.meter]);
         return inv.example && readings(inv) !== readings(next) ? { ...next, example: false } : next;
       }),
     [],

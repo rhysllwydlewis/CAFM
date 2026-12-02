@@ -314,6 +314,7 @@
   gap: var(--space-4);
 }
 .group {
+  min-width: 0;
   margin: 0;
   padding: var(--space-3) var(--space-4) var(--space-4);
   border: 1px solid var(--line);
@@ -820,6 +821,7 @@
 
 /* Tables */
 .tableWrap {
+  position: relative; /* so a visually hidden label inside the table is clipped with it and cannot widen the page */
   margin-top: var(--space-4);
   overflow-x: auto;
 }
@@ -1408,4 +1410,397 @@
 /* The tool stays mounted but out of sight while the presentation is open. */
 .toolRoot[hidden] {
   display: none;
+}
+
+/* Moisture meter readings, wall map and mechanisms */
+.meterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+  align-items: start;
+}
+.plainList {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+.plainList button[aria-pressed='true'] {
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--ink);
+}
+.twoUp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.observations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+.wrapCell {
+  white-space: normal;
+  min-width: 220px;
+}
+.wrapCell summary {
+  cursor: pointer;
+}
+.wrapCell p,
+.wrapCell li {
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.mapControls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+.fileButton {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.mapFrame {
+  position: relative;
+  margin-top: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.mapSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+}
+.wallFace {
+  fill: var(--graphite-800);
+}
+.floorLine {
+  stroke: var(--ink-faint);
+  stroke-width: 3;
+}
+.mapPoint {
+  cursor: pointer;
+}
+.pointFill {
+  stroke: var(--graphite-0);
+  stroke-width: 3;
+}
+.pointSelected {
+  stroke: var(--graphite-0);
+  stroke-width: 6;
+}
+.pointValue {
+  fill: var(--graphite-950);
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.pendingPoint {
+  fill: none;
+  stroke: var(--petrol-200);
+  stroke-width: 3;
+  stroke-dasharray: 4 3;
+}
+.scaleReading {
+  display: inline-block;
+  width: 96px;
+  height: 10px;
+  border-radius: 999px;
+  flex: none;
+  background: linear-gradient(90deg, var(--petrol-300), var(--amber-500), var(--red-500));
+}
+.profiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+.profile {
+  margin: 0;
+}
+.profile figcaption {
+  margin-bottom: var(--space-2);
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.profile svg {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.profileLine {
+  fill: none;
+  stroke: var(--amber-500);
+  stroke-width: 2;
+}
+.profileDot {
+  fill: var(--petrol-200);
+  stroke: var(--graphite-0);
+  stroke-width: 1.5;
+}
+.table td.wrapCell {
+  white-space: normal;
+  min-width: 220px;
+}
+
+.mechPicker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-4);
+}
+.mechPicker button {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mechPicker button[aria-pressed='true'] {
+  border-color: var(--petrol-300);
+  background: var(--petrol-800);
+}
+.mechPicker small {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.mechStage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.mechSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.switches {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.mechText2 h4 {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--petrol-200);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mechText2 p,
+.mechText2 li {
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+.mechText2 ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.mechText {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--graphite-900);
+  stroke-width: 4px;
+}
+.mechLabel {
+  fill: var(--ink-muted);
+  font-size: 12px;
+}
+.tone_ground {
+  fill: var(--graphite-700);
+  stroke: var(--graphite-700);
+}
+.tone_masonry {
+  fill: var(--graphite-600);
+  stroke: var(--graphite-600);
+}
+.tone_plaster {
+  fill: var(--graphite-300);
+  stroke: var(--graphite-300);
+}
+.tone_finish {
+  fill: var(--graphite-400);
+  stroke: var(--graphite-400);
+}
+.tone_water {
+  fill: var(--petrol-300);
+  stroke: var(--petrol-300);
+}
+.tone_defect {
+  fill: var(--red-500);
+  stroke: var(--red-500);
+}
+.tone_pipe {
+  fill: var(--amber-500);
+  stroke: var(--amber-500);
+}
+.tone_insul {
+  fill: var(--amber-100);
+  stroke: var(--amber-100);
+}
+.tone_slate {
+  fill: var(--graphite-500);
+  stroke: var(--graphite-500);
+}
+.tone_steel {
+  fill: var(--graphite-200);
+  stroke: var(--graphite-200);
+}
+.tone_salt {
+  fill: var(--graphite-0);
+  stroke: var(--graphite-0);
+}
+.tone_cold {
+  fill: var(--petrol-400);
+  stroke: var(--petrol-400);
+}
+.tone_timber {
+  fill: var(--amber-700);
+  stroke: var(--amber-700);
+}
+.tone_warn {
+  fill: var(--amber-500);
+  stroke: var(--amber-500);
+}
+.mechStroke {
+  fill: none !important;
+  stroke-linecap: round;
+}
+.mechFlow {
+  stroke-dasharray: 10 8;
+  animation: dash 1.6s linear infinite;
+}
+.mechFlow[data-reduced='true'] {
+  animation: none;
+}
+.mechDot {
+  stroke: none !important;
+  opacity: 0;
+  animation: mechMove 3.4s ease-in-out infinite;
+}
+.mechDot[data-axis='y'] {
+  animation-name: mechMoveY;
+}
+.mechDot[data-reduced='true'] {
+  animation: none;
+  opacity: 0.7;
+}
+.mechDrop {
+  stroke: none !important;
+  animation: mechDrip 2.6s ease-in infinite;
+}
+.mechDrop[data-reduced='true'] {
+  animation: none;
+  opacity: 0.9;
+}
+.mechStain {
+  fill: var(--petrol-400);
+  opacity: 0.35;
+}
+.mechFade {
+  animation: mechFade 6s ease-in-out infinite alternate;
+}
+.mechFade[data-reduced='true'] {
+  animation: none;
+}
+.mechCrystal {
+  animation: mechGrow 3s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.mechCrystal[data-reduced='true'] {
+  animation: none;
+}
+@keyframes mechMove {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--travel));
+  }
+}
+@keyframes mechMoveY {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--travel));
+  }
+}
+@keyframes mechDrip {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--travel));
+  }
+}
+@keyframes mechFade {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0.12;
+  }
+}
+@keyframes mechGrow {
+  from {
+    transform: scaleX(0.4);
+  }
+  to {
+    transform: scaleX(1.4);
+  }
+}
+@media (max-width: 1080px) {
+  .mechStage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mechFlow,
+  .mechDot,
+  .mechDrop,
+  .mechFade,
+  .mechCrystal {
+    animation: none;
+  }
 }

@@ -2,7 +2,18 @@
  * The record of one inspection: what was measured and where. Every reading is optional. A blank reading is `null`,
  * never zero, and nothing downstream may treat it as a value.
  */
+import { MATERIALS, type MaterialId } from './materials';
+import { METHODS, SCALES, checkReading, type MeterMethod, type MeterReading, type ScaleId } from './meter';
 import type { HumiditySpec } from './psychrometrics';
+import {
+  MAX_READINGS,
+  MAX_VISITS,
+  MAX_WALLS,
+  OBSERVATIONS,
+  blankObservations,
+  emptyMeter,
+  type MeterData,
+} from './wall';
 
 export type HumidityKind = HumiditySpec['kind'];
 
@@ -76,6 +87,8 @@ export interface Investigation {
   threshold: number;
   /** True for the built-in examples, so they are always labelled as illustrative. */
   example: boolean;
+  /** Moisture meter readings, the walls and visits they were taken on, and what was observed. */
+  meter: MeterData;
 }
 
 export const blankAir = (): AirReading => ({ temperature: null, humidityKind: 'relativeHumidity', humidity: null });
@@ -103,6 +116,7 @@ export const blankInvestigation = (): Investigation => ({
   surfaces: defaultSurfaces(),
   threshold: 80,
   example: false,
+  meter: emptyMeter(),
 });
 
 /** The most surfaces one investigation holds. The page stops adding at this number, and the parser accepts as many. */
@@ -117,6 +131,108 @@ function parseAir(v: unknown): AirReading | null {
   if (!isNumberOrNull(a.temperature) || !isNumberOrNull(a.humidity) || !isString(a.humidityKind)) return null;
   if (!HUMIDITY_KINDS.some((k) => k.kind === a.humidityKind)) return null;
   return { temperature: a.temperature, humidityKind: a.humidityKind as HumidityKind, humidity: a.humidity };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Reads the moisture meter part of a record. It is optional: a file from before it existed has none. */
+function parseMeter(v: unknown): { ok: true; value: MeterData } | { ok: false; error: string } {
+  const bad = { ok: false as const, error: 'The moisture meter readings in that file are not valid.' };
+  if (v === undefined || v === null) return { ok: true, value: emptyMeter() };
+  if (!isObject(v)) return bad;
+  const walls = v.walls ?? [];
+  const visits = v.visits ?? [];
+  const readings = v.readings ?? [];
+  if (!Array.isArray(walls) || !Array.isArray(visits) || !Array.isArray(readings)) return bad;
+  if (walls.length > MAX_WALLS || visits.length > MAX_VISITS || readings.length > MAX_READINGS) return bad;
+  const out = emptyMeter();
+  const ids = new Set<string>();
+  const unique = (id: string) => {
+    let next = id.slice(0, 60);
+    for (let n = 2; ids.has(next); n++) next = `${id.slice(0, 54)}-${n}`;
+    ids.add(next);
+    return next;
+  };
+  const num = (x: unknown, min: number, max: number) =>
+    typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max ? x : null;
+  for (const w of walls) {
+    if (!isObject(w) || !isString(w.id) || !isString(w.name)) return bad;
+    const widthMm = num(w.widthMm, 100, 30000);
+    const heightMm = num(w.heightMm, 100, 30000);
+    if (widthMm === null || heightMm === null) return bad;
+    out.walls.push({
+      id: w.id.slice(0, 60),
+      name: w.name.slice(0, 80),
+      widthMm,
+      heightMm,
+      hasPhoto: w.hasPhoto === true,
+    });
+  }
+  if (new Set(out.walls.map((w) => w.id)).size !== out.walls.length) return bad;
+  for (const x of visits) {
+    if (!isObject(x) || !isString(x.id) || !isString(x.label)) return bad;
+    out.visits.push({
+      id: x.id.slice(0, 60),
+      label: x.label.slice(0, 80),
+      date: isString(x.date) ? x.date.slice(0, 20) : '',
+    });
+  }
+  if (new Set(out.visits.map((x) => x.id)).size !== out.visits.length) return bad;
+  for (const r of readings) {
+    if (!isObject(r) || !isString(r.id) || !isString(r.wallId) || !isString(r.visitId)) return bad;
+    if (
+      !METHODS.some((m) => m.id === r.method) ||
+      !SCALES.some((s) => s.id === r.scale) ||
+      !MATERIALS.some((m) => m.id === r.material)
+    )
+      return bad;
+    const reading: MeterReading = {
+      id: unique(r.id),
+      wallId: r.wallId.slice(0, 60),
+      visitId: r.visitId.slice(0, 60),
+      xMm: typeof r.xMm === 'number' ? r.xMm : Number.NaN,
+      yMm: typeof r.yMm === 'number' ? r.yMm : Number.NaN,
+      depthMm:
+        r.depthMm === null || r.depthMm === undefined ? null : typeof r.depthMm === 'number' ? r.depthMm : Number.NaN,
+      method: r.method as MeterMethod,
+      scale: r.scale as ScaleId,
+      value: typeof r.value === 'number' ? r.value : Number.NaN,
+      material: r.material as MaterialId,
+      instrument: isString(r.instrument) ? r.instrument.slice(0, 120) : '',
+      note: isString(r.note) ? r.note.slice(0, 300) : '',
+    };
+    if (checkReading(reading) !== null) return bad;
+    out.readings.push(reading);
+  }
+  if (isObject(v.observations)) {
+    const o = blankObservations();
+    for (const { key } of OBSERVATIONS) {
+      const x = (v.observations as Record<string, unknown>)[key];
+      if (x === true || x === false || x === null) o[key] = x;
+    }
+    out.observations = o;
+  }
+  return { ok: true, value: out };
+}
+
+/** The photographs in an exported file, by wall id. They are held apart from the record, and only images are accepted. */
+export function extractPhotos(json: string): Record<string, string> {
+  try {
+    const raw = JSON.parse(json) as { photos?: unknown };
+    if (!isObject(raw.photos)) return {};
+    const out: Record<string, string> = {};
+    for (const [id, value] of Object.entries(raw.photos)) {
+      if (
+        typeof value === 'string' &&
+        /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value) &&
+        value.length < 3_500_000
+      )
+        out[id.slice(0, 60)] = value;
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 /** Reads an investigation from JSON that came from outside (a file, local storage). Anything malformed is refused whole. */
@@ -154,6 +270,8 @@ export function parseInvestigation(json: string): { ok: true; value: Investigati
       note: isString(o.note) ? o.note.slice(0, 500) : '',
     });
   }
+  const meter = parseMeter(r.meter);
+  if (!meter.ok) return meter;
   const text = (key: string, max: number) => (isString(r[key]) ? (r[key] as string).slice(0, max) : '');
   const threshold = typeof r.threshold === 'number' && r.threshold > 0 && r.threshold <= 100 ? r.threshold : 80;
   const pressure = isNumberOrNull(r.pressureHpa) ? r.pressureHpa : null;
@@ -173,6 +291,7 @@ export function parseInvestigation(json: string): { ok: true; value: Investigati
       surfaces,
       threshold,
       example: r.example === true,
+      meter: meter.value,
     },
   };
 }
@@ -199,5 +318,12 @@ export function readingsToCsv(inv: Investigation): string {
   }
   rows.push(['Conditions', 'Atmospheric pressure', inv.pressureHpa, 'hPa']);
   for (const s of inv.surfaces) rows.push(['Surface', s.label, s.temperature, '°C']);
+  const wall = (id: string) => inv.meter.walls.find((w) => w.id === id)?.name ?? id;
+  const visit = (id: string) => inv.meter.visits.find((v) => v.id === id);
+  for (const r of inv.meter.readings) {
+    const v = visit(r.visitId);
+    const where = `${wall(r.wallId)}, ${v?.date || v?.label || r.visitId}, ${r.xMm} mm along, ${r.yMm} mm up, ${r.depthMm === null ? 'surface' : `${r.depthMm} mm deep`}, ${r.method}${r.instrument ? `, ${r.instrument}` : ''}`;
+    rows.push(['Meter reading', where, r.value, SCALES.find((s) => s.id === r.scale)?.unit ?? r.scale]);
+  }
   return rows.map((r) => r.map(cell).join(',')).join('\n');
 }

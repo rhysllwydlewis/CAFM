@@ -8,3 +8,7 @@ export * from './scenario';
 export * from './explain';
 export * from './interpret';
 export * from './demos';
+export * from './materials';
+export * from './meter';
+export * from './wall';
+export * from './meter-evidence';

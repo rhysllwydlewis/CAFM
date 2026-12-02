@@ -1,5 +1,6 @@
 import {
   HUMIDITY_KINDS,
+  SCALES,
   fixed,
   type Assessment,
   type Derived,
@@ -132,6 +133,44 @@ export function PrintSummary({
               <strong>{a.title}.</strong> {a.summary}
             </p>
           ))}
+        </>
+      )}
+      {investigation.meter.readings.length > 0 && (
+        <>
+          <h2>Moisture meter readings</h2>
+          <p>
+            Each reading is on its own scale and is not comparable with another scale. A reading on a meter scale is an
+            indication, not a moisture content, unless the scale is one.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Wall and visit</th>
+                <th scope="col">Place</th>
+                <th scope="col">Depth</th>
+                <th scope="col">Scale</th>
+                <th scope="col">Reading</th>
+              </tr>
+            </thead>
+            <tbody>
+              {investigation.meter.readings.slice(0, 200).map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    {investigation.meter.walls.find((w) => w.id === r.wallId)?.name},{' '}
+                    {investigation.meter.visits.find((v) => v.id === r.visitId)?.label}
+                  </td>
+                  <td>
+                    {r.xMm} mm along, {r.yMm} mm up
+                  </td>
+                  <td>{r.depthMm === null ? 'Surface' : `${r.depthMm} mm`}</td>
+                  <td>{SCALES.find((s) => s.id === r.scale)?.label}</td>
+                  <td>
+                    {r.value} {SCALES.find((s) => s.id === r.scale)?.unit}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </>
       )}
       {investigation.observations && (

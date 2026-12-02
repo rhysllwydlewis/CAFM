@@ -11,12 +11,17 @@ import {
   isUnchanged,
   noScenario,
   parseInvestigation,
+  extractPhotos,
   readingsToCsv,
   runScenario,
   serialiseInvestigation,
   type Scenario,
 } from '@fmstead/moisture';
 import { CondensationLab } from './condensation-lab';
+import { MeterPanel, type MeterUi } from './meter-panel';
+import { Mechanisms } from './mechanisms';
+import { clearPhotos, loadPhotos, removePhoto, savePhoto } from './photo-store';
+import { WallMap } from './wall-map';
 import { Badge, NumField } from './fields';
 import { HumidityExplainer } from './humidity-explainer';
 import { EvidenceList, ExplanationList } from './insight-panel';
@@ -35,6 +40,9 @@ const TABS = [
   { id: 'humidity', label: 'Humidity' },
   { id: 'whatif', label: 'What if' },
   { id: 'chart', label: 'Chart' },
+  { id: 'meter', label: 'Meter readings' },
+  { id: 'wall', label: 'Wall map' },
+  { id: 'mechanisms', label: 'Mechanisms' },
   { id: 'meaning', label: 'What it means' },
   { id: 'evidence', label: 'Evidence' },
 ] as const;
@@ -64,6 +72,8 @@ export function MoistureTool() {
   const [pending, setPending] = useState<{ label: string; apply: () => void } | null>(null);
   const [ready, setReady] = useState(false);
   const [readingsOpen, setReadingsOpen] = useState(true);
+  const [meterUi, setMeterUi] = useState<MeterUi>({ wallId: null, visitId: null });
+  const [photos, setPhotos] = useState<Record<string, string>>({});
   const fileInput = useRef<HTMLInputElement>(null);
   // Marks that the page's scripts are running, so nothing typed before then is lost (and so tests know when to start).
   useEffect(() => setReady(true), []);
@@ -83,6 +93,36 @@ export function MoistureTool() {
       surfaceDeltas: Object.fromEntries(Object.entries(scenario.surfaceDeltas).filter(([id]) => ids.has(id))),
     };
   }, [scenario, investigation.surfaces]);
+
+  // Wall photographs live in this browser's IndexedDB, not in the record. They are loaded once, and a photograph whose
+  // wall has been removed is deleted rather than left behind.
+  useEffect(() => {
+    void loadPhotos().then((stored) => setPhotos((now) => ({ ...stored, ...now })));
+  }, []);
+  useEffect(() => {
+    const ids = new Set(investigation.meter.walls.map((w) => w.id));
+    const orphans = Object.keys(photos).filter((id) => !ids.has(id));
+    if (orphans.length === 0) return;
+    for (const id of orphans) void removePhoto(id);
+    setPhotos((now) => Object.fromEntries(Object.entries(now).filter(([id]) => ids.has(id))));
+  }, [investigation.meter.walls, photos]);
+
+  const setPhoto = async (wallId: string, dataUrl: string | null): Promise<boolean> => {
+    update((i) => ({
+      ...i,
+      meter: {
+        ...i.meter,
+        walls: i.meter.walls.map((w) => (w.id === wallId ? { ...w, hasPhoto: dataUrl !== null } : w)),
+      },
+    }));
+    if (dataUrl === null) {
+      setPhotos((now) => Object.fromEntries(Object.entries(now).filter(([id]) => id !== wallId)));
+      await removePhoto(wallId);
+      return true;
+    }
+    setPhotos((now) => ({ ...now, [wallId]: dataUrl }));
+    return savePhoto(wallId, dataUrl);
+  };
 
   const derived = useMemo(() => derive(investigation), [investigation]);
   const result = useMemo(
@@ -124,15 +164,16 @@ export function MoistureTool() {
   // Readings the user has entered themselves (an example does not count). Loading something else would replace them,
   // and they are saved as they type, so that is asked about first.
   const hasOwnReadings =
-    !investigation.example &&
-    [
-      investigation.inside.temperature,
-      investigation.inside.humidity,
-      investigation.outside.temperature,
-      investigation.outside.humidity,
-      investigation.pressureHpa,
-      ...investigation.surfaces.map((s) => s.temperature),
-    ].some((v) => v !== null);
+    (!investigation.example &&
+      [
+        investigation.inside.temperature,
+        investigation.inside.humidity,
+        investigation.outside.temperature,
+        investigation.outside.humidity,
+        investigation.pressureHpa,
+        ...investigation.surfaces.map((s) => s.temperature),
+      ].some((v) => v !== null)) ||
+    (!investigation.example && (investigation.meter.readings.length > 0 || investigation.meter.walls.length > 0));
   const replaceWith = (label: string, apply: () => void) => (hasOwnReadings ? setPending({ label, apply }) : apply());
 
   // On a phone or portrait tablet the readings would push the results a screen down, so after loading something they
@@ -146,6 +187,9 @@ export function MoistureTool() {
     if (!demo) return;
     replaceWith(`the example “${demo.title}”`, () => {
       replace(structuredClone(demo.investigation));
+      setPhotos({});
+      void clearPhotos();
+      setMeterUi({ wallId: null, visitId: null });
       setScenario(noScenario());
       setView('measured');
       setSelectedSurface(null);
@@ -157,16 +201,35 @@ export function MoistureTool() {
 
   const importFile = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 2_000_000) return setMessage('That file is too large to be an investigation.');
-    const parsed = parseInvestigation(await file.text());
+    if (file.size > 30_000_000) return setMessage('That file is too large to be an investigation.');
+    const text = await file.text();
+    const parsed = parseInvestigation(text);
+    const imported = parsed.ok
+      ? Object.fromEntries(
+          Object.entries(extractPhotos(text)).filter(([id]) => parsed.value.meter.walls.some((w) => w.id === id)),
+        )
+      : {};
     if (!parsed.ok) return setMessage(parsed.error);
     replaceWith('the imported investigation', () => {
       replace(parsed.value);
+      setMeterUi({ wallId: null, visitId: null });
+      setPhotos(imported);
+      void clearPhotos().then(() => Promise.all(Object.entries(imported).map(([id, url]) => savePhoto(id, url))));
       setScenario(noScenario());
       setSelectedSurface(null);
       collapseOnNarrow();
       setMessage('Investigation loaded.');
     });
+  };
+
+  // The record plus the photographs of its walls, so an exported file holds everything.
+  const exportText = () => {
+    const keep = Object.fromEntries(
+      Object.entries(photos).filter(([id]) => investigation.meter.walls.some((w) => w.id === id)),
+    );
+    return Object.keys(keep).length
+      ? JSON.stringify({ ...JSON.parse(serialiseInvestigation(investigation)), photos: keep }, null, 2)
+      : serialiseInvestigation(investigation);
   };
 
   const slug =
@@ -215,7 +278,7 @@ export function MoistureTool() {
             <button
               type="button"
               className="btn"
-              onClick={() => download(`${slug}.json`, 'application/json', serialiseInvestigation(investigation))}
+              onClick={() => download(`${slug}.json`, 'application/json', exportText())}
             >
               Export investigation
             </button>
@@ -250,6 +313,9 @@ export function MoistureTool() {
                   onClick={() => {
                     replace(blankInvestigation());
                     clearSaved();
+                    setPhotos({});
+                    void clearPhotos();
+                    setMeterUi({ wallId: null, visitId: null });
                     setScenario(noScenario());
                     setSelectedSurface(null);
                     setConfirmClear(false);
@@ -571,6 +637,26 @@ export function MoistureTool() {
               {tab === 'chart' && (
                 <PsychroChart derived={derived} scenario={result} threshold={investigation.threshold} />
               )}
+              {tab === 'meter' && (
+                <MeterPanel
+                  investigation={investigation}
+                  update={update}
+                  derived={derived}
+                  ui={meterUi}
+                  setUi={setMeterUi}
+                />
+              )}
+              {tab === 'wall' && (
+                <WallMap
+                  investigation={investigation}
+                  update={update}
+                  ui={meterUi}
+                  setUi={setMeterUi}
+                  photos={photos}
+                  setPhoto={setPhoto}
+                />
+              )}
+              {tab === 'mechanisms' && <Mechanisms assessments={assessments} />}
               {tab === 'meaning' && (
                 <section aria-labelledby="meaning-title">
                   <div className={styles.labHead}>
@@ -583,7 +669,9 @@ export function MoistureTool() {
                   <ExplanationList items={explanations} />
                 </section>
               )}
-              {tab === 'evidence' && <EvidenceList items={assessments} />}
+              {tab === 'evidence' && (
+                <EvidenceList items={assessments} hasMeter={investigation.meter.readings.length > 0} />
+              )}
             </div>
           </div>
         </div>
