@@ -44,6 +44,34 @@ test('it moves on by itself, and stops when paused', async ({ page }) => {
   await expect(step(page, 3)).toHaveAttribute('aria-current', 'step');
 });
 
+test('Pause holds the pictures still as well as the steps, and Play carries on', async ({ page }) => {
+  await open(page);
+  // The drifting dots are a CSS animation: Pause must stop it.
+  const dot = page.locator('svg circle').first();
+  await expect(dot).toBeVisible();
+  const state = () => dot.evaluate((el) => getComputedStyle(el).animationPlayState);
+  expect(await state()).toBe('running');
+  await page.getByRole('button', { name: 'Pause' }).click();
+  expect(await state()).toBe('paused');
+  await page.getByRole('button', { name: 'Play' }).click();
+  expect(await state()).toBe('running');
+
+  // The jar's percentage is driven from script: Pause must stop that loop too.
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await step(page, 2).click();
+  const readout = page
+    .locator('svg text')
+    .filter({ hasText: /^\d+ %$/ })
+    .first();
+  await expect(readout).toBeVisible();
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect.poll(async () => readout.textContent(), { timeout: 8000 }).not.toBe(await readout.textContent());
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const held = await readout.textContent();
+  await page.waitForTimeout(1500);
+  expect(await readout.textContent()).toBe(held);
+});
+
 test('it stops on the last step instead of looping', async ({ page }) => {
   await page.clock.install();
   await open(page);

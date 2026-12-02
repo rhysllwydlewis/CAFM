@@ -59,6 +59,7 @@ The page opens on a **Simple | Full tool** switch set to Simple. The simple view
 
 - **Numbers** (`packages/moisture/src/basic.ts`): the jar that grows as air warms, the bands of air cooling to the dew point and the room with its cold corner come from the same engine as the full tool, with made-up readings (20 °C and 65 % in the room). They are tested: the water in the jar does not change as it warms, humidity reaches 100 % at the dew point of about 13.2 °C, and the corner and window reveal are below the dew point while the internal wall and ceiling are not. Nothing is drawn by hand to look right.
 - **Honesty**: every step is tagged "Illustration, not a real building". The meter step says a reading compares places and is not a percentage of water. The other-sources step shows a leak, rain and ground moisture as possibilities, not as a diagnosis.
+- **Pause**: Pause stops the steps moving on and holds the pictures that keep moving (drifting dots, falling water, the jar's cycle, the room's particles) still. Stepping by hand while paused still shows the new step.
 - **Motion**: with reduced motion nothing moves and nothing advances by itself; the pictures show their finished state. Moving on by hand is announced to screen readers, and moving on by itself is not.
 - **Where**: `tool/simple-view.tsx` (steps, controls, timing) and `tool/simple-scenes.tsx` (pictures). Tests: `apps/web/e2e/moisture-simple.spec.ts`. The other moisture specs start in the full tool.
 

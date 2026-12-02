@@ -2274,3 +2274,10 @@
 .simpleScene figcaption {
   display: none;
 }
+/* Pause holds the pictures that keep moving still, not only the steps. A picture that plays once as it arrives is left to
+   finish, so stepping while paused still shows the new step. */
+.simple[data-paused='true']
+  :is(.simpleDot, .simpleFall, .simpleRain, .simpleWet, .simpleArrow, .halo, .drop, .mote, .coolPath),
+.simple[data-paused='true'] .flow path {
+  animation-play-state: paused;
+}

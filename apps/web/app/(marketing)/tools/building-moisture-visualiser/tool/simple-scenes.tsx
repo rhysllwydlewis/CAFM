@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { coolingStory, fixed, simpleRoom, warmCool } from '@fmstead/moisture';
 import { useReducedMotion } from './anim';
 import { RoomScene } from './room-scene';
@@ -96,21 +96,24 @@ function Jar({ temperature, x }: { temperature: number; x: number }) {
 }
 
 /** The same water in air that warms and cools: the jar gets bigger and smaller, the water does not change. */
-export function WarmCoolScene() {
+export function WarmCoolScene({ paused }: { paused: boolean }) {
   const reduced = useReducedMotion();
   const [t, setT] = useState(10);
+  // How far through its cycle the jar is, so Play carries on from where Pause stopped it.
+  const elapsed = useRef(0);
   useEffect(() => {
-    if (reduced) return;
-    const start = performance.now();
+    if (reduced || paused) return;
+    const start = performance.now() - elapsed.current;
     let frame = 0;
     const tick = (now: number) => {
-      const p = ((now - start) / 1000 / 9) % 1;
+      elapsed.current = now - start;
+      const p = (elapsed.current / 1000 / 9) % 1;
       setT(10 + 14 * (0.5 - 0.5 * Math.cos(p * 2 * Math.PI)));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [reduced]);
+  }, [reduced, paused]);
   return (
     <svg
       viewBox="0 0 800 440"
@@ -196,7 +199,7 @@ export function CoolingScene() {
 }
 
 /** The full tool's own room view, with made-up readings: the cold corner and window reveal are below the dew point. */
-export function RoomSimple() {
+export function RoomSimple({ paused }: { paused: boolean }) {
   const room = useMemo(() => simpleRoom(80), []);
   return (
     <RoomScene
@@ -208,6 +211,7 @@ export function RoomSimple() {
       selectedId={null}
       onSelect={() => undefined}
       threshold={80}
+      paused={paused}
       label="A room with each surface coloured by how damp the air next to it is. The cold corner and window reveal are below the dew point."
     />
   );

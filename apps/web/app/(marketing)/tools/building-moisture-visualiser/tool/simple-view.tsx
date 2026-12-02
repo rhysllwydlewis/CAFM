@@ -10,35 +10,36 @@ const STEP_MS = 9000;
 interface Step {
   title: string;
   line: string;
-  scene: ReactNode;
+  /** Drawn with the paused state, so Pause holds the pictures still as well as stopping the steps. */
+  scene: (paused: boolean) => ReactNode;
 }
 
 const STEPS: Step[] = [
-  { title: 'Air carries water', line: 'An invisible vapour, in every room.', scene: <VapourScene /> },
+  { title: 'Air carries water', line: 'An invisible vapour, in every room.', scene: () => <VapourScene /> },
   {
     title: 'Warm air holds more',
     line: 'The same water in a bigger jar: the percentage falls.',
-    scene: <WarmCoolScene />,
+    scene: (paused) => <WarmCoolScene paused={paused} />,
   },
   {
     title: 'Cool it and it lets go',
     line: 'At the dew point the air is full. Colder than that, water forms.',
-    scene: <CoolingScene />,
+    scene: () => <CoolingScene />,
   },
   {
     title: 'Cold spots go first',
     line: 'The same air is damper against cold surfaces.',
-    scene: <RoomSimple />,
+    scene: (paused) => <RoomSimple paused={paused} />,
   },
   {
     title: 'Not all damp is condensation',
     line: 'Leaks, rain and the ground can wet a wall too.',
-    scene: <OtherSourcesScene />,
+    scene: () => <OtherSourcesScene />,
   },
   {
     title: 'A meter compares, it does not count',
     line: 'A reading is not a percentage of water.',
-    scene: <MeterScene />,
+    scene: () => <MeterScene />,
   },
 ];
 
@@ -80,6 +81,7 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
       className={styles.simple}
       aria-labelledby="simple-title"
       aria-roledescription="carousel"
+      data-paused={!playing}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') go(step + 1);
         else if (e.key === 'ArrowLeft') go(step - 1);
@@ -98,7 +100,7 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
       <div className={styles.simpleStageWrap} key={step}>
         {current ? (
           <>
-            <div className={styles.simpleScene}>{current.scene}</div>
+            <div className={styles.simpleScene}>{current.scene(!playing)}</div>
             <h3 className={styles.simpleTitle}>{current.title}</h3>
             <p className={styles.simpleLine}>{current.line}</p>
           </>
