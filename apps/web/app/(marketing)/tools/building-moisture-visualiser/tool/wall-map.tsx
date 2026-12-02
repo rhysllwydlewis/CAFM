@@ -14,7 +14,6 @@ import {
   seriesKey,
   seriesOf,
   usableReadings,
-  verticalProfile,
   type Investigation,
   type MaterialId,
   type MeterReading,
@@ -57,9 +56,15 @@ function useVisitTransition(key: string): number {
   return state.key === key ? state.p : reduced ? 1 : 0;
 }
 
+const SERIES_COLOURS = ['var(--petrol-200)', 'var(--amber-500)', 'var(--green-500)', 'var(--graphite-100)'];
+
+/** Evenly spaced tick values from `from` to `to`, rounded to whole numbers. */
+const ticksBetween = (from: number, to: number, n = 4) =>
+  Array.from({ length: n + 1 }, (_, i) => Math.round(from + ((to - from) * i) / n));
+
 function ProfileChart({
   title,
-  points,
+  series,
   vertical,
   extent,
   min,
@@ -67,7 +72,8 @@ function ProfileChart({
   unit,
 }: {
   title: string;
-  points: Array<{ pos: number; value: number }>;
+  /** One line for each column of readings, or a single line along the wall. */
+  series: Array<{ label: string; points: Array<{ pos: number; value: number }> }>;
   vertical: boolean;
   extent: number;
   min: number;
@@ -84,12 +90,10 @@ function ProfileChart({
   const vy = (v: number) => h - pad - ((v - min) / span) * (h - pad - 12);
   const pos = (p: { pos: number; value: number }) =>
     vertical ? { x: vx(p.value), y: py(p.pos) } : { x: px(p.pos), y: vy(p.value) };
-  // The line joins the mean reading at each place along the axis.
-  const byPos = new Map<number, number[]>();
-  for (const p of points) byPos.set(p.pos, [...(byPos.get(p.pos) ?? []), p.value]);
-  const line = [...byPos.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([p, vs]) => pos({ pos: p, value: vs.reduce((a, b) => a + b, 0) / vs.length }));
+  const readingTicks = ticksBetween(min, max);
+  const placeTicks = ticksBetween(0, extent).map((t) => Math.round(t / 50) * 50);
+  const all = series.flatMap((s) => s.points);
+  const colour = (i: number) => SERIES_COLOURS[i % SERIES_COLOURS.length]!;
   return (
     <figure className={styles.profile}>
       <figcaption>{title}</figcaption>
@@ -97,39 +101,103 @@ function ProfileChart({
         data-image={title}
         viewBox={`0 0 ${w} ${h}`}
         role="img"
-        aria-label={`${title}: ${points.map((p) => `${fixed(p.value, 0)} at ${fixed(p.pos, 0)} millimetres`).join(', ') || 'no readings'}`}
+        aria-label={`${title}: ${all.map((p) => `${fixed(p.value, 0)} at ${fixed(p.pos, 0)} millimetres`).join(', ') || 'no readings'}`}
       >
         <rect width={w} height={h} className={styles.chartBg} />
+        {/* Gridlines, so a reading can be traced to its value and its place. */}
+        {(vertical ? readingTicks : placeTicks).map((t, i) => (
+          <line
+            key={`gx${i}`}
+            x1={vertical ? vx(t) : px(t)}
+            x2={vertical ? vx(t) : px(t)}
+            y1="8"
+            y2={h - pad}
+            className={styles.gridLine}
+          />
+        ))}
+        {(vertical ? placeTicks : readingTicks).map((t, i) => (
+          <line
+            key={`gy${i}`}
+            x1={pad}
+            x2={w - 8}
+            y1={vertical ? py(t) : vy(t)}
+            y2={vertical ? py(t) : vy(t)}
+            className={styles.gridLine}
+          />
+        ))}
         <line x1={pad} y1={h - pad} x2={w - 8} y2={h - pad} className={styles.axis} />
         <line x1={pad} y1={8} x2={pad} y2={h - pad} className={styles.axis} />
+        {(vertical ? readingTicks : placeTicks).map((t, i) => (
+          <text
+            key={`tx${i}`}
+            x={vertical ? vx(t) : px(t)}
+            y={h - pad + 14}
+            textAnchor="middle"
+            className={styles.tick}
+          >
+            {t}
+          </text>
+        ))}
+        {(vertical ? placeTicks : readingTicks).map((t, i) => (
+          <text key={`ty${i}`} x={pad - 6} y={(vertical ? py(t) : vy(t)) + 4} textAnchor="end" className={styles.tick}>
+            {t}
+          </text>
+        ))}
         <text x={(w + pad) / 2} y={h - 8} textAnchor="middle" className={styles.tick}>
           {vertical ? `Reading, ${unit}` : 'Along the wall, mm'}
         </text>
         <text x="12" y={h / 2} textAnchor="middle" transform={`rotate(-90 12 ${h / 2})`} className={styles.tick}>
           {vertical ? 'Height above floor, mm' : `Reading, ${unit}`}
         </text>
-        <text x={pad} y={h - pad + 14} className={styles.tick}>
-          {vertical ? fixed(min, 0) : '0'}
-        </text>
-        <text x={w - 10} y={h - pad + 14} textAnchor="end" className={styles.tick}>
-          {vertical ? fixed(max, 0) : fixed(extent, 0)}
-        </text>
-        <text x={pad - 4} y={h - pad} textAnchor="end" className={styles.tick}>
-          {vertical ? '0' : fixed(min, 0)}
-        </text>
-        <text x={pad - 4} y="16" textAnchor="end" className={styles.tick}>
-          {vertical ? fixed(extent, 0) : fixed(max, 0)}
-        </text>
-        {line.length > 1 && (
-          <polyline points={line.map((q) => `${q.x},${q.y}`).join(' ')} className={styles.profileLine} />
-        )}
-        {points.map((p, i) => {
-          const q = pos(p);
-          return <circle key={i} cx={q.x} cy={q.y} r="5" className={styles.profileDot} />;
+        {series.map((sr, si) => {
+          const line = [...sr.points].sort((a, b) => a.pos - b.pos).map(pos);
+          return (
+            <g key={sr.label}>
+              {line.length > 1 && (
+                <polyline
+                  points={line.map((q) => `${q.x},${q.y}`).join(' ')}
+                  className={styles.profileLine}
+                  style={{ stroke: colour(si) }}
+                />
+              )}
+              {line.map((q, i) => (
+                <circle key={i} cx={q.x} cy={q.y} r="5" className={styles.profileDot} style={{ fill: colour(si) }} />
+              ))}
+            </g>
+          );
         })}
       </svg>
+      {series.length > 1 && (
+        <ul className={styles.profileKey} aria-label="Which line is which">
+          {series.map((sr, si) => (
+            <li key={sr.label}>
+              <span className={styles.keySwatch} style={{ background: colour(si) }} aria-hidden="true" /> {sr.label}
+            </li>
+          ))}
+        </ul>
+      )}
     </figure>
   );
+}
+
+/** The readings grouped into columns by how far along the wall they were taken, each column running up the wall. */
+function columnsOf(points: Array<{ xMm: number; yMm: number; value: number }>) {
+  const columns = new Map<number, Array<{ xMm: number; pos: number; value: number }>>();
+  for (const p of points) {
+    // Readings within 300 mm of each other along the wall are one column.
+    const key = Math.round(p.xMm / 300);
+    columns.set(key, [...(columns.get(key) ?? []), { xMm: p.xMm, pos: p.yMm, value: p.value }]);
+  }
+  return [...columns.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, pts]) => {
+      // Named for where the readings really are, not for the edge of the group.
+      const mean = pts.reduce((sum, q) => sum + q.xMm, 0) / pts.length;
+      return {
+        label: `${Math.round(mean / 50) * 50} mm along`,
+        points: pts.map((q) => ({ pos: q.pos, value: q.value })),
+      };
+    });
 }
 
 export function WallMap({
@@ -420,31 +488,66 @@ export function WallMap({
             <pattern id="estimated" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="8" stroke="var(--graphite-0)" strokeWidth="1.2" opacity="0.5" />
             </pattern>
-          </defs>
-          <rect width={W} height={svgH} className={styles.wallFace} />
-          {photo && showPhoto && <image href={photo} width={W} height={svgH} preserveAspectRatio="none" />}
-          {cells.map((c, i) =>
-            c.value === null ? null : (
-              <g key={i}>
-                <rect
-                  x={(c.xMm - wall.widthMm / cols / 2) * sx}
-                  y={svgH - (c.yMm + wall.heightMm / rows / 2) * sy}
-                  width={(wall.widthMm / cols) * sx + 0.5}
-                  height={(wall.heightMm / rows) * sy + 0.5}
-                  fill={readingColour(c.value, min, max, screening)}
-                  opacity="0.45"
-                />
-                <rect
-                  x={(c.xMm - wall.widthMm / cols / 2) * sx}
-                  y={svgH - (c.yMm + wall.heightMm / rows / 2) * sy}
-                  width={(wall.widthMm / cols) * sx + 0.5}
-                  height={(wall.heightMm / rows) * sy + 0.5}
-                  fill="url(#estimated)"
-                  opacity="0.35"
-                />
+            <pattern id="wallBrick" width="60" height="30" patternUnits="userSpaceOnUse">
+              <path
+                d="M0 0H60M0 15H60M30 0V15M0 15V30M60 15V30"
+                fill="none"
+                stroke="var(--graphite-950)"
+                strokeOpacity="0.35"
+                strokeWidth="1.2"
+              />
+            </pattern>
+            <linearGradient id="wallShade" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="var(--graphite-700)" />
+              <stop offset="1" stopColor="var(--graphite-800)" />
+            </linearGradient>
+            {/* The estimate is smoothed, so it reads as a soft field and not as a grid of squares. */}
+            <filter id="estimateBlur" x="-5%" y="-5%" width="110%" height="110%">
+              <feGaussianBlur stdDeviation={Math.max(6, (W / cols) * 0.9)} />
+            </filter>
+            <clipPath id="wallClip">
+              <rect width={W} height={svgH} />
+            </clipPath>
+            <mask id="estimateMask">
+              <g filter="url(#estimateBlur)" clipPath="url(#wallClip)">
+                {cells.map((c, i) =>
+                  c.value === null ? null : (
+                    <rect
+                      key={i}
+                      x={(c.xMm - wall.widthMm / cols / 2) * sx}
+                      y={svgH - (c.yMm + wall.heightMm / rows / 2) * sy}
+                      width={(wall.widthMm / cols) * sx + 0.5}
+                      height={(wall.heightMm / rows) * sy + 0.5}
+                      fill="#fff"
+                    />
+                  ),
+                )}
               </g>
-            ),
+            </mask>
+          </defs>
+          <rect width={W} height={svgH} fill="url(#wallShade)" />
+          <rect width={W} height={svgH} fill="url(#wallBrick)" />
+          {photo && showPhoto && <image href={photo} width={W} height={svgH} preserveAspectRatio="none" />}
+          {cells.length > 0 && (
+            <g clipPath="url(#wallClip)">
+              <g filter="url(#estimateBlur)" opacity="0.62">
+                {cells.map((c, i) =>
+                  c.value === null ? null : (
+                    <rect
+                      key={i}
+                      x={(c.xMm - wall.widthMm / cols / 2) * sx}
+                      y={svgH - (c.yMm + wall.heightMm / rows / 2) * sy}
+                      width={(wall.widthMm / cols) * sx + 0.5}
+                      height={(wall.heightMm / rows) * sy + 0.5}
+                      fill={readingColour(c.value, min, max, screening)}
+                    />
+                  ),
+                )}
+              </g>
+              <rect width={W} height={svgH} fill="url(#estimated)" opacity="0.3" mask="url(#estimateMask)" />
+            </g>
           )}
+          <rect width={W} height={svgH} fill="none" className={styles.wallOutline} />
           <line x1="0" y1={svgH - 1} x2={W} y2={svgH - 1} className={styles.floorLine} />
           {[500, 1000, 1500, 2000]
             .filter((h) => h < wall.heightMm)
@@ -579,7 +682,7 @@ export function WallMap({
             <ProfileChart
               title="Up the wall: reading against height"
               vertical
-              points={verticalProfile(now).map((q) => ({ pos: q.yMm, value: q.value }))}
+              series={columnsOf(now)}
               extent={wall.heightMm}
               min={Math.min(0, min)}
               max={max}
@@ -602,7 +705,12 @@ export function WallMap({
               <ProfileChart
                 title={`Along the wall at about ${band} mm`}
                 vertical={false}
-                points={horizontalProfile(now, band, 150).map((q) => ({ pos: q.xMm, value: q.value }))}
+                series={[
+                  {
+                    label: `About ${band} mm up`,
+                    points: horizontalProfile(now, band, 150).map((q) => ({ pos: q.xMm, value: q.value })),
+                  },
+                ]}
                 extent={wall.widthMm}
                 min={Math.min(0, min)}
                 max={max}

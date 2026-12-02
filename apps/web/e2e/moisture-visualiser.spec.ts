@@ -3,6 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 
 const URL = '/tools/building-moisture-visualiser';
 
+/** On a phone the save, export and report buttons fold behind one button; open it. On a wide screen they are in the row. */
+async function showSaveAndReports(page: Page) {
+  if ((page.viewportSize()?.width ?? 0) > 760) return;
+  const summary = page.getByText('Save, export and reports', { exact: true });
+  const details = page.locator('details', { has: summary });
+  if ((await details.getAttribute('open')) === null) await summary.click();
+}
+
 async function open(page: Page) {
   await page.goto(URL);
   await expect(page.locator('#tool[data-ready="true"]')).toBeAttached();
@@ -201,11 +209,13 @@ test('readings are kept in this browser, exported, imported and cleared', async 
   await expect(inside(page).getByRole('spinbutton', { name: 'Air temperature' })).toHaveValue('19');
 
   const download = page.waitForEvent('download');
+  await showSaveAndReports(page);
   await page.getByRole('button', { name: 'Export investigation' }).click();
   const file = await download;
   const path = await file.path();
   expect(file.suggestedFilename()).toMatch(/\.json$/);
 
+  await showSaveAndReports(page);
   await page.getByRole('button', { name: 'Clear' }).click();
   await page.getByRole('button', { name: 'Yes, clear everything' }).click();
   await expect(inside(page).getByRole('spinbutton', { name: 'Air temperature' })).toHaveValue('');
@@ -286,6 +296,33 @@ test('the first step of the client presentation gives its large figures room, so
     fontSize: parseFloat(getComputedStyle(el).fontSize),
   }));
   expect(lineBox).toBeGreaterThanOrEqual(fontSize);
+});
+
+test('what if draws each surface before and after the change as bars, with the screening level marked', async ({
+  page,
+}) => {
+  await open(page);
+  await loadExample(page, 'A cold bedroom with high humidity');
+  await page.getByRole('tab', { name: 'What if', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove 1.5 g/kg of water' }).click();
+  const bars = page.locator('svg[data-image="Surface humidity, measured and in the scenario"]');
+  await expect(bars).toBeVisible();
+  await expect(bars.getByText('Window reveal')).toBeVisible();
+  await expect(bars.getByText('Screening level 80 %')).toBeVisible();
+  // Its description gives the numbers for anyone who cannot see it.
+  await expect(bars).toHaveAttribute('aria-label', /Window reveal: 105 % now/);
+});
+
+test('every mechanism is drawn with a key to its marks, and the picker chooses between them', async ({ page }) => {
+  await open(page);
+  await loadExample(page, 'A cold bedroom with high humidity');
+  await page.getByRole('tab', { name: 'Mechanisms', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Key to the pictures' })).toBeVisible();
+  const picker = page.getByRole('group', { name: 'Choose a mechanism' });
+  await expect(picker.getByRole('button')).toHaveCount(16);
+  await picker.getByRole('button', { name: /Penetrating damp/ }).click();
+  await expect(picker.getByRole('button', { name: /Penetrating damp/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Penetrating damp', level: 3 })).toBeVisible();
 });
 
 test('reduced motion stops the animation', async ({ page }) => {
@@ -400,6 +437,7 @@ test('the page stops adding surfaces at the limit the file format accepts', asyn
   await expect(page.getByText(/most surfaces one investigation holds \(40\)/)).toBeVisible();
   // What the page can create can be exported and imported again.
   const download = page.waitForEvent('download');
+  await showSaveAndReports(page);
   await page.getByRole('button', { name: 'Export investigation' }).click();
   const path = await (await download).path();
   await page.locator('input[type="file"]').setInputFiles(path!);

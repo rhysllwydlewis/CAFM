@@ -3,6 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 
 const URL = '/tools/building-moisture-visualiser';
 
+/** On a phone the save, export and report buttons fold behind one button; open it. On a wide screen they are in the row. */
+async function showSaveAndReports(page: Page) {
+  if ((page.viewportSize()?.width ?? 0) > 760) return;
+  const summary = page.getByText('Save, export and reports', { exact: true });
+  const details = page.locator('details', { has: summary });
+  if ((await details.getAttribute('open')) === null) await summary.click();
+}
+
 async function open(page: Page) {
   await page.goto(URL);
   await expect(page.locator('#tool[data-ready="true"]')).toBeAttached();
@@ -149,6 +157,7 @@ test('a photograph of a wall stays in the browser and goes into an export', asyn
   await expect(page.getByRole('button', { name: 'Remove the photograph' })).toBeVisible();
 
   const download = page.waitForEvent('download');
+  await showSaveAndReports(page);
   await page.getByRole('button', { name: 'Export investigation' }).click();
   const text = await (await import('node:fs/promises')).readFile((await (await download).path())!, 'utf8');
   expect(text).toContain('"photos"');
@@ -217,4 +226,51 @@ test('meter readings entered by hand are not replaced by an example without aski
   await page.getByRole('button', { name: 'Add wall' }).click();
   await page.getByLabel('Load an example').selectOption({ label: 'A suspected plumbing leak' });
   await expect(page.getByRole('alert').filter({ hasText: 'replaces the readings you have entered' })).toBeVisible();
+});
+
+test('each observation is answered Yes, No or Not known, and the count of answers follows', async ({ page }) => {
+  await open(page);
+  await loadExample(page, 'A suspected plumbing leak');
+  await tab(page, 'Meter readings');
+  const pipes = page.getByRole('group', { name: 'Plumbing or heating pipes behind or near the readings' });
+  await expect(pipes.getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('p').filter({ hasText: /\d+ of \d+ answered/ })).toContainText('1 of');
+  const tide = page.getByRole('group', { name: 'A tide mark or staining at low level' });
+  await expect(tide.getByRole('button', { name: 'Not known' })).toHaveAttribute('aria-pressed', 'true');
+  await tide.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(tide.getByRole('button', { name: 'No', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tide.getByRole('button', { name: 'Not known' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('p').filter({ hasText: /\d+ of \d+ answered/ })).toContainText('2 of');
+});
+
+test('the wall map names each column of readings in its profile up the wall', async ({ page }) => {
+  await open(page);
+  await loadExample(page, 'A suspected plumbing leak');
+  await tab(page, 'Wall map');
+  const key = page.getByRole('list', { name: 'Which line is which' });
+  await expect(key.getByRole('listitem')).toHaveCount(3);
+  // Named for where the readings really are along the wall, not for the edge of a group.
+  await expect(key).toContainText('500 mm along');
+  await expect(key).toContainText('1500 mm along');
+  await expect(key).toContainText('2500 mm along');
+  // The saved image copies a key from a span swatch or a small picture, so each entry has one, or the image shows
+  // names with no colours.
+  for (const entry of await key.getByRole('listitem').all()) await expect(entry.locator('span').first()).toBeAttached();
+});
+
+test('the observation buttons stay inside their box on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await open(page);
+  await loadExample(page, 'A suspected plumbing leak');
+  await tab(page, 'Meter readings');
+  const box = await page
+    .locator('fieldset', { has: page.getByText('What was observed', { exact: true }) })
+    .boundingBox();
+  const cards = page.locator('[data-answer]');
+  expect(await cards.count()).toBeGreaterThan(5);
+  // The page clips what overflows instead of scrolling, so the cards themselves are measured against their box.
+  for (const card of await cards.all()) {
+    const r = await card.boundingBox();
+    expect(r!.x + r!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+  }
 });

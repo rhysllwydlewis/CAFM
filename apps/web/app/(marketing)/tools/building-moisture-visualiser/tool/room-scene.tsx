@@ -219,7 +219,7 @@ export function RoomScene({
             data-image="Room view"
             data-image-notes={`${uid}cap`}
             data-moving={moving ? '' : undefined}
-            viewBox="0 0 920 540"
+            viewBox="0 50 920 440"
             role="group"
             aria-label={label ?? 'Cross-section of a room showing each surface'}
             className={styles.sceneSvg}

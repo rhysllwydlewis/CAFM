@@ -3,6 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 
 const URL = '/tools/building-moisture-visualiser';
 
+/** On a phone the save, export and report buttons fold behind one button; open it. On a wide screen they are in the row. */
+async function showSaveAndReports(page: Page) {
+  if ((page.viewportSize()?.width ?? 0) > 760) return;
+  const summary = page.getByText('Save, export and reports', { exact: true });
+  const details = page.locator('details', { has: summary });
+  if ((await details.getAttribute('open')) === null) await summary.click();
+}
+
 async function open(page: Page) {
   await page.goto(URL);
   await expect(page.locator('#tool[data-ready="true"]')).toBeAttached();
@@ -190,8 +198,10 @@ for (const [button, name] of [
       .getByLabel('Load an example')
       .selectOption({ label: 'A wall with elevated low-level moisture readings' });
     await expect(page.getByRole('note').filter({ hasText: 'Illustrative example' })).toBeVisible();
+    await showSaveAndReports(page);
     await page.getByLabel('Prepared by, shown on the reports (optional)').fill('A. Surveyor');
     const download = page.waitForEvent('download');
+    await showSaveAndReports(page);
     await page.getByRole('button', { name: button }).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(new RegExp(`${name}-report\\.pdf$`));
@@ -215,6 +225,7 @@ test('a view saves as a PNG made in the browser, for each tab that has a picture
   for (const name of ['Logger data', 'Room', 'Humidity', 'Mechanisms']) {
     await tab(page, name);
     const download = page.waitForEvent('download');
+    await showSaveAndReports(page);
     await page.getByRole('button', { name: 'Save this view as an image' }).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/\.png$/);
@@ -230,6 +241,7 @@ test('a view saves as a PNG made in the browser, for each tab that has a picture
 test('saving an image on a tab with no picture says so', async ({ page }) => {
   await open(page);
   await tab(page, 'Evidence');
+  await showSaveAndReports(page);
   await page.getByRole('button', { name: 'Save this view as an image' }).click();
   await expect(page.getByText('There is no picture on this tab to save')).toBeVisible();
 });
@@ -252,6 +264,7 @@ test('the report uses the humidity level chosen on the logger tab', async ({ pag
   await page.getByLabel('Count time at or above this room humidity').fill('60');
   await expect(page.getByText(/at or above 60 %/).first()).toBeVisible();
   const download = page.waitForEvent('download');
+  await showSaveAndReports(page);
   await page.getByRole('button', { name: 'Technical report (PDF)' }).click();
   const file = await download;
   const { readFileSync } = await import('node:fs');
