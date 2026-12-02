@@ -139,7 +139,7 @@ export const MECHANISMS: Mechanism[] = [
       {
         t: 'text',
         x: 610,
-        y: 150,
+        y: 215,
         text: on.bridge ? 'More heat escapes at the lintel: a colder spot inside' : 'Insulation continuous',
         anchor: 'middle',
       },
@@ -466,7 +466,7 @@ export const MECHANISMS: Mechanism[] = [
       { t: 'rect', x: 0, y: on.drain ? 380 : 220, w: 330, h: on.drain ? 80 : 240, tone: 'water', opacity: 0.35 },
       { t: 'rect', x: 330, y: 140, w: 100, h: 290, tone: 'masonry' },
       { t: 'rect', x: 330, y: 400, w: 470, h: 30, tone: 'finish', label: 'Floor slab' },
-      { t: 'text', x: 600, y: 380, text: 'Basement', anchor: 'middle' },
+      { t: 'text', x: 600, y: 340, text: 'Basement', anchor: 'middle' },
       ...(on.drain ? [{ t: 'rect', x: 290, y: 380, w: 34, h: 12, tone: 'pipe', label: 'Drain' } as El] : []),
       ...(on.tanking ? [{ t: 'rect', x: 424, y: 140, w: 6, h: 260, tone: 'defect', label: 'Tanking' } as El] : []),
       ...(on.tanking
@@ -563,7 +563,7 @@ export const MECHANISMS: Mechanism[] = [
       {
         t: 'text',
         x: 620,
-        y: 120,
+        y: 165,
         text: on.barrier ? 'The barrier stops vapour entering the wall' : 'Vapour cools in the wall and condenses',
         anchor: 'middle',
       },
@@ -709,7 +709,7 @@ export const MECHANISMS: Mechanism[] = [
       {
         t: 'text',
         x: 620,
-        y: 300,
+        y: 270,
         text:
           on.blocked && on.noMembrane ? 'Damp air and no airflow: timber stays wet' : 'Airflow carries the damp away',
         anchor: 'middle',

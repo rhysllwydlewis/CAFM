@@ -77,6 +77,15 @@ export function MoistureTool() {
   // The simple view comes first. A person who chooses the full tool is taken to it from then on, and can come back.
   const [mode, setMode] = useState<'simple' | 'full'>('simple');
   const [confirmClear, setConfirmClear] = useState(false);
+  // The save and report buttons are open in the row on a wide screen and folded behind a button on a phone.
+  const [shareOpen, setShareOpen] = useState(false);
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 761px)');
+    const sync = () => setShareOpen(wide.matches);
+    sync();
+    wide.addEventListener('change', sync);
+    return () => wide.removeEventListener('change', sync);
+  }, []);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<{ label: string; apply: () => void } | null>(null);
   const [ready, setReady] = useState(false);
@@ -368,89 +377,101 @@ export function MoistureTool() {
                 Present to a client
               </button>
             </div>
-            <div className={styles.toolbarGroup}>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => download(`${slug}.json`, 'application/json', exportText())}
-              >
-                Export investigation
-              </button>
-              <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
-                Import
-              </button>
-              <input
-                ref={fileInput}
-                type="file"
-                accept="application/json,.json"
-                hidden
-                onChange={(e) => {
-                  void importFile(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-              <button
-                type="button"
-                className="btn"
-                onClick={() => download(`${slug}-readings.csv`, 'text/csv', readingsToCsv(investigation))}
-              >
-                Readings as CSV
-              </button>
-              <button type="button" className="btn" onClick={() => window.print()}>
-                Print summary
-              </button>
-            </div>
-            <div className={styles.toolbarGroup} role="group" aria-label="Reports">
-              <label htmlFor="prepared-by" className={styles.srOnly}>
-                Prepared by, shown on the reports (optional)
-              </label>
-              <input
-                id="prepared-by"
-                type="text"
-                className={styles.preparedBy}
-                placeholder="Prepared by (optional)"
-                maxLength={80}
-                value={preparedBy}
-                onChange={(e) => setPreparedBy(e.target.value)}
-              />
-              <button type="button" className="btn" onClick={() => void saveImage()}>
-                Save this view as an image
-              </button>
-              <button type="button" className="btn" onClick={() => makeReport('technical')}>
-                Technical report (PDF)
-              </button>
-              <button type="button" className="btn" onClick={() => makeReport('client')}>
-                Client report (PDF)
-              </button>
-              {confirmClear ? (
-                <>
+            {/* On a wide screen these sit in the row. On a phone they fold behind one button, so the page opens on the tool. */}
+            <details
+              className={styles.shareDetails}
+              open={shareOpen}
+              onToggle={(e) => setShareOpen(e.currentTarget.open)}
+            >
+              <summary className={styles.shareSummary}>Save, export and reports</summary>
+              <div className={styles.shareBody}>
+                <div className={styles.toolbarGroup}>
+                  <p className={styles.shareHeading}>Your work</p>
                   <button
                     type="button"
-                    className="btn danger"
-                    onClick={() => {
-                      replace(blankInvestigation());
-                      clearSaved();
-                      setPhotos({});
-                      void clearPhotos();
-                      setMeterUi({ wallId: null, visitId: null });
-                      setScenario(noScenario());
-                      setSelectedSurface(null);
-                      setConfirmClear(false);
-                      setMessage('All readings cleared.');
-                    }}
+                    className="btn"
+                    onClick={() => download(`${slug}.json`, 'application/json', exportText())}
                   >
-                    Yes, clear everything
+                    Export investigation
                   </button>
-                  <button type="button" className="btn" onClick={() => setConfirmClear(false)}>
-                    Keep
+                  <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+                    Import
                   </button>
-                </>
-              ) : (
-                <button type="button" className="btn" onClick={() => setConfirmClear(true)}>
-                  Clear
-                </button>
-              )}
-            </div>
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept="application/json,.json"
+                    hidden
+                    onChange={(e) => {
+                      void importFile(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => download(`${slug}-readings.csv`, 'text/csv', readingsToCsv(investigation))}
+                  >
+                    Readings as CSV
+                  </button>
+                  <button type="button" className="btn" onClick={() => window.print()}>
+                    Print summary
+                  </button>
+                </div>
+                <div className={styles.toolbarGroup} role="group" aria-label="Reports">
+                  <p className={styles.shareHeading}>Reports and images</p>
+                  <label htmlFor="prepared-by" className={styles.srOnly}>
+                    Prepared by, shown on the reports (optional)
+                  </label>
+                  <input
+                    id="prepared-by"
+                    type="text"
+                    className={styles.preparedBy}
+                    placeholder="Prepared by (optional)"
+                    maxLength={80}
+                    value={preparedBy}
+                    onChange={(e) => setPreparedBy(e.target.value)}
+                  />
+                  <button type="button" className="btn" onClick={() => void saveImage()}>
+                    Save this view as an image
+                  </button>
+                  <button type="button" className="btn" onClick={() => makeReport('technical')}>
+                    Technical report (PDF)
+                  </button>
+                  <button type="button" className="btn" onClick={() => makeReport('client')}>
+                    Client report (PDF)
+                  </button>
+                  {confirmClear ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn danger"
+                        onClick={() => {
+                          replace(blankInvestigation());
+                          clearSaved();
+                          setPhotos({});
+                          void clearPhotos();
+                          setMeterUi({ wallId: null, visitId: null });
+                          setScenario(noScenario());
+                          setSelectedSurface(null);
+                          setConfirmClear(false);
+                          setMessage('All readings cleared.');
+                        }}
+                      >
+                        Yes, clear everything
+                      </button>
+                      <button type="button" className="btn" onClick={() => setConfirmClear(false)}>
+                        Keep
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn" onClick={() => setConfirmClear(true)}>
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+            </details>
           </div>
           <p className={styles.privacy} role="status">
             {message ??

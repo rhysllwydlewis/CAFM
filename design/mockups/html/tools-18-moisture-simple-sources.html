@@ -131,6 +131,61 @@
   gap: var(--space-2);
   align-items: center;
 }
+.mm-shareDetails {
+  display: contents;
+}
+.mm-shareSummary {
+  display: none;
+}
+.mm-shareBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.mm-shareHeading {
+  display: none;
+}
+@media (max-width: 760px) {
+  .mm-shareDetails {
+    display: block;
+    flex: 1 1 100%;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  .mm-shareSummary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    color: var(--ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mm-shareSummary::after {
+    content: '+';
+    font-size: 20px;
+    line-height: 1;
+  }
+  .mm-shareDetails[open] .mm-shareSummary::after {
+    content: '\2212';
+  }
+  .mm-shareBody {
+    display: grid;
+    padding: 0 var(--space-3) var(--space-3);
+  }
+  .mm-shareHeading {
+    display: block;
+    flex: 1 1 100%;
+    margin: var(--space-1) 0 0;
+    color: var(--ink-faint);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
 .mm-privacy {
   margin: 0 0 var(--space-3);
   color: var(--ink-faint);
@@ -535,6 +590,10 @@
   stroke-width: 2;
   pointer-events: none;
   animation: pulse 2.4s ease-in-out infinite;
+}
+.mm-flow {
+  /* The arrows are decoration: a click goes through them to the surface beneath. */
+  pointer-events: none;
 }
 .mm-flow path {
   fill: none;
@@ -1453,6 +1512,15 @@
   display: grid;
   gap: var(--space-2);
 }
+.mm-plainList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.mm-plainList li .mm-small {
+  margin-left: auto;
+}
 .mm-plainList button[aria-pressed='true'] {
   font-weight: 700;
   text-decoration: none;
@@ -1460,13 +1528,60 @@
 }
 .mm-twoUp {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* Two side by side where there is room for both to show a number, one above the other where there is not. */
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: var(--space-3);
 }
 .mm-observations {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-2) var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+.mm-observation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: var(--radius-md);
+}
+.mm-observation[data-answer='yes'] {
+  border-left-color: var(--petrol-300);
+}
+.mm-observation[data-answer='no'] {
+  border-left-color: var(--graphite-400);
+}
+.mm-observation[data-answer='unknown'] {
+  border-left-color: transparent;
+}
+.mm-observationLabel {
+  flex: 1 1 200px;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.mm-observation .mm-segment button {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font-size: 14px;
+}
+.mm-spanAll {
+  grid-column: 1 / -1;
+}
+/* The fields of a reading sit in a grid that fits the width, so none is squeezed to a sliver. */
+.mm-readingForm {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0 var(--space-4);
+  align-items: end;
+}
+.mm-readingForm .mm-twoUp {
+  display: contents;
+}
+.mm-readingForm .mm-field {
+  margin-top: var(--space-3);
 }
 .mm-wrapCell {
   white-space: normal;
@@ -1506,6 +1621,66 @@
 }
 .mm-wallFace {
   fill: var(--graphite-800);
+}
+.mm-wallOutline {
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.18;
+  stroke-width: 2;
+}
+.mm-surfaceBars {
+  margin: var(--space-4) 0 0;
+}
+.mm-surfaceBarsSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.mm-barTrack {
+  fill: var(--graphite-0);
+  opacity: 0.06;
+}
+.mm-barLabel {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mm-barValue {
+  paint-order: stroke;
+  stroke: var(--graphite-900);
+  stroke-width: 4px;
+  fill: var(--ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mm-thresholdLine {
+  stroke: var(--amber-500);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.mm-saturationLine {
+  stroke: var(--red-500);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+}
+.mm-profileKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.mm-profileKey i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  border-radius: 50%;
+  vertical-align: -1px;
 }
 .mm-floorLine {
   stroke: var(--ink-faint);
@@ -1564,7 +1739,9 @@
 .mm-profileLine {
   fill: none;
   stroke: var(--amber-500);
-  stroke-width: 2;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 .mm-profileDot {
   fill: var(--petrol-200);
@@ -1606,7 +1783,7 @@
 }
 .mm-mechStage {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
@@ -1616,6 +1793,21 @@
   height: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+}
+.mm-mechKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.mm-mechKey li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 .mm-switches {
   display: grid;
@@ -1637,18 +1829,6 @@
 .mm-mechText2 ul {
   margin: 0;
   padding-left: 1.2em;
-}
-.mm-mechText {
-  fill: var(--ink);
-  font-size: 15px;
-  font-weight: 600;
-  paint-order: stroke;
-  stroke: var(--graphite-900);
-  stroke-width: 4px;
-}
-.mm-mechLabel {
-  fill: var(--ink-muted);
-  font-size: 12px;
 }
 .mm-tone_ground {
   fill: var(--graphite-700);
@@ -1717,29 +1897,23 @@
 .mm-mechFlow[data-reduced='true'] {
   animation: none;
 }
+.mm-mechTag {
+  fill: var(--ink);
+  font-weight: 600;
+}
 .mm-mechDot {
-  stroke: none !important;
   opacity: 0;
   animation: mechMove 3.4s ease-in-out infinite;
 }
-.mm-mechDot[data-axis='y'] {
+.mm-mechDotY {
   animation-name: mechMoveY;
 }
-.mm-mechDot[data-reduced='true'] {
-  animation: none;
-  opacity: 0.7;
-}
 .mm-mechDrop {
-  stroke: none !important;
   animation: mechDrip 2.6s ease-in infinite;
-}
-.mm-mechDrop[data-reduced='true'] {
-  animation: none;
-  opacity: 0.9;
 }
 .mm-mechStain {
   fill: var(--petrol-400);
-  opacity: 0.35;
+  opacity: 0.5;
 }
 .mm-mechFade {
   animation: mechFade 6s ease-in-out infinite alternate;
@@ -1752,8 +1926,10 @@
   transform-box: fill-box;
   transform-origin: left center;
 }
-.mm-mechCrystal[data-reduced='true'] {
+/* With reduced motion the things that move stand still, drawn where they would be. */
+.mm-mechStill {
   animation: none;
+  opacity: 0.9;
 }
 @keyframes mechMove {
   0% {
@@ -1814,6 +1990,29 @@
   }
   to {
     transform: scaleX(1.4);
+  }
+}
+.mm-mechFrame {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  /* Sixteen full-size buttons would push the picture a screen down the page: they become a row to swipe along. */
+  .mm-mechPicker {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--space-2);
+    padding-bottom: var(--space-2);
+    scroll-snap-type: x proximity;
+  }
+  .mm-mechPicker button {
+    flex: 0 0 210px;
+    scroll-snap-align: start;
+  }
+  .mm-mechFrame {
+    overflow-x: auto;
+  }
+  .mm-mechSvg {
+    min-width: 660px;
   }
 }
 @media (max-width: 1080px) {

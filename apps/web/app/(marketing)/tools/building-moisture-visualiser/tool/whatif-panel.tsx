@@ -10,10 +10,131 @@ import {
   type Scenario,
   type ScenarioResult,
 } from '@fmstead/moisture';
+import { useEffect, useRef, useState } from 'react';
 import { Badge, SliderField } from './fields';
+import { humidityColour } from './scales';
 import styles from '../tool.module.css';
 
 const signed = (n: number, digits = 1) => `${n >= 0 ? '+' : '−'}${fixed(Math.abs(n), digits)}`;
+
+/**
+ * Each surface's relative humidity before and after the change, as bars on one scale, with the screening level and
+ * saturation marked. It shows at a glance which surfaces a scenario moves towards or away from them.
+ */
+function SurfaceBars({
+  rows,
+  threshold,
+}: {
+  rows: Array<{ id: string; label: string; before: number; after: number }>;
+  threshold: number;
+}) {
+  // The picture is drawn at the width it is given, so its writing is the same size on a phone as on a desk. On a narrow
+  // screen each surface's name goes above its bars instead of beside them.
+  const frame = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(720);
+  useEffect(() => {
+    const el = frame.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setW(Math.max(300, Math.min(720, Math.round(entry.contentRect.width))));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const narrow = w < 560;
+  const left = narrow ? 14 : 150;
+  const right = narrow ? 44 : 24;
+  const top = 30;
+  const rowH = narrow ? 76 : 52;
+  const h = top + rows.length * rowH + 30;
+  const MAX = 120;
+  const x = (v: number) => left + (Math.min(MAX, Math.max(0, v)) / MAX) * (w - left - right);
+  const description = rows
+    .map((r) => `${r.label}: ${fixed(r.before, 0)} % now, ${fixed(r.after, 0)} % in the scenario`)
+    .join('. ');
+  return (
+    <figure className={styles.surfaceBars}>
+      <div ref={frame}>
+        <svg
+          data-image="Surface humidity, measured and in the scenario"
+          viewBox={`0 0 ${w} ${h}`}
+          role="img"
+          aria-label={`Surface relative humidity, measured and in the scenario. ${description}`}
+          className={styles.surfaceBarsSvg}
+        >
+          <rect width={w} height={h} className={styles.chartBg} />
+          {[0, 20, 40, 60, 80, 100].map((t) => (
+            <g key={t}>
+              <line x1={x(t)} x2={x(t)} y1={top - 6} y2={h - 26} className={styles.gridLine} />
+              <text x={x(t)} y={h - 8} textAnchor="middle" className={styles.tick}>
+                {t} %
+              </text>
+            </g>
+          ))}
+          <line x1={x(threshold)} x2={x(threshold)} y1={top - 10} y2={h - 26} className={styles.thresholdLine} />
+          <text x={Math.min(x(threshold), w - 70)} y={top - 14} textAnchor="middle" className={styles.curveLabel}>
+            Screening level {fixed(threshold, 0)} %
+          </text>
+          <line x1={x(100)} x2={x(100)} y1={top - 10} y2={h - 26} className={styles.saturationLine} />
+          {rows.map((r, i) => {
+            const y = top + i * rowH;
+            const barTop = narrow ? y + 22 : y + 4;
+            const bar = (v: number, dy: number, muted: boolean) => (
+              <g>
+                <rect
+                  x={left}
+                  y={barTop + dy}
+                  width={w - left - right}
+                  height="14"
+                  rx="7"
+                  className={styles.barTrack}
+                />
+                <rect
+                  x={left}
+                  y={barTop + dy}
+                  width={Math.max(4, x(v) - left)}
+                  height="14"
+                  rx="7"
+                  style={{ fill: muted ? 'var(--graphite-400)' : humidityColour(v, threshold) }}
+                  opacity={muted ? 0.8 : 1}
+                />
+                <text x={Math.min(x(v) + 8, w - 52)} y={barTop + dy + 11} className={styles.barValue}>
+                  {fixed(v, 0)} %
+                </text>
+              </g>
+            );
+            return (
+              <g key={r.id}>
+                <text
+                  x={narrow ? left : left - 12}
+                  y={narrow ? y + 14 : y + 30}
+                  textAnchor={narrow ? 'start' : 'end'}
+                  className={styles.barLabel}
+                >
+                  {r.label}
+                </text>
+                {bar(r.before, 0, true)}
+                {bar(r.after, 20, false)}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <ul className={styles.profileKey} aria-label="Key to the bars">
+        <li>
+          <i style={{ background: 'var(--graphite-400)' }} aria-hidden="true" /> Measured now
+        </li>
+        <li>
+          <i
+            style={{ background: 'linear-gradient(90deg, var(--green-500), var(--amber-500), var(--red-500))' }}
+            aria-hidden="true"
+          />{' '}
+          In the scenario, coloured by how near the screening level it is
+        </li>
+      </ul>
+    </figure>
+  );
+}
 
 /** One plain sentence per change the surveyor has made, to read out. */
 export function scenarioSentences(derived: Derived, scenario: Scenario, result: ScenarioResult | null): string[] {
@@ -260,6 +381,20 @@ export function WhatIfPanel({
           </div>
         </div>
       </div>
+
+      {result && result.surfaces.some((s) => s.before && s.after) && (
+        <SurfaceBars
+          threshold={investigation.threshold}
+          rows={result.surfaces
+            .filter((s) => s.before && s.after)
+            .map((s) => ({
+              id: s.id,
+              label: s.label,
+              before: s.before!.surfaceRelativeHumidity,
+              after: s.after!.surfaceRelativeHumidity,
+            }))}
+        />
+      )}
 
       {result && result.surfaces.some((s) => s.before) && (
         <div

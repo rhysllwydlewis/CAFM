@@ -141,6 +141,9 @@ export function MeterPanel({
 
   const meaningOf = (r: MeterReading) => interpretReading(r);
 
+  const answered = OBSERVATIONS.filter(
+    (o) => m.observations[o.key] !== null && m.observations[o.key] !== undefined,
+  ).length;
   return (
     <section className={styles.lab} aria-labelledby="meter-title">
       <div className={styles.labHead}>
@@ -268,94 +271,102 @@ export function MeterPanel({
           </button>
         </fieldset>
 
-        <fieldset className={styles.group}>
+        <fieldset className={`${styles.group} ${styles.spanAll}`}>
           <legend>Add a reading</legend>
           <p className={styles.fieldHint}>
             {wall && visit ? `On ${wall.name}, ${visit.label}.` : 'Add a wall and a visit first.'} Positions are
             measured from the left edge and from the floor.
           </p>
-          <div className={styles.twoUp}>
-            <NumField label="Along the wall" unit="mm" value={x} min={0} max={30000} step={50} onChange={setX} />
-            <NumField label="Up from the floor" unit="mm" value={y} min={0} max={30000} step={50} onChange={setY} />
-          </div>
-          <NumField
-            label="Depth (blank is the surface)"
-            unit="mm"
-            value={depth}
-            min={0}
-            max={1000}
-            step={5}
-            onChange={setDepth}
-          />
-          <div className={styles.field}>
-            <label htmlFor="meter-method">How it was measured</label>
-            <select
-              id="meter-method"
-              value={method}
-              onChange={(e) => {
-                const next = e.target.value as MeterMethod;
-                setMethod(next);
-                // The scale has to be one the method gives.
-                if (!methodProfile(next).scales.includes(scale)) setScale(methodProfile(next).scales[0]!);
-              }}
-            >
-              {METHODS.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className={styles.field}>
-            <label htmlFor="meter-scale">Scale on the instrument</label>
-            <select id="meter-scale" value={scale} onChange={(e) => setScale(e.target.value as ScaleId)}>
-              {scales.map((s) => (
-                <option key={s} value={s}>
-                  {scaleProfile(s).label} ({scaleProfile(s).unit})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className={styles.field}>
-            <label htmlFor="meter-material">Material measured</label>
-            <select
-              id="meter-material"
-              value={material}
-              onChange={(e) => {
-                const next = e.target.value as MaterialId;
-                setMaterial(next);
-                if (next === 'timber' && method === 'pin') setScale('timberMC');
-              }}
-            >
-              {MATERIALS.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <NumField
-            label="Reading"
-            unit={scaleProfile(scale).unit}
-            value={value}
-            min={scaleProfile(scale).min}
-            max={scaleProfile(scale).max}
-            step={0.1}
-            onChange={setValue}
-          />
-          <div className={styles.field}>
-            <label htmlFor="meter-instrument">Instrument make, model and mode</label>
-            <input
-              id="meter-instrument"
-              type="text"
-              maxLength={120}
-              value={instrument}
-              onChange={(e) => setInstrument(e.target.value)}
+          <div className={styles.readingForm}>
+            <div className={styles.twoUp}>
+              <NumField label="Along the wall" unit="mm" value={x} min={0} max={30000} step={50} onChange={setX} />
+              <NumField label="Up from the floor" unit="mm" value={y} min={0} max={30000} step={50} onChange={setY} />
+            </div>
+            <NumField
+              label="Depth (blank is the surface)"
+              unit="mm"
+              value={depth}
+              min={0}
+              max={1000}
+              step={5}
+              onChange={setDepth}
             />
-          </div>
-          <div className={styles.field}>
-            <label htmlFor="meter-note">Note</label>
-            <input id="meter-note" type="text" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+            <div className={styles.field}>
+              <label htmlFor="meter-method">How it was measured</label>
+              <select
+                id="meter-method"
+                value={method}
+                onChange={(e) => {
+                  const next = e.target.value as MeterMethod;
+                  setMethod(next);
+                  // The scale has to be one the method gives.
+                  if (!methodProfile(next).scales.includes(scale)) setScale(methodProfile(next).scales[0]!);
+                }}
+              >
+                {METHODS.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="meter-scale">Scale on the instrument</label>
+              <select id="meter-scale" value={scale} onChange={(e) => setScale(e.target.value as ScaleId)}>
+                {scales.map((s) => (
+                  <option key={s} value={s}>
+                    {scaleProfile(s).label} ({scaleProfile(s).unit})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="meter-material">Material measured</label>
+              <select
+                id="meter-material"
+                value={material}
+                onChange={(e) => {
+                  const next = e.target.value as MaterialId;
+                  setMaterial(next);
+                  if (next === 'timber' && method === 'pin') setScale('timberMC');
+                }}
+              >
+                {MATERIALS.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <NumField
+              label="Reading"
+              unit={scaleProfile(scale).unit}
+              value={value}
+              min={scaleProfile(scale).min}
+              max={scaleProfile(scale).max}
+              step={0.1}
+              onChange={setValue}
+            />
+            <div className={styles.field}>
+              <label htmlFor="meter-instrument">Instrument make, model and mode</label>
+              <input
+                id="meter-instrument"
+                type="text"
+                maxLength={120}
+                value={instrument}
+                onChange={(e) => setInstrument(e.target.value)}
+              />
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="meter-note">Note</label>
+              <input
+                id="meter-note"
+                type="text"
+                maxLength={300}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
           </div>
           {error && (
             <p className={styles.fieldError} role="alert">
@@ -484,29 +495,39 @@ export function MeterPanel({
         <legend>What was observed</legend>
         <p className={styles.fieldHint}>
           Each is yes, no or not known. Not known is not treated as no. The evidence view uses them, and says when one
-          is missing.
+          is missing.{' '}
+          <strong>
+            {answered} of {OBSERVATIONS.length}
+          </strong>{' '}
+          answered.
         </p>
         <div className={styles.observations}>
-          {OBSERVATIONS.map((o) => (
-            <div key={o.key} className={styles.field}>
-              <label htmlFor={`obs-${o.key}`}>{o.label}</label>
-              <select
-                id={`obs-${o.key}`}
-                value={m.observations[o.key] === true ? 'yes' : m.observations[o.key] === false ? 'no' : 'unknown'}
-                onChange={(e) => {
-                  const v = e.target.value === 'yes' ? true : e.target.value === 'no' ? false : null;
-                  update((i) => ({
-                    ...i,
-                    meter: { ...i.meter, observations: { ...i.meter.observations, [o.key as ObservationKey]: v } },
-                  }));
-                }}
-              >
-                <option value="unknown">Not known</option>
-                <option value="yes">Yes</option>
-                <option value="no">No</option>
-              </select>
-            </div>
-          ))}
+          {OBSERVATIONS.map((o) => {
+            const current = m.observations[o.key] === true ? 'yes' : m.observations[o.key] === false ? 'no' : 'unknown';
+            const set = (v: boolean | null) =>
+              update((i) => ({
+                ...i,
+                meter: { ...i.meter, observations: { ...i.meter.observations, [o.key as ObservationKey]: v } },
+              }));
+            return (
+              <div key={o.key} className={styles.observation} data-answer={current}>
+                <span id={`obs-${o.key}`} className={styles.observationLabel}>
+                  {o.label}
+                </span>
+                <div className={styles.segment} role="group" aria-labelledby={`obs-${o.key}`}>
+                  <button type="button" aria-pressed={current === 'yes'} onClick={() => set(true)}>
+                    Yes
+                  </button>
+                  <button type="button" aria-pressed={current === 'no'} onClick={() => set(false)}>
+                    No
+                  </button>
+                  <button type="button" aria-pressed={current === 'unknown'} onClick={() => set(null)}>
+                    Not known
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </fieldset>
       <p className={styles.fieldHint}>Scale options: {SCALES.map((s) => s.label).join('; ')}.</p>
