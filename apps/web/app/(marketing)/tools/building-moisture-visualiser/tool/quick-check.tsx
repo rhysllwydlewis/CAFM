@@ -229,11 +229,18 @@ export function QuickCheck({
                   </div>
                 ))}
               </div>
-              <p className={styles.gaugeKey} aria-hidden="true">
-                <span data-zone="bad">Condensation</span>
-                <span data-zone="warn">Risk</span>
-                <span data-zone="ok">OK</span>
-              </p>
+              <div className={styles.gaugeKey} aria-hidden="true">
+                <p>
+                  <span data-mark="surface">Surface</span>
+                  <span data-mark="dew">Dew point</span>
+                  <span data-mark="room">Room air</span>
+                </p>
+                <p>
+                  <span data-zone="bad">Condensation</span>
+                  <span data-zone="warn">Risk</span>
+                  <span data-zone="ok">OK</span>
+                </p>
+              </div>
             </>
           ) : (
             <p className={styles.quickEmpty}>
