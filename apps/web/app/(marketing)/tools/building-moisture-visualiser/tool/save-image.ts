@@ -3,6 +3,7 @@
  * colours come from CSS variables, which a stand-alone SVG cannot see), drawn onto a canvas and written out. Nothing
  * leaves the browser. Things that move (molecules, droplets) are drawn where they happen to be; a droplet marked data-rest
  * is drawn in full, because it spends part of its cycle invisible and the image should not depend on the moment it is taken.
+ * Painted pictures and textures are put inside the SVG as data, because an image drawn from a data URL loads no files.
  */
 
 const PROPERTIES = [
@@ -101,9 +102,49 @@ interface Item {
   notes: string[];
 }
 
+const dataUrls = new Map<string, Promise<string | null>>();
+
+/** A file of this site as a data URL, kept for next time. A picture drawn from a data URL cannot load files of its own. */
+function asDataUrl(path: string): Promise<string | null> {
+  let found = dataUrls.get(path);
+  if (!found) {
+    found = fetch(path)
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((blob) =>
+        blob
+          ? new Promise<string | null>((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+              reader.onerror = () => resolve(null);
+              reader.readAsDataURL(blob);
+            })
+          : null,
+      )
+      .catch(() => null);
+    dataUrls.set(path, found);
+  }
+  return found;
+}
+
+/** Paintings and textures in a picture are files of this site. They are put inside it, so the saved image has them. */
+async function inlineImages(copy: SVGSVGElement) {
+  const images = Array.from(copy.querySelectorAll('image')).filter((el) => {
+    const href = el.getAttribute('href') ?? '';
+    return href.startsWith('/') && !href.startsWith('//');
+  });
+  await Promise.all(
+    images.map(async (el) => {
+      const url = await asDataUrl(el.getAttribute('href')!);
+      if (url) el.setAttribute('href', url);
+      else el.remove();
+    }),
+  );
+}
+
 async function svgImage(svg: SVGSVGElement, width: number, height: number): Promise<HTMLImageElement> {
   const copy = svg.cloneNode(true) as SVGSVGElement;
   inlineStyles(svg, copy);
+  await inlineImages(copy);
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   copy.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
   copy.setAttribute('width', String(width));

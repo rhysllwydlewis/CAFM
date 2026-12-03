@@ -5,38 +5,25 @@ import { coolingStory, fixed } from '@fmstead/moisture';
 import { Kit, Molecule, Stage, seeded, stop, useSceneId } from './scene-kit';
 import styles from '../tool.module.css';
 
-// The tumbler: straight sides that taper a little, drawn between these heights.
-const TOP = 78;
-const BOTTOM = 292;
+// The tumbler as painted in the plate (the plate sits in the upper band, so these are in the scene's own space).
+const TOP = 47;
+const BOTTOM = 290;
 const edge = (y: number) => {
   const t = (y - TOP) / (BOTTOM - TOP);
-  return { left: 470 + t * 16, right: 650 - t * 16 };
+  return { left: 335 + t * 4, right: 465 - t * 4 };
 };
 
 /**
  * Step 3: cool it and it lets go. Room air drifts towards a cold glass. The ladder shows its humidity climbing as it cools,
- * to 100 % at the dew point, and past that water forms on the glass as beads that grow and run.
+ * to 100 % at the dew point, and past that the glass mists over, a photograph of the same glass fading in over the dry one.
  */
 function DewSceneDrawing() {
   const id = useSceneId();
   const story = useMemo(() => coolingStory(6), []);
-  const beads = useMemo(
-    () =>
-      Array.from({ length: 44 }, (_, i) => {
-        // Most beads sit on the empty upper part of the glass, where they read as water on the outside and not as bubbles.
-        const upper = seeded(i, 9) < 0.62;
-        const y = upper ? TOP + 22 + seeded(i, 1) * 74 : 170 + seeded(i, 1) * (BOTTOM - 190);
-        const e = edge(y);
-        const x = e.left + 12 + seeded(i, 2) * (e.right - e.left - 24);
-        return { x, y, s: 0.55 + seeded(i, 3) * 0.95, delay: 3.4 + seeded(i, 4) * 3.6 };
-      }),
-    [],
-  );
   const runs = useMemo(
     () => [
-      { x: 520, y: 120, delay: 6.0, len: 120 },
-      { x: 575, y: 150, delay: 7.5, len: 110 },
-      { x: 612, y: 130, delay: 9.0, len: 130 },
+      { x: 366, y: 128, delay: 6.5, len: 110 },
+      { x: 436, y: 118, delay: 8.5, len: 120 },
     ],
     [],
   );
@@ -49,12 +36,11 @@ function DewSceneDrawing() {
         dur: 8 + seeded(i + 20, 4) * 4,
         bob: (seeded(i + 20, 5) - 0.5) * 36,
         // Where it rests when nothing moves: spread across the room instead of stacked at the start.
-        sx: 20 + seeded(i + 20, 6) * 330,
+        sx: 20 + seeded(i + 20, 6) * 300,
       })),
     [],
   );
   const body = `M${edge(TOP).left},${TOP} L${edge(TOP).right},${TOP} L${edge(BOTTOM).right},${BOTTOM - 12} Q${edge(BOTTOM).right - 4},${BOTTOM} ${edge(BOTTOM).right - 22},${BOTTOM} L${edge(BOTTOM).left + 22},${BOTTOM} Q${edge(BOTTOM).left + 4},${BOTTOM} ${edge(BOTTOM).left},${BOTTOM - 12} Z`;
-  const water = `M${edge(160).left},160 L${edge(160).right},160 L${edge(BOTTOM).right},${BOTTOM - 12} Q${edge(BOTTOM).right - 4},${BOTTOM} ${edge(BOTTOM).right - 22},${BOTTOM} L${edge(BOTTOM).left + 22},${BOTTOM} Q${edge(BOTTOM).left + 4},${BOTTOM} ${edge(BOTTOM).left},${BOTTOM - 12} Z`;
   const nodeX = (i: number) => 96 + i * 118;
 
   return (
@@ -76,9 +62,18 @@ function DewSceneDrawing() {
           {stop(0.55, 'amber-600', 0.5)}
           {stop(1, 'petrol-400', 0.9)}
         </linearGradient>
-        <linearGradient id={`${id}-mist`} x1="0" x2="0" y1="0" y2="1">
-          {stop(0, 'graphite-0', 0.2)}
-          {stop(1, 'graphite-0', 0.04)}
+        <linearGradient id={`${id}-fadeX`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#000" />
+          <stop offset="0.16" stopColor="#fff" />
+          <stop offset="0.84" stopColor="#fff" />
+          <stop offset="1" stopColor="#000" />
+        </linearGradient>
+        <mask id={`${id}-fade`}>
+          <rect x="100" y="-6" width="600" height="343" fill={`url(#${id}-fadeX)`} />
+        </mask>
+        <linearGradient id={`${id}-floorFade`} x1="0" x2="0" y1="0" y2="1">
+          {stop(0, 'graphite-900', 0)}
+          {stop(1, 'graphite-900', 1)}
         </linearGradient>
         <clipPath id={`${id}-clip`}>
           <path d={body} />
@@ -86,12 +81,44 @@ function DewSceneDrawing() {
       </defs>
 
       <rect width="800" height="440" fill={`url(#${id}-bg)`} />
-      <rect y="298" width="800" height="142" fill={`url(#${id}-table)`} />
-      <line x1="0" x2="800" y1="298" y2="298" style={{ stroke: 'var(--graphite-0)', opacity: 0.1 }} />
+
+      {/* The glass, as photographed dry and then misted, faded into the card at the sides and the foot. The misted one comes in
+          over the dry one as the glass chills, and with reduced motion only the misted one is seen. */}
+      <g aria-hidden="true">
+        <image
+          href="/moisture/glass.webp"
+          x="100"
+          y="-6"
+          width="600"
+          height="343"
+          preserveAspectRatio="xMidYMid slice"
+          mask={`url(#${id}-fade)`}
+        />
+        <image
+          href="/moisture/glass-misted.webp"
+          x="100"
+          y="-6"
+          width="600"
+          height="343"
+          preserveAspectRatio="xMidYMid slice"
+          mask={`url(#${id}-fade)`}
+          className={styles.scReveal}
+          data-once=""
+          style={{ animationDelay: '3s', animationDuration: '4s' }}
+        />
+        <rect
+          x="0"
+          y="-6"
+          width="800"
+          height="343"
+          style={{ fill: 'var(--graphite-950)', opacity: 0.32 }}
+          mask={`url(#${id}-fade)`}
+        />
+        <rect x="0" y="240" width="800" height="92" fill={`url(#${id}-floorFade)`} />
+      </g>
 
       {/* The cold the glass gives off, reaching into the room. */}
-      <ellipse cx="560" cy="200" rx="300" ry="210" fill={`url(#${id}-cold)`} opacity="0.85" />
-      <ellipse cx="560" cy="306" rx="120" ry="11" fill="#000" opacity="0.5" filter={`url(#${id}-soft)`} />
+      <ellipse cx="400" cy="180" rx="300" ry="170" fill={`url(#${id}-cold)`} opacity="0.55" />
 
       {/* Room air, drifting towards the glass and gone when it reaches it. */}
       {air.map((m, i) => (
@@ -108,71 +135,13 @@ function DewSceneDrawing() {
               } as CSSProperties
             }
           >
-            <Molecule id={id} x={70} y={0} size={m.size} loop={false} />
+            <Molecule id={id} x={-20} y={0} size={m.size} loop={false} />
           </g>
         </g>
       ))}
 
-      {/* The glass */}
-      <path d={water} fill={`url(#${id}-water)`} />
-      <ellipse
-        cx="560"
-        cy="160"
-        rx={(edge(160).right - edge(160).left) / 2}
-        ry="7"
-        style={{ fill: 'var(--petrol-200)' }}
-        opacity="0.55"
-      />
-      <path
-        d={body}
-        fill={`url(#${id}-glass)`}
-        style={{ stroke: 'var(--graphite-0)', strokeOpacity: 0.4 }}
-        strokeWidth="1.8"
-      />
-      <ellipse
-        cx="560"
-        cy={TOP}
-        rx={(edge(TOP).right - edge(TOP).left) / 2}
-        ry="9"
-        fill="none"
-        style={{ stroke: 'var(--graphite-0)', strokeOpacity: 0.45 }}
-        strokeWidth="1.6"
-      />
-      <rect
-        x={edge(TOP).left + 14}
-        y={TOP + 18}
-        width="9"
-        height="150"
-        rx="4.5"
-        style={{ fill: 'var(--graphite-0)', opacity: 0.2 }}
-      />
-      <rect
-        x={edge(TOP).right - 22}
-        y={TOP + 26}
-        width="4"
-        height="90"
-        rx="2"
-        style={{ fill: 'var(--graphite-0)', opacity: 0.12 }}
-      />
-
-      {/* A faint mist over the glass as it chills. */}
-      <path
-        d={body}
-        fill={`url(#${id}-mist)`}
-        className={styles.scReveal}
-        data-once=""
-        style={{ animationDelay: '3s', animationDuration: '3s' }}
-      />
-
-      {/* Water forming on the glass: beads that come up one by one, and a few that grow and run. */}
+      {/* Two drops that run down the misted glass. The rest of the water on it is in the photograph. */}
       <g clipPath={`url(#${id}-clip)`}>
-        {beads.map((b, i) => (
-          <g key={i} transform={`translate(${b.x} ${b.y}) scale(${b.s})`}>
-            <g className={styles.scBead} data-once="" style={{ animationDelay: `${b.delay}s` }}>
-              <use href={`#${id}-bead-shape`} />
-            </g>
-          </g>
-        ))}
         {runs.map((r, i) => (
           <g key={`r${i}`} transform={`translate(${r.x} ${r.y})`}>
             <g
@@ -196,7 +165,7 @@ function DewSceneDrawing() {
         ))}
       </g>
 
-      <text x="560" y="52" textAnchor="middle" className={styles.scSmall}>
+      <text x="400" y="30" textAnchor="middle" className={styles.scSmall}>
         Cold glass, {fixed(story.surfaceTemperature, 1)} °C
       </text>
 

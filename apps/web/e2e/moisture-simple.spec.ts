@@ -26,7 +26,7 @@ test('the simple view is shown first, with the full tool kept out of the way', a
   await expect(step(page, 1)).toHaveAttribute('aria-current', 'step');
   await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeHidden();
   // Every picture says it is an illustration.
-  await expect(page.getByText('Illustration, not a real building')).toBeVisible();
+  await expect(page.getByText('AI-generated illustration, not a real building')).toBeVisible();
 });
 
 test('it moves on by itself, and stops when paused', async ({ page }) => {
@@ -248,3 +248,105 @@ for (const width of [320, 768, 1180]) {
     }
   });
 }
+
+test('every painted picture and texture the steps use is served, and none is missing', async ({ page }) => {
+  const painted = new Map<string, number>();
+  page.on('response', (r) => {
+    // The file's own URL constant shadows the global one here, so the path is read from the text.
+    const path = r
+      .url()
+      .replace(/^https?:\/\/[^/]+/, '')
+      .split('?')[0]!;
+    if (path.startsWith('/moisture/')) painted.set(path, r.status());
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  for (let n = 1; n <= 6; n++) {
+    await step(page, n).click();
+    await expect(step(page, n)).toHaveAttribute('aria-current', 'step');
+  }
+  // The steps use the plates for the air, the glass, a room corner, the three sources and the brick of the meter's wall.
+  for (const file of ['air', 'glass', 'glass-misted', 'room', 'leak', 'rain', 'ground', 'tex-brick']) {
+    await expect.poll(() => painted.get(`/moisture/${file}.webp`)).toBe(200);
+  }
+  expect([...painted.values()].filter((status) => status !== 200)).toEqual([]);
+});
+
+test('the Mechanisms pictures load their painted sections', async ({ page }) => {
+  const seen = new Map<string, number>();
+  page.on('response', (r) => {
+    const path = r
+      .url()
+      .replace(/^https?:\/\/[^/]+/, '')
+      .split('?')[0]!;
+    if (path.startsWith('/moisture/')) seen.set(path, r.status());
+  });
+  await page.addInitScript(() => localStorage.setItem('fmstead-moisture-view', 'full'));
+  await open(page);
+  await page.getByRole('tab', { name: 'Mechanisms', exact: true }).click();
+  await expect.poll(() => seen.get('/moisture/section-standard.webp')).toBe(200);
+  // Each different layout has its own section: a suspended timber floor, and a roof.
+  const picker = page.getByRole('group', { name: 'Choose a mechanism' });
+  await picker.getByRole('button', { name: /Subfloor/ }).click();
+  await expect.poll(() => seen.get('/moisture/section-subfloor.webp')).toBe(200);
+  await picker.getByRole('button', { name: /roof leak/i }).click();
+  await expect.poll(() => seen.get('/moisture/section-roof.webp')).toBe(200);
+  expect([...seen.values()].filter((status) => status !== 200)).toEqual([]);
+});
+
+test('the page declares a share picture that is served', async ({ page, request }) => {
+  await open(page);
+  const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+  expect(image).toMatch(/\/moisture\/og\.jpg$/);
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+  const response = await request.get('/moisture/og.jpg');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('image/jpeg');
+});
+
+test('the Mechanisms pictures can be shown in a modern cavity wall, with the layers a surveyor expects', async ({
+  page,
+}) => {
+  const seen = new Map<string, number>();
+  page.on('response', (r) => {
+    const path = r
+      .url()
+      .replace(/^https?:\/\/[^/]+/, '')
+      .split('?')[0]!;
+    if (path.startsWith('/moisture/')) seen.set(path, r.status());
+  });
+  await page.addInitScript(() => localStorage.setItem('fmstead-moisture-view', 'full'));
+  await open(page);
+  await page.getByRole('tab', { name: 'Mechanisms', exact: true }).click();
+  const wall = page.getByRole('group', { name: 'Wall construction' });
+  await expect(wall.getByRole('button', { name: 'Traditional solid wall' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('svg[data-image]').first()).toHaveAttribute('aria-label', /traditional solid brick wall/);
+  await wall.getByRole('button', { name: 'Modern cavity wall' }).click();
+  await expect(wall.getByRole('button', { name: 'Modern cavity wall' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('svg[data-image]').first()).toHaveAttribute('aria-label', /modern cavity wall/);
+  await expect.poll(() => seen.get('/moisture/section-standard-cavity.webp')).toBe(200);
+  // A suspended timber floor has a cavity version too; the roof is one picture of its eaves.
+  const picker = page.getByRole('group', { name: 'Choose a mechanism' });
+  await picker.getByRole('button', { name: /Subfloor/ }).click();
+  await expect.poll(() => seen.get('/moisture/section-subfloor-cavity.webp')).toBe(200);
+  await picker.getByRole('button', { name: /roof leak/i }).click();
+  await expect.poll(() => seen.get('/moisture/section-roof.webp')).toBe(200);
+  await expect(page.getByText('This picture is the eaves of a roof')).toBeVisible();
+  expect(seen.has('/moisture/section-roof-cavity.webp')).toBe(false);
+  // A retained-ground wall is shown solid, and says so.
+  await picker.getByRole('button', { name: /Lateral moisture/ }).click();
+  await expect(page.getByText('retained-ground wall, which is shown solid')).toBeVisible();
+  expect([...seen.values()].filter((status) => status !== 200)).toEqual([]);
+});
+
+test('interstitial condensation always shows the wall in layers, whichever wall is chosen', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('fmstead-moisture-view', 'full'));
+  await open(page);
+  await page.getByRole('tab', { name: 'Mechanisms', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Choose a mechanism' })
+    .getByRole('button', { name: /Interstitial condensation/ })
+    .click();
+  await expect(page.locator('svg[data-image]').first()).toHaveAttribute('aria-label', /modern cavity wall/);
+  await expect(page.getByText('always shows a cavity wall')).toBeVisible();
+});

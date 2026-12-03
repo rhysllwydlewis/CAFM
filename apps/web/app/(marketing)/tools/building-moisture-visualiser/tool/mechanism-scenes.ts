@@ -344,30 +344,32 @@ export const MECHANISMS: Mechanism[] = [
   {
     id: 'roofLeak',
     title: 'A roof leak',
-    blurb: 'Water gets past the roof covering or a flashing.',
+    blurb: 'Water gets past the roof covering or a gutter.',
     switches: [
       { id: 'slipped', label: 'A slipped or missing slate', on: true },
-      { id: 'flashing', label: 'A failed flashing at the wall', on: false },
+      { id: 'gutter', label: 'A blocked, overflowing gutter', on: false },
     ],
+    // The picture is the eaves of a pitched slate roof: slates on rafters, a ceiling joist and plasterboard ceiling under
+    // loft insulation, a brick wall, and a cast iron gutter. The slate surface runs from about (285, 140) up to (490, 0).
     scene: (on) => [
-      ...wall(),
-      { t: 'path', d: 'M120 150 L400 80', tone: 'slate', width: 14 },
-      { t: 'rect', x: 120, y: 230, w: 310, h: 10, tone: 'finish', label: 'Ceiling' },
+      { t: 'rect', x: 440, y: 184, w: 360, h: 6, tone: 'finish', label: 'Ceiling' },
       ...(on.slipped
         ? [
-            { t: 'rect', x: 230, y: 114, w: 22, h: 8, tone: 'defect', label: 'Slipped slate' } as El,
-            { t: 'drops', x: 236, y: 124, w: 10, h: 100, n: 5 } as El,
-            { t: 'stain', x: 220, y: 232, w: 50, h: 16 } as El,
+            { t: 'rect', x: 370, y: 76, w: 26, h: 8, tone: 'defect', label: 'Slipped slate' } as El,
+            { t: 'path', d: 'M384 86 L398 126', tone: 'water', flow: true, width: 3 } as El,
+            { t: 'drops', x: 396, y: 128, w: 8, h: 10, n: 3 } as El,
+            { t: 'stain', x: 436, y: 186, w: 110, h: 14 } as El,
+            { t: 'drops', x: 470, y: 202, w: 10, h: 60, n: 4 } as El,
           ]
         : []),
-      ...(on.flashing
+      ...(on.gutter
         ? [
-            { t: 'rect', x: 372, y: 84, w: 26, h: 6, tone: 'defect', label: 'Failed flashing' } as El,
-            { t: 'path', d: 'M386 90 L400 150 L416 220', tone: 'water', flow: true, width: 3 } as El,
-            { t: 'stain', x: 410, y: 100, w: 18, h: 120 } as El,
+            { t: 'rect', x: 248, y: 158, w: 40, h: 8, tone: 'defect', label: 'Blocked gutter' } as El,
+            { t: 'path', d: 'M262 168 L300 200 L326 250', tone: 'water', flow: true, width: 3 } as El,
+            { t: 'stain', x: 326, y: 196, w: 18, h: 90 } as El,
           ]
         : []),
-      { t: 'text', x: 600, y: 150, text: 'Water enters above, and shows below', anchor: 'middle' },
+      { t: 'text', x: 620, y: 270, text: 'Water enters above, and shows below', anchor: 'middle' },
     ],
     how: 'Water gets through a gap in the covering or a failed flashing and runs along timbers or masonry before it drips or stains, so the visible damp is often not under the fault. It shows after rain, and in lofts and at ceilings and upper walls.',
     looksLike: [
@@ -462,19 +464,18 @@ export const MECHANISMS: Mechanism[] = [
       { id: 'drain', label: 'A land drain lowers the water level', on: false },
     ],
     scene: (on) => [
-      { t: 'rect', x: 0, y: 140, w: 330, h: 320, tone: 'ground' },
+      // The picture is soil against a thick brick wall, cropped above and below, with the floor slab at about y 352.
       { t: 'rect', x: 0, y: on.drain ? 380 : 220, w: 330, h: on.drain ? 80 : 240, tone: 'water', opacity: 0.35 },
-      { t: 'rect', x: 330, y: 140, w: 100, h: 290, tone: 'masonry' },
-      { t: 'rect', x: 330, y: 400, w: 470, h: 30, tone: 'finish', label: 'Floor slab' },
-      { t: 'text', x: 600, y: 340, text: 'Basement', anchor: 'middle' },
-      ...(on.drain ? [{ t: 'rect', x: 290, y: 380, w: 34, h: 12, tone: 'pipe', label: 'Drain' } as El] : []),
-      ...(on.tanking ? [{ t: 'rect', x: 424, y: 140, w: 6, h: 260, tone: 'defect', label: 'Tanking' } as El] : []),
+      { t: 'rect', x: 440, y: 352, w: 360, h: 58, tone: 'finish', label: 'Floor slab' },
+      { t: 'text', x: 620, y: 250, text: 'Basement', anchor: 'middle' },
+      ...(on.drain ? [{ t: 'rect', x: 270, y: 396, w: 34, h: 12, tone: 'pipe', label: 'Drain' } as El] : []),
+      ...(on.tanking ? [{ t: 'rect', x: 424, y: 0, w: 6, h: 352, tone: 'defect', label: 'Tanking' } as El] : []),
       ...(on.tanking
         ? []
         : [
             { t: 'path', d: 'M310 300 H430', tone: 'water', flow: true, width: 4 } as El,
             { t: 'path', d: 'M310 360 H430', tone: 'water', flow: true, width: 4 } as El,
-            { t: 'dots', x: 440, y: 320, w: 40, h: 80, n: 5, dir: 'up', tone: 'water' } as El,
+            { t: 'dots', x: 440, y: 300, w: 40, h: 52, n: 5, dir: 'up', tone: 'water' } as El,
           ]),
     ],
     how: 'Below ground a wall and floor sit in damp soil, and where the water table is high they carry water pressure. Without tanking or drainage, water moves through the wall and up through the floor, and it is worse after wet seasons.',
@@ -587,7 +588,10 @@ export const MECHANISMS: Mechanism[] = [
     scene: (on) => [
       ...ground(),
       ...wall(),
-      { t: 'rect', x: 430, y: 280, w: 370, h: 34, tone: 'masonry', label: 'New screed' },
+      // The ground under the new floor and under the wall, so the section has no gap beneath it.
+      { t: 'rect', x: 430, y: 314, w: 370, h: 146, tone: 'ground' },
+      { t: 'rect', x: 330, y: 380, w: 100, h: 80, tone: 'ground' },
+      { t: 'rect', x: 430, y: 280, w: 370, h: 34, tone: 'plaster', label: 'New screed' },
       { t: 'rect', x: 430, y: 272, w: 370, h: 8, tone: 'finish', label: on.sealed ? 'Floor finish' : '' },
       {
         t: 'dots',
@@ -680,36 +684,26 @@ export const MECHANISMS: Mechanism[] = [
       { id: 'blocked', label: 'The airbricks are blocked', on: true },
       { id: 'noMembrane', label: 'No damp-proof membrane', on: true },
     ],
+    // The picture is a suspended timber floor in section: floorboards on a joist, a ventilated void from about y 262 to 332,
+    // a thin concrete oversite under it, and an airbrick through the wall at about y 296, above the outside ground.
     scene: (on) => [
-      { t: 'rect', x: 0, y: 400, w: 800, h: 60, tone: 'ground' },
-      { t: 'rect', x: 0, y: 300, w: 330, h: 160, tone: 'ground' },
-      { t: 'rect', x: 330, y: 80, w: 100, h: 300, tone: 'masonry' },
-      { t: 'rect', x: 436, y: 330, w: 360, h: 10, tone: 'finish', label: 'Floorboards' },
+      { t: 'rect', x: 436, y: 192, w: 364, h: 10, tone: 'finish', label: 'Floorboards' },
       {
         t: 'rect',
-        x: 470,
-        y: 340,
-        w: 14,
-        h: 50,
-        tone: on.blocked ? 'timber' : 'timber',
-        opacity: on.blocked && on.noMembrane ? 0.5 : 1,
-      },
-      {
-        t: 'rect',
-        x: 330,
-        y: 360,
-        w: 12,
-        h: 12,
+        x: 336,
+        y: 296,
+        w: 24,
+        h: 16,
         tone: on.blocked ? 'defect' : 'insul',
         label: on.blocked ? 'Blocked airbrick' : 'Open airbrick',
       },
-      ...(on.noMembrane ? [{ t: 'dots', x: 440, y: 350, w: 350, h: 48, n: 12, dir: 'up', tone: 'water' } as El] : []),
-      ...(!on.blocked ? [{ t: 'path', d: 'M310 366 H520', tone: 'insul', flow: true, width: 3 } as El] : []),
-      ...(on.blocked && on.noMembrane ? [{ t: 'stain', x: 468, y: 340, w: 18, h: 50 } as El] : []),
+      ...(on.noMembrane ? [{ t: 'dots', x: 484, y: 270, w: 300, h: 62, n: 12, dir: 'up', tone: 'water' } as El] : []),
+      ...(!on.blocked ? [{ t: 'path', d: 'M300 304 H790', tone: 'insul', flow: true, width: 3 } as El] : []),
+      ...(on.blocked && on.noMembrane ? [{ t: 'stain', x: 480, y: 244, w: 300, h: 18 } as El] : []),
       {
         t: 'text',
         x: 620,
-        y: 270,
+        y: 130,
         text:
           on.blocked && on.noMembrane ? 'Damp air and no airflow: timber stays wet' : 'Airflow carries the damp away',
         anchor: 'middle',
