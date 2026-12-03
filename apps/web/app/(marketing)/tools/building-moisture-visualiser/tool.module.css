@@ -2789,7 +2789,7 @@
   background: var(--petrol-300);
 }
 .gaugeMark[data-mark='room']::before {
-  background: var(--amber-500);
+  background: var(--graphite-400);
 }
 .gaugeMark[data-mark='surface']::before {
   background: var(--graphite-0);
@@ -2881,7 +2881,7 @@
   background: var(--petrol-300);
 }
 .gaugeMark[data-mark='room'] span::before {
-  background: var(--amber-500);
+  background: var(--graphite-400);
 }
 .gaugeMark[data-mark='surface'] span::before {
   background: var(--graphite-0);
