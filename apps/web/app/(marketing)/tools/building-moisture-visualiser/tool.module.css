@@ -1367,6 +1367,9 @@
   .toolbar,
   .privacy,
   .exampleBanner,
+  .viewBar,
+  .simple,
+  .quick,
   .workspace {
     display: none !important;
   }

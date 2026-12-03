@@ -450,6 +450,9 @@ test('printing gives only the summary pages, with no blank pages after it', asyn
   await open(page);
   await loadExample(page, 'A cold bedroom with high humidity');
   await page.emulateMedia({ media: 'print' });
+  // The guidance above the tool and the tool switch are not part of the printed summary.
+  await expect(page.getByRole('heading', { name: 'Air carries water' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Advanced tool', exact: true })).toBeHidden();
   const pdf = await page.pdf({ format: 'A4' });
   const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
   expect(pages).toBeGreaterThanOrEqual(1);
