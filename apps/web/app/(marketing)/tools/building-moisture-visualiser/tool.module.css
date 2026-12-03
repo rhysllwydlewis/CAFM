@@ -2185,6 +2185,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--graphite-900);
+  margin-bottom: var(--space-4);
 }
 .simpleHead {
   display: flex;
@@ -2702,7 +2703,7 @@
   margin: 0 0 var(--space-2);
 }
 .quickHead p {
-  margin: 0;
+  margin: 0 0 var(--space-3);
   color: var(--ink-muted);
   max-width: 62ch;
 }

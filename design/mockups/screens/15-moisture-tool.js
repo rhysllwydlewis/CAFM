@@ -157,7 +157,7 @@ export default [
   {
     id: 'tools-16-moisture-simple-end',
     group,
-    title: 'Guidance: now try it',
+    title: 'Guidance: now check a room',
     desc: 'The last step takes you to the quick check below it, or starts it from an example, over a soft version of the first picture. The Quick check and Advanced tool switch sits under the guidance, and the choice is remembered in the browser.',
     viewport: 'tablet',
     html: page('simple-end'),

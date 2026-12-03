@@ -185,6 +185,32 @@ test('the last step takes you to the quick check, or starts it from an example',
   await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeHidden();
 });
 
+test('the last step takes you from the advanced tool to the quick check', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Advanced tool', exact: true }).click();
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toHaveCount(0);
+  await step(page, 7).click();
+  await page.getByRole('button', { name: 'Check a room', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Quick check', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toBeFocused();
+  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeHidden();
+});
+
+test('the result is announced when it changes, and not on every number typed', async ({ page }) => {
+  await open(page);
+  const status = page.locator('#quick-check [role="status"]');
+  await page.getByRole('spinbutton', { name: 'Room air temperature' }).fill('20');
+  await page.getByRole('spinbutton', { name: 'Room relative humidity' }).fill('60');
+  await expect(status).toHaveText('');
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('8');
+  await expect(status).toHaveText('Condensation');
+  // A different number in the same result changes nothing that is announced.
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('9');
+  await expect(status).toHaveText('Condensation');
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('17');
+  await expect(status).toHaveText('OK');
+});
+
 test('readings someone has entered are not replaced by the example without asking', async ({ page }) => {
   await open(page);
   await page.getByRole('spinbutton', { name: 'Room air temperature' }).fill('19');

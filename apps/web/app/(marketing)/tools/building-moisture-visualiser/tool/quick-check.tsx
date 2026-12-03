@@ -113,6 +113,11 @@ export function QuickCheck({
           Three readings show whether condensation is likely on a cold surface. Use a thermometer and hygrometer in the
           room, and a surface thermometer on the coldest place you can find.
         </p>
+        <div className={styles.buttonRow}>
+          <button type="button" className="btn" onClick={onExample}>
+            Start from an example
+          </button>
+        </div>
       </div>
 
       <div className={styles.quickGrid}>
@@ -182,14 +187,13 @@ export function QuickCheck({
               />
             </>
           )}
-          <div className={styles.buttonRow}>
-            <button type="button" className="btn" onClick={onExample}>
-              Start from an example
-            </button>
-          </div>
         </div>
 
-        <div className={styles.quickResult} aria-live="polite">
+        <div className={styles.quickResult}>
+          {/* Said aloud only when the result changes between OK, risk and condensation, not on every number typed. */}
+          <p className={styles.srOnly} role="status">
+            {verdict ? verdict.title : ''}
+          </p>
           {derived.problems.length > 0 && (
             <ul className={styles.problems} role="alert">
               {derived.problems.map((p) => (
@@ -200,7 +204,12 @@ export function QuickCheck({
           {verdict ? (
             <>
               <div className={styles.quickVerdict} data-state={verdict.state}>
-                <p className={styles.quickTag} data-state={verdict.state} data-verdict={verdict.state}>
+                <p
+                  className={styles.quickTag}
+                  data-state={verdict.state}
+                  data-verdict={verdict.state}
+                  aria-hidden="true"
+                >
                   {verdict.title}
                 </p>
                 <p>{verdict.text}</p>

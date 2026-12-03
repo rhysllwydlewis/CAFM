@@ -962,11 +962,11 @@ These mockups are the visual target for the build. Data shown is demo data from 
 
 [![Guidance: cold spots go first](../../design/mockups/png/tools-15-moisture-simple-room.png)](../../design/mockups/png/tools-15-moisture-simple-room.png)
 
-### Guidance: now try it
+### Guidance: now check a room
 
 `tools-16-moisture-simple-end` · tablet · [HTML source](../../design/mockups/html/tools-16-moisture-simple-end.html)
 
-[![Guidance: now try it](../../design/mockups/png/tools-16-moisture-simple-end.png)](../../design/mockups/png/tools-16-moisture-simple-end.png)
+[![Guidance: now check a room](../../design/mockups/png/tools-16-moisture-simple-end.png)](../../design/mockups/png/tools-16-moisture-simple-end.png)
 
 ### Guidance: air carries water
 
