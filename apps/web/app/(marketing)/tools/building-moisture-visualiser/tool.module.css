@@ -2804,36 +2804,48 @@
   font-size: 12px;
   white-space: nowrap;
 }
+.gaugeMark span[data-align='start'] {
+  transform: translateX(-8px);
+}
+.gaugeMark span[data-align='end'] {
+  transform: translateX(calc(-100% + 8px));
+}
 .gaugeMark span[data-row='1'] {
-  top: 42px;
+  top: 46px;
+}
+.gaugeMark span[data-row='2'] {
+  top: 66px;
 }
 
-.quickTag {
+.quickVerdict .quickTag {
   display: inline-block;
   margin: 0 0 var(--space-2);
   padding: 2px 12px;
   border-radius: 999px;
-  color: var(--graphite-950);
+  color: var(--graphite-0);
   font-size: 14px;
   font-weight: 700;
 }
-.quickTag[data-state='bad'] {
-  background: var(--red-500);
+.quickVerdict .quickTag[data-state='bad'] {
+  background: var(--red-600);
 }
-.quickTag[data-state='warn'] {
+.quickVerdict .quickTag[data-state='warn'] {
   background: var(--amber-500);
+  color: var(--graphite-950);
 }
-.quickTag[data-state='ok'] {
-  background: var(--green-500);
+.quickVerdict .quickTag[data-state='ok'] {
+  background: var(--green-600);
 }
 .gaugeKey {
-  position: absolute;
-  inset: auto 0 0;
   display: flex;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: 2px var(--space-4);
   margin: 0;
   color: var(--ink-muted);
   font-size: 12px;
+}
+.gaugeKey span {
+  white-space: nowrap;
 }
 .gaugeKey span::before {
   content: '';
@@ -2851,4 +2863,30 @@
 }
 .gaugeKey span[data-zone='ok']::before {
   background: var(--green-500);
+}
+
+/* Each label starts with a dot in its mark's colour, so it is clear which mark it names. */
+.gaugeMark span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border: 2px solid var(--graphite-0);
+  border-radius: 50%;
+  background: var(--graphite-700);
+  box-sizing: border-box;
+}
+.gaugeMark[data-mark='dew'] span::before {
+  background: var(--petrol-300);
+}
+.gaugeMark[data-mark='room'] span::before {
+  background: var(--amber-500);
+}
+.gaugeMark[data-mark='surface'] span::before {
+  background: var(--graphite-0);
+  border-color: var(--graphite-500);
+}
+.quickResult .linkButton {
+  text-align: left;
 }

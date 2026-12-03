@@ -199,21 +199,24 @@ test('the quick check says whether condensation is likely, and shares its readin
   page,
 }) => {
   await open(page);
-  const verdict = page.locator('[data-state]').filter({ has: page.getByRole('heading', { level: 3 }) });
+  const label = page.locator('[data-verdict]');
   await expect(
     page.getByText('Enter the room temperature and the room humidity and the surface temperature'),
   ).toBeVisible();
+  await expect(label).toHaveCount(0);
   await page.getByRole('spinbutton', { name: 'Room air temperature' }).fill('20');
   await page.getByRole('spinbutton', { name: 'Room relative humidity' }).fill('60');
   // Air at 20 °C and 60 % has a dew point of about 12 °C.
   await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('8');
-  await expect(page.getByRole('heading', { name: 'Condensation', exact: true })).toBeVisible();
-  await expect(page.getByText(/dew point/).first()).toBeVisible();
+  await expect(label).toHaveText('Condensation');
+  await expect(label).toHaveAttribute('data-verdict', 'bad');
+  await expect(page.getByText(/water can form on anything at or below 12\.0 °C/)).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('14.5');
-  await expect(page.getByRole('heading', { name: 'Condensation risk' })).toBeVisible();
+  await expect(label).toHaveText('Condensation risk');
+  await expect(label).toHaveAttribute('data-verdict', 'warn');
   await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('17');
-  await expect(page.getByRole('heading', { name: 'OK', exact: true })).toBeVisible();
-  expect(await verdict.count()).toBeGreaterThan(0);
+  await expect(label).toHaveText('OK');
+  await expect(label).toHaveAttribute('data-verdict', 'ok');
 
   // What was entered is there in the advanced tool, and a change there shows in the quick check.
   await page.getByRole('button', { name: 'Advanced tool', exact: true }).click();
@@ -221,6 +224,83 @@ test('the quick check says whether condensation is likely, and shares its readin
   await page.getByRole('spinbutton', { name: 'Air temperature' }).first().fill('15');
   await page.getByRole('button', { name: 'Quick check', exact: true }).click();
   await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toHaveValue('15');
+});
+
+test('the quick check shows the coldest surface of an example, and keeps the one chosen while it is typed into', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Start from an example' }).first().click();
+  const surface = page.getByRole('combobox', { name: 'Which surface is it?' });
+  // The cold bedroom's window reveal (10.8 °C) is colder than its main external wall (15.0 °C).
+  await expect(surface).toHaveValue('windowReveal');
+  await expect(page.getByRole('spinbutton', { name: 'Surface temperature' })).toHaveValue('10.8');
+  await expect(page.locator('[data-verdict]')).toHaveText('Condensation');
+  // Typing a warmer number does not hop to another surface part-way through.
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('20');
+  await expect(surface).toHaveValue('windowReveal');
+  await expect(page.getByRole('spinbutton', { name: 'Surface temperature' })).toHaveValue('20');
+  await expect(page.locator('[data-verdict]')).toHaveText('OK');
+  // Choosing another surface shows its own reading.
+  await surface.selectOption('externalWall');
+  await expect(page.getByRole('spinbutton', { name: 'Surface temperature' })).toHaveValue('15');
+});
+
+for (const width of [320, 768, 1280]) {
+  test(`the quick check has no accessibility violations and fits at ${width}px, whatever it says`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    await page.getByRole('spinbutton', { name: 'Room air temperature' }).fill('20');
+    await page.getByRole('spinbutton', { name: 'Room relative humidity' }).fill('60');
+    for (const [reading, expected] of [
+      ['', 'none'],
+      ['8', 'bad'],
+      ['14.5', 'warn'],
+      ['17', 'ok'],
+      ['19.5', 'ok'],
+    ] as const) {
+      await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill(reading);
+      if (expected === 'none') await expect(page.locator('[data-verdict]')).toHaveCount(0);
+      else await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', expected);
+      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+      expect(results.violations, `${reading || 'no reading'} at ${width}`).toEqual([]);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `${reading || 'no reading'} at ${width}`).toBeLessThanOrEqual(0);
+      // Each label on the bar is inside the bar's own card, with none sitting on another.
+      const boxes = await page.locator('#quick-check [data-row]').evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { l: r.left, r: r.right, t: r.top, b: r.bottom };
+        }),
+      );
+      const card = await page.locator('#quick-check').boundingBox();
+      for (const box of boxes) {
+        expect(box.l).toBeGreaterThanOrEqual(card!.x);
+        expect(box.r).toBeLessThanOrEqual(card!.x + card!.width);
+      }
+      for (const [i, a] of boxes.entries())
+        for (const b of boxes.slice(i + 1)) expect(a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b).toBe(false);
+    }
+  });
+}
+
+test('the quick check says so when an imported investigation has no surface to check', async ({ page }) => {
+  await open(page);
+  await page.getByRole('spinbutton', { name: 'Room air temperature' }).fill('20');
+  await page.getByRole('spinbutton', { name: 'Room relative humidity' }).fill('60');
+  await page.waitForTimeout(700);
+  // The saved record, with its surfaces taken away (the page's own buttons only remove surfaces a person added).
+  await page.evaluate(() => {
+    const key = 'fmstead-moisture-investigation-v1';
+    const record = JSON.parse(localStorage.getItem(key)!);
+    record.surfaces = [];
+    localStorage.setItem(key, JSON.stringify(record));
+  });
+  await page.reload();
+  await expect(page.locator('#tool[data-ready="true"]')).toBeAttached();
+  await expect(page.getByText('There is no surface to check')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Which surface is it?' })).toHaveCount(0);
 });
 
 test('with reduced motion nothing moves by itself and there is no play button', async ({ page }) => {

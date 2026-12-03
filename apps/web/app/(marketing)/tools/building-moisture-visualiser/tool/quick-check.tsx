@@ -29,7 +29,13 @@ export function QuickCheck({
   const selectId = useId();
   const [chosen, setChosen] = useState<string | null>(null);
   const surfaces = investigation.surfaces;
-  const surface = surfaces.find((s) => s.id === chosen) ?? surfaces[0] ?? null;
+  // Until a surface is picked or edited, the one shown is the coldest that has a reading (the one to worry about), or
+  // the first. Once one is picked or edited it stays, so a number being typed never moves the choice under it.
+  const coldest = surfaces.reduce<(typeof surfaces)[number] | null>(
+    (best, s) => (s.temperature !== null && (best === null || s.temperature < best.temperature!) ? s : best),
+    null,
+  );
+  const surface = surfaces.find((s) => s.id === chosen) ?? coldest ?? surfaces[0] ?? null;
   const entered = investigation.inside.humidityKind === 'relativeHumidity';
   const air = derived.inside.status === 'ok' ? derived.inside.value : null;
   const derivedSurface = surface ? derived.surfaces.find((s) => s.surface.id === surface.id) : undefined;
@@ -39,22 +45,28 @@ export function QuickCheck({
   if (investigation.inside.temperature === null) missing.push('the room temperature');
   if (investigation.inside.humidity === null) missing.push('the room humidity');
   if (surface && surface.temperature === null) missing.push('the surface temperature');
+  const nothingToCheck = surface === null;
 
+  const usable = (...values: number[]) => values.every((v) => Number.isFinite(v));
   const verdict =
     air && analysis && surface
       ? analysis.belowDewPoint
         ? {
             state: 'bad' as const,
             title: 'Condensation',
-            text: `At ${fixed(air.dryBulb, 1)} °C and ${fixed(air.relativeHumidity, 0)} % humidity, this air turns to water on anything colder than ${fixed(air.dewPoint, 1)} °C (its dew point). The ${surface.label.toLowerCase()} is ${fixed(analysis.surfaceTemperature, 1)} °C, which is ${fixed(Math.abs(analysis.marginToDewPoint), 1)} °C below that.`,
-            ways: `Keep it above ${fixed(analysis.minimumTemperatureToAvoidCondensation, 1)} °C, or keep the room under ${fixed(analysis.maximumRoomRHToAvoidCondensation, 0)} % humidity at this temperature.`,
+            text: `At ${fixed(air.dryBulb, 1)} °C and ${fixed(air.relativeHumidity, 0)} % humidity, water can form on anything at or below ${fixed(air.dewPoint, 1)} °C (its dew point). The ${surface.label.toLowerCase()} is ${fixed(analysis.surfaceTemperature, 1)} °C, ${analysis.marginToDewPoint === 0 ? 'right at that point' : `${fixed(Math.abs(analysis.marginToDewPoint), 1)} °C below it`}.`,
+            ways: usable(analysis.minimumTemperatureToAvoidCondensation, analysis.maximumRoomRHToAvoidCondensation)
+              ? `Keep it above ${fixed(analysis.minimumTemperatureToAvoidCondensation, 1)} °C, or keep the room under ${fixed(analysis.maximumRoomRHToAvoidCondensation, 0)} % humidity at this temperature.`
+              : null,
           }
         : analysis.atOrAboveThreshold
           ? {
               state: 'warn' as const,
               title: 'Condensation risk',
               text: `The ${surface.label.toLowerCase()} is ${fixed(analysis.surfaceTemperature, 1)} °C, only ${fixed(analysis.marginToDewPoint, 1)} °C above the dew point (${fixed(air.dewPoint, 1)} °C). The air against it is ${fixed(analysis.surfaceRelativeHumidity, 0)} % humid, at or above the ${fixed(analysis.threshold, 0)} % level used to screen for mould. That is a warning, not proof that mould is growing.`,
-              ways: `Keep it above ${fixed(analysis.minimumTemperatureForThreshold, 1)} °C, or keep the room under ${fixed(analysis.maximumRoomRHForThreshold, 0)} % humidity at this temperature.`,
+              ways: usable(analysis.minimumTemperatureForThreshold, analysis.maximumRoomRHForThreshold)
+                ? `Keep it above ${fixed(analysis.minimumTemperatureForThreshold, 1)} °C, or keep the room under ${fixed(analysis.maximumRoomRHForThreshold, 0)} % humidity at this temperature.`
+                : null,
             }
           : {
               state: 'ok' as const,
@@ -74,14 +86,20 @@ export function QuickCheck({
           { id: 'room', label: 'Room air', value: air.dryBulb },
         ]
       : [];
-  // Labels alternate between two rows in the order of the temperatures, so neighbours never sit on one another.
+  // Each label has a row of its own, in the order of the temperatures, so they can never sit on one another.
   const ordered = [...marks].sort((a, b) => a.value - b.value);
-  const edge = analysis
-    ? Math.max(analysis.minimumTemperatureForThreshold, analysis.minimumTemperatureToAvoidCondensation)
-    : 0;
+  const edge =
+    analysis && Number.isFinite(analysis.minimumTemperatureForThreshold)
+      ? Math.max(analysis.minimumTemperatureForThreshold, analysis.minimumTemperatureToAvoidCondensation)
+      : (air?.dewPoint ?? 0);
   const lo = marks.length ? Math.min(...marks.map((m) => m.value)) - 2 : 0;
   const hi = marks.length ? Math.max(...marks.map((m) => m.value), edge) + 2 : 1;
   const at = (v: number) => `${Math.min(100, Math.max(0, ((v - lo) / (hi - lo)) * 100))}%`;
+  // A label near either end is lined up with the end of the bar instead of hanging past it.
+  const align = (v: number) => {
+    const f = (v - lo) / (hi - lo);
+    return f < 0.25 ? 'start' : f > 0.75 ? 'end' : 'middle';
+  };
   const zones =
     air && analysis
       ? `linear-gradient(90deg, var(--red-500) 0 ${at(air.dewPoint)}, var(--amber-500) ${at(air.dewPoint)} ${at(edge)}, var(--green-500) ${at(edge)} 100%)`
@@ -154,12 +172,13 @@ export function QuickCheck({
                 slider
                 sliderMin={0}
                 sliderMax={30}
-                onChange={(temperature) =>
+                onChange={(temperature) => {
+                  setChosen(surface.id);
                   update((i) => ({
                     ...i,
                     surfaces: i.surfaces.map((s) => (s.id === surface.id ? { ...s, temperature } : s)),
-                  }))
-                }
+                  }));
+                }}
               />
             </>
           )}
@@ -181,9 +200,9 @@ export function QuickCheck({
           {verdict ? (
             <>
               <div className={styles.quickVerdict} data-state={verdict.state}>
-                <h3 className={styles.quickTag} data-state={verdict.state}>
+                <p className={styles.quickTag} data-state={verdict.state} data-verdict={verdict.state}>
                   {verdict.title}
-                </h3>
+                </p>
                 <p>{verdict.text}</p>
                 {verdict.ways && (
                   <p>
@@ -195,23 +214,25 @@ export function QuickCheck({
                 <div className={styles.gaugeTrack} style={{ background: zones }} />
                 {ordered.map((m, n) => (
                   <div key={m.id} className={styles.gaugeMark} data-mark={m.id} style={{ left: at(m.value) }}>
-                    <span data-row={n % 2}>
+                    <span data-row={n} data-align={align(m.value)}>
                       {m.label} {fixed(m.value, 1)} °C
                     </span>
                   </div>
                 ))}
-                <p className={styles.gaugeKey}>
-                  <span data-zone="bad">Condensation</span>
-                  <span data-zone="warn">Risk</span>
-                  <span data-zone="ok">OK</span>
-                </p>
               </div>
+              <p className={styles.gaugeKey} aria-hidden="true">
+                <span data-zone="bad">Condensation</span>
+                <span data-zone="warn">Risk</span>
+                <span data-zone="ok">OK</span>
+              </p>
             </>
           ) : (
             <p className={styles.quickEmpty}>
-              {missing.length
-                ? `Enter ${missing.join(' and ')} to see the result.`
-                : 'The readings entered cannot be used. See the message above.'}
+              {nothingToCheck
+                ? 'There is no surface to check. Add one in the advanced tool.'
+                : missing.length
+                  ? `Enter ${missing.join(' and ')} to see the result.`
+                  : 'The readings entered cannot be used. See the message above.'}
             </p>
           )}
           <p className={styles.fieldHint}>

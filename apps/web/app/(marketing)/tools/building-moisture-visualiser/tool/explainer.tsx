@@ -66,7 +66,7 @@ export function Explainer({ onCheck, onExample }: { onCheck: () => void; onExamp
   useEffect(() => {
     const el = root.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const watch = new IntersectionObserver(([entry]) => setSeen(entry?.isIntersecting ?? true), { threshold: 0.2 });
+    const watch = new IntersectionObserver(([entry]) => setSeen(entry?.isIntersecting ?? true), { threshold: 0 });
     watch.observe(el);
     return () => watch.disconnect();
   }, []);

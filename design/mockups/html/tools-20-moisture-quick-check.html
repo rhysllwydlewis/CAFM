@@ -1367,6 +1367,9 @@
   .mm-toolbar,
   .mm-privacy,
   .mm-exampleBanner,
+  .mm-viewBar,
+  .mm-simple,
+  .mm-quick,
   .mm-workspace {
     display: none !important;
   }
@@ -2801,36 +2804,48 @@
   font-size: 12px;
   white-space: nowrap;
 }
+.mm-gaugeMark span[data-align='start'] {
+  transform: translateX(-8px);
+}
+.mm-gaugeMark span[data-align='end'] {
+  transform: translateX(calc(-100% + 8px));
+}
 .mm-gaugeMark span[data-row='1'] {
-  top: 42px;
+  top: 46px;
+}
+.mm-gaugeMark span[data-row='2'] {
+  top: 66px;
 }
 
-.mm-quickTag {
+.mm-quickVerdict .mm-quickTag {
   display: inline-block;
   margin: 0 0 var(--space-2);
   padding: 2px 12px;
   border-radius: 999px;
-  color: var(--graphite-950);
+  color: var(--graphite-0);
   font-size: 14px;
   font-weight: 700;
 }
-.mm-quickTag[data-state='bad'] {
-  background: var(--red-500);
+.mm-quickVerdict .mm-quickTag[data-state='bad'] {
+  background: var(--red-600);
 }
-.mm-quickTag[data-state='warn'] {
+.mm-quickVerdict .mm-quickTag[data-state='warn'] {
   background: var(--amber-500);
+  color: var(--graphite-950);
 }
-.mm-quickTag[data-state='ok'] {
-  background: var(--green-500);
+.mm-quickVerdict .mm-quickTag[data-state='ok'] {
+  background: var(--green-600);
 }
 .mm-gaugeKey {
-  position: absolute;
-  inset: auto 0 0;
   display: flex;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: 2px var(--space-4);
   margin: 0;
   color: var(--ink-muted);
   font-size: 12px;
+}
+.mm-gaugeKey span {
+  white-space: nowrap;
 }
 .mm-gaugeKey span::before {
   content: '';
@@ -2850,4 +2865,30 @@
   background: var(--green-500);
 }
 
-.mm-simple *, .mm-simple { animation: none !important; }</style><div class="mm-page"><div class="mm-toolWrap" style="padding-top:24px"><div class="mm-toolRoot" id="tool" data-ready="true"><div class="mm-viewBar"><span id="view-label">Tool</span><div class="mm-segment" role="group" aria-labelledby="view-label"><button type="button" aria-pressed="true">Quick check</button><button type="button" aria-pressed="false">Advanced tool</button></div></div><section class="mm-quick" id="quick-check" aria-labelledby="_R_da5fiv5ubtb_"><div class="mm-quickHead"><h2 id="_R_da5fiv5ubtb_">Check a room</h2><p>Three readings show whether condensation is likely on a cold surface. Use a thermometer and hygrometer in the room, and a surface thermometer on the coldest place you can find.</p></div><div class="mm-quickGrid"><div class="mm-quickInputs"><div class="mm-field"><label for="_R_1dda5fiv5ubtb_">Room air temperature</label><div class="mm-fieldRow"><input id="_R_1dda5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="20"><span class="mm-unit">°C</span></div><input class="mm-range" min="0" max="30" step="0.1" aria-label="Room air temperature, slider" type="range" value="20"></div><div class="mm-field"><label for="_R_2dda5fiv5ubtb_">Room relative humidity</label><div class="mm-fieldRow"><input id="_R_2dda5fiv5ubtb_" type="number" step="1" placeholder="No reading" value="60"><span class="mm-unit">%</span></div><input class="mm-range" min="20" max="100" step="1" aria-label="Room relative humidity, slider" type="range" value="60"></div><div class="mm-field"><label for="_R_da5fiv5ubtbH1_">Which surface is it?</label><select id="_R_da5fiv5ubtbH1_"><option value="externalWall" selected="">Main external wall</option><option value="externalCorner">External corner</option><option value="windowReveal">Window reveal</option><option value="internalWall">Internal wall</option><option value="ceiling">Ceiling</option></select></div><div class="mm-field"><label for="_R_jdda5fiv5ubtb_">Surface temperature</label><div class="mm-fieldRow"><input id="_R_jdda5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="14.5"><span class="mm-unit">°C</span></div><input class="mm-range" min="0" max="30" step="0.1" aria-label="Surface temperature, slider" type="range" value="14.5"></div><div class="mm-buttonRow"><button type="button" class="btn">Start from an example</button></div></div><div class="mm-quickResult" aria-live="polite"><div class="mm-quickVerdict" data-state="warn"><h3 class="mm-quickTag" data-state="warn">Condensation risk</h3><p>The main external wall is 14.5 °C, only 2.5 °C above the dew point (12.0 °C). The air against it is 85 % humid, at or above the 80 % level used to screen for mould. That is a warning, not proof that mould is growing.</p><p><strong>What would change it:</strong> Keep it above 15.4 °C, or keep the room under 56 % humidity at this temperature.</p></div><div class="mm-gauge" aria-hidden="true"><div class="mm-gaugeTrack" style="background: linear-gradient(90deg, var(--red-500) 0 16.677047978719724%, var(--amber-500) 16.677047978719724% 45.27867826395816%, var(--green-500) 45.27867826395816% 100%);"></div><div class="mm-gaugeMark" data-mark="dew" style="left: 16.677%;"><span data-row="0">Dew point 12.0 °C</span></div><div class="mm-gaugeMark" data-mark="surface" style="left: 37.4611%;"><span data-row="1">Surface 14.5 °C</span></div><div class="mm-gaugeMark" data-mark="room" style="left: 83.323%;"><span data-row="0">Room air 20.0 °C</span></div><p class="mm-gaugeKey"><span data-zone="bad">Condensation</span><span data-zone="warn">Risk</span><span data-zone="ok">OK</span></p></div><p class="mm-fieldHint">Condensation is only one cause of damp. A leak, rain, the ground or a wall that is wet inside need other checks.<!-- --> <button type="button" class="mm-linkButton">The advanced tool has meter readings, wall maps, logger data and reports.</button></p></div></div></section><div class="mm-printRoot"><h1>Moisture investigation summary</h1><p></p><h2>Readings</h2><table><tbody><tr><th scope="row">Inside air</th><td>20.0 °C, 60 % relative humidity</td></tr><tr><th scope="row">Outside air</th><td>No reading</td></tr><tr><th scope="row">Atmospheric pressure</th><td>Not entered: standard pressure (1,013.25 hPa) assumed</td></tr><tr><th scope="row">Main external wall</th><td>14.5 °C</td></tr></tbody></table><h2>What the surfaces are doing</h2><table><thead><tr><th scope="col">Surface</th><th scope="col">Temperature</th><th scope="col">Surface humidity</th><th scope="col">Against the dew point</th></tr></thead><tbody><tr><th scope="row">Main external wall</th><td>14.5 °C</td><td>85 %</td><td>2.5 K above</td></tr></tbody></table><h2>What the readings mean</h2><p><strong>Dew point: 12.0 °C.</strong> If a wall or window is colder than about 12.0 °C, water from the air around it can start to settle on it as droplets.</p><p><strong>Relative humidity: 60 %.</strong> The air is holding 60 % of the water it could hold at 20.0 °C. Warm air can hold more, so the same water in cooler air would feel damper.</p><p><strong>Absolute humidity: 10.4 g/m³.</strong> Every cubic metre of this air contains about 10.4 grams of water, as an invisible gas.</p><p><strong>Surface relative humidity: 85 %.</strong> Main external wall is the coolest-feeling surface we measured. The air touching it is at about 85 % of what it can hold.</p><h2>What could be going on</h2><p><strong>Surface condensation<!-- -->.</strong> <!-- -->None of the 1 measured surface is at or below the room air's dew point of 12.0 °C at the time of the readings.</p><p><strong>Elevated surface humidity (screening at 80 %).</strong> Main external wall reaches a calculated surface humidity of 80 % or more at the time of the readings.</p><p><strong>Thermal bridging<!-- -->.</strong> <!-- -->Comparing a corner, reveal or junction with the main wall needs both to have a measured surface temperature.</p><h2>Limits of this summary</h2><p>This summary is calculated from the readings entered, at the time they were taken. It is not a diagnosis, and a single set of readings does not show how conditions vary. Surface humidity is the humidity of the room air cooled to the surface temperature, not a measurement at the surface. Calculations follow ASHRAE Handbook, Fundamentals, chapter 1 and the screening method of BS EN ISO 13788; check the current edition of each. Produced with the FM Stead building moisture visualiser.</p></div></div></div></div></body></html>
+/* Each label starts with a dot in its mark's colour, so it is clear which mark it names. */
+.mm-gaugeMark span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border: 2px solid var(--graphite-0);
+  border-radius: 50%;
+  background: var(--graphite-700);
+  box-sizing: border-box;
+}
+.mm-gaugeMark[data-mark='dew'] span::before {
+  background: var(--petrol-300);
+}
+.mm-gaugeMark[data-mark='room'] span::before {
+  background: var(--amber-500);
+}
+.mm-gaugeMark[data-mark='surface'] span::before {
+  background: var(--graphite-0);
+  border-color: var(--graphite-500);
+}
+.mm-quickResult .mm-linkButton {
+  text-align: left;
+}
+
+.mm-simple *, .mm-simple { animation: none !important; }</style><div class="mm-page"><div class="mm-toolWrap" style="padding-top:24px"><div class="mm-toolRoot" id="tool" data-ready="true"><div class="mm-viewBar"><span id="view-label">Tool</span><div class="mm-segment" role="group" aria-labelledby="view-label"><button type="button" aria-pressed="true">Quick check</button><button type="button" aria-pressed="false">Advanced tool</button></div></div><section class="mm-quick" id="quick-check" aria-labelledby="_R_da5fiv5ubtb_"><div class="mm-quickHead"><h2 id="_R_da5fiv5ubtb_">Check a room</h2><p>Three readings show whether condensation is likely on a cold surface. Use a thermometer and hygrometer in the room, and a surface thermometer on the coldest place you can find.</p></div><div class="mm-quickGrid"><div class="mm-quickInputs"><div class="mm-field"><label for="_R_1dda5fiv5ubtb_">Room air temperature</label><div class="mm-fieldRow"><input id="_R_1dda5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="20"><span class="mm-unit">°C</span></div><input class="mm-range" min="0" max="30" step="0.1" aria-label="Room air temperature, slider" type="range" value="20"></div><div class="mm-field"><label for="_R_2dda5fiv5ubtb_">Room relative humidity</label><div class="mm-fieldRow"><input id="_R_2dda5fiv5ubtb_" type="number" step="1" placeholder="No reading" value="60"><span class="mm-unit">%</span></div><input class="mm-range" min="20" max="100" step="1" aria-label="Room relative humidity, slider" type="range" value="60"></div><div class="mm-field"><label for="_R_da5fiv5ubtbH1_">Which surface is it?</label><select id="_R_da5fiv5ubtbH1_"><option value="externalWall" selected="">Main external wall</option><option value="externalCorner">External corner</option><option value="windowReveal">Window reveal</option><option value="internalWall">Internal wall</option><option value="ceiling">Ceiling</option></select></div><div class="mm-field"><label for="_R_jdda5fiv5ubtb_">Surface temperature</label><div class="mm-fieldRow"><input id="_R_jdda5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="14.5"><span class="mm-unit">°C</span></div><input class="mm-range" min="0" max="30" step="0.1" aria-label="Surface temperature, slider" type="range" value="14.5"></div><div class="mm-buttonRow"><button type="button" class="btn">Start from an example</button></div></div><div class="mm-quickResult" aria-live="polite"><div class="mm-quickVerdict" data-state="warn"><p class="mm-quickTag" data-state="warn" data-verdict="warn">Condensation risk</p><p>The main external wall is 14.5 °C, only 2.5 °C above the dew point (12.0 °C). The air against it is 85 % humid, at or above the 80 % level used to screen for mould. That is a warning, not proof that mould is growing.</p><p><strong>What would change it:</strong> Keep it above 15.4 °C, or keep the room under 56 % humidity at this temperature.</p></div><div class="mm-gauge" aria-hidden="true"><div class="mm-gaugeTrack" style="background: linear-gradient(90deg, var(--red-500) 0 16.677047978719724%, var(--amber-500) 16.677047978719724% 45.27867826395816%, var(--green-500) 45.27867826395816% 100%);"></div><div class="mm-gaugeMark" data-mark="dew" style="left: 16.677%;"><span data-row="0" data-align="start">Dew point 12.0 °C</span></div><div class="mm-gaugeMark" data-mark="surface" style="left: 37.4611%;"><span data-row="1" data-align="middle">Surface 14.5 °C</span></div><div class="mm-gaugeMark" data-mark="room" style="left: 83.323%;"><span data-row="2" data-align="end">Room air 20.0 °C</span></div></div><p class="mm-gaugeKey" aria-hidden="true"><span data-zone="bad">Condensation</span><span data-zone="warn">Risk</span><span data-zone="ok">OK</span></p><p class="mm-fieldHint">Condensation is only one cause of damp. A leak, rain, the ground or a wall that is wet inside need other checks.<!-- --> <button type="button" class="mm-linkButton">The advanced tool has meter readings, wall maps, logger data and reports.</button></p></div></div></section><div class="mm-printRoot"><h1>Moisture investigation summary</h1><p></p><h2>Readings</h2><table><tbody><tr><th scope="row">Inside air</th><td>20.0 °C, 60 % relative humidity</td></tr><tr><th scope="row">Outside air</th><td>No reading</td></tr><tr><th scope="row">Atmospheric pressure</th><td>Not entered: standard pressure (1,013.25 hPa) assumed</td></tr><tr><th scope="row">Main external wall</th><td>14.5 °C</td></tr></tbody></table><h2>What the surfaces are doing</h2><table><thead><tr><th scope="col">Surface</th><th scope="col">Temperature</th><th scope="col">Surface humidity</th><th scope="col">Against the dew point</th></tr></thead><tbody><tr><th scope="row">Main external wall</th><td>14.5 °C</td><td>85 %</td><td>2.5 K above</td></tr></tbody></table><h2>What the readings mean</h2><p><strong>Dew point: 12.0 °C.</strong> If a wall or window is colder than about 12.0 °C, water from the air around it can start to settle on it as droplets.</p><p><strong>Relative humidity: 60 %.</strong> The air is holding 60 % of the water it could hold at 20.0 °C. Warm air can hold more, so the same water in cooler air would feel damper.</p><p><strong>Absolute humidity: 10.4 g/m³.</strong> Every cubic metre of this air contains about 10.4 grams of water, as an invisible gas.</p><p><strong>Surface relative humidity: 85 %.</strong> Main external wall is the coolest-feeling surface we measured. The air touching it is at about 85 % of what it can hold.</p><h2>What could be going on</h2><p><strong>Surface condensation<!-- -->.</strong> <!-- -->None of the 1 measured surface is at or below the room air's dew point of 12.0 °C at the time of the readings.</p><p><strong>Elevated surface humidity (screening at 80 %).</strong> Main external wall reaches a calculated surface humidity of 80 % or more at the time of the readings.</p><p><strong>Thermal bridging<!-- -->.</strong> <!-- -->Comparing a corner, reveal or junction with the main wall needs both to have a measured surface temperature.</p><h2>Limits of this summary</h2><p>This summary is calculated from the readings entered, at the time they were taken. It is not a diagnosis, and a single set of readings does not show how conditions vary. Surface humidity is the humidity of the room air cooled to the surface temperature, not a measurement at the surface. Calculations follow ASHRAE Handbook, Fundamentals, chapter 1 and the screening method of BS EN ISO 13788; check the current edition of each. Produced with the FM Stead building moisture visualiser.</p></div></div></div></div></body></html>
