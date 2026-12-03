@@ -30,7 +30,8 @@ import { EvidenceList, ExplanationList } from './insight-panel';
 import { Presentation } from './presentation';
 import { PsychroChart } from './psychro-chart';
 import { PrintSummary } from './print-summary';
-import { SimpleView } from './simple-view';
+import { Explainer } from './explainer';
+import { QuickCheck } from './quick-check';
 import { savableSvgs, svgsToPng } from './save-image';
 import { ReadingsPanel } from './readings-panel';
 import { RoomScene, type SceneSurface } from './room-scene';
@@ -74,8 +75,9 @@ export function MoistureTool() {
   const [scenario, setScenario] = useState<Scenario>(noScenario);
   const [view, setView] = useState<'measured' | 'scenario'>('measured');
   const [presenting, setPresenting] = useState(false);
-  // The simple view comes first. A person who chooses the full tool is taken to it from then on, and can come back.
-  const [mode, setMode] = useState<'simple' | 'full'>('simple');
+  // The page opens on the quick check of a room. A person who chooses the advanced tool is taken to it from then on, and
+  // can come back. (The stored values keep their old names, 'simple' and 'full', so a choice already made is kept.)
+  const [advanced, setAdvanced] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   // The save and report buttons are open in the row on a wide screen and folded behind a button on a phone.
   const [shareOpen, setShareOpen] = useState(false);
@@ -101,16 +103,16 @@ export function MoistureTool() {
   // Marks that the page's scripts are running, so nothing typed before then is lost (and so tests know when to start).
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(VIEW_KEY) === 'full') setMode('full');
+      if (window.localStorage.getItem(VIEW_KEY) === 'full') setAdvanced(true);
     } catch {
-      // Storage can be unavailable: the simple view is then shown each time, which is the default anyway.
+      // Storage can be unavailable: the quick check is then shown each time, which is the default anyway.
     }
     setReady(true);
   }, []);
-  const chooseMode = (next: 'simple' | 'full') => {
-    setMode(next);
+  const chooseAdvanced = (next: boolean) => {
+    setAdvanced(next);
     try {
-      window.localStorage.setItem(VIEW_KEY, next);
+      window.localStorage.setItem(VIEW_KEY, next ? 'full' : 'simple');
     } catch {
       // Not remembered, and nothing else depends on it.
     }
@@ -339,27 +341,80 @@ export function MoistureTool() {
         />
       )}
       <div className={styles.toolRoot} id="tool" data-ready={ready} hidden={presenting}>
+        <Explainer
+          onCheck={() => {
+            chooseAdvanced(false);
+            // The quick check is drawn on the next render, so it is found and focused after that.
+            window.setTimeout(() => {
+              const check = document.getElementById('quick-check');
+              check?.scrollIntoView({ block: 'start' });
+              check?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+            }, 0);
+          }}
+          onExample={() => loadDemo('cold-bedroom')}
+        />
         <div className={styles.viewBar}>
-          <span id="view-label">View</span>
+          <span id="view-label">Tool</span>
           <div className={styles.segment} role="group" aria-labelledby="view-label">
-            <button type="button" aria-pressed={mode === 'simple'} onClick={() => chooseMode('simple')}>
-              Simple
+            <button type="button" aria-pressed={!advanced} onClick={() => chooseAdvanced(false)}>
+              Quick check
             </button>
-            <button type="button" aria-pressed={mode === 'full'} onClick={() => chooseMode('full')}>
-              Full tool
+            <button type="button" aria-pressed={advanced} onClick={() => chooseAdvanced(true)}>
+              Advanced tool
             </button>
           </div>
         </div>
-        {mode === 'simple' && (
-          <SimpleView
-            onOpenFull={() => chooseMode('full')}
-            onExample={() => {
-              chooseMode('full');
-              loadDemo('cold-bedroom');
-            }}
+        <p className={styles.privacy} role="status">
+          {message ??
+            (storageOk
+              ? 'Everything stays in this browser. Nothing you enter is sent anywhere, and your work is saved here as you go.'
+              : 'Everything stays in this browser. Saving here is switched off in this browser, so use Export to keep your work.')}
+        </p>
+        {pending && (
+          <div className={styles.confirm} role="alert">
+            <p>
+              Loading {pending.label} replaces the readings you have entered here. They are kept only in this browser.
+              Export them first if you want to keep them.
+            </p>
+            <div className={styles.buttonRow}>
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() => {
+                  pending.apply();
+                  setPending(null);
+                }}
+              >
+                Replace my readings
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => download(`${slug}.json`, 'application/json', serialiseInvestigation(investigation))}
+              >
+                Export mine first
+              </button>
+              <button type="button" className="btn primary" autoFocus onClick={() => setPending(null)}>
+                Keep my readings
+              </button>
+            </div>
+          </div>
+        )}
+        {investigation.example && (
+          <p className={styles.exampleBanner} role="note">
+            Illustrative example: these readings are made up to show what the tool can do. They are not a real building.
+          </p>
+        )}
+        {!advanced && (
+          <QuickCheck
+            investigation={investigation}
+            derived={derived}
+            update={update}
+            onAdvanced={() => chooseAdvanced(true)}
+            onExample={() => loadDemo('cold-bedroom')}
           />
         )}
-        <div hidden={mode === 'simple'}>
+        <div hidden={!advanced}>
           <div className={styles.toolbar} role="toolbar" aria-label="Investigation">
             <div className={styles.toolbarGroup}>
               <label htmlFor="example-select" className={styles.srOnly}>
@@ -473,49 +528,6 @@ export function MoistureTool() {
               </div>
             </details>
           </div>
-          <p className={styles.privacy} role="status">
-            {message ??
-              (storageOk
-                ? 'Everything stays in this browser. Nothing you enter is sent anywhere, and your work is saved here as you go.'
-                : 'Everything stays in this browser. Saving here is switched off in this browser, so use Export to keep your work.')}
-          </p>
-          {pending && (
-            <div className={styles.confirm} role="alert">
-              <p>
-                Loading {pending.label} replaces the readings you have entered here. They are kept only in this browser.
-                Export them first if you want to keep them.
-              </p>
-              <div className={styles.buttonRow}>
-                <button
-                  type="button"
-                  className="btn danger"
-                  onClick={() => {
-                    pending.apply();
-                    setPending(null);
-                  }}
-                >
-                  Replace my readings
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => download(`${slug}.json`, 'application/json', serialiseInvestigation(investigation))}
-                >
-                  Export mine first
-                </button>
-                <button type="button" className="btn primary" autoFocus onClick={() => setPending(null)}>
-                  Keep my readings
-                </button>
-              </div>
-            </div>
-          )}
-          {investigation.example && (
-            <p className={styles.exampleBanner} role="note">
-              Illustrative example: these readings are made up to show what the tool can do. They are not a real
-              building.
-            </p>
-          )}
-
           <div className={styles.workspace}>
             <aside className={styles.sidebar} aria-label="Readings">
               <details

@@ -1,0 +1,2853 @@
+<!doctype html><html lang="en-GB" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quick check of a room</title><link rel="stylesheet" href="../src/styles.css"></head><body><style>/* The building moisture visualiser: a scientific instrument look from the design tokens. Petrol is the cold and the accent,
+   amber and red are warm and warning. Colour never carries meaning alone: every colour sits beside a number or a word. */
+.mm-page {
+  --gutter: max(var(--space-5), 4vw, env(safe-area-inset-left, 0px));
+  --ink: var(--graphite-0);
+  --ink-muted: rgb(255 255 255 / 0.78);
+  --ink-faint: rgb(255 255 255 / 0.62);
+  --line: rgb(255 255 255 / 0.14);
+  --panel: var(--graphite-900);
+  --panel-2: var(--graphite-800);
+  color-scheme: dark;
+  background: var(--graphite-950);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  overflow-x: clip;
+}
+.mm-page :focus-visible {
+  outline: 2px solid var(--petrol-300);
+  outline-offset: 3px;
+}
+.mm-skip {
+  position: absolute;
+  left: var(--gutter);
+  top: var(--space-2);
+  z-index: 70;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--graphite-0);
+  color: var(--graphite-900);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.mm-skip:focus {
+  transform: none;
+}
+.mm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: calc(var(--space-4) + env(safe-area-inset-top, 0px)) var(--gutter) var(--space-4);
+}
+.mm-bar a {
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+.mm-bar a:hover {
+  color: var(--ink);
+}
+.mm-hero {
+  padding: clamp(24px, 5vw, 64px) var(--gutter) var(--space-6);
+  max-width: 1200px;
+}
+.mm-hero h1 {
+  margin: 0 0 var(--space-3);
+  font-size: clamp(32px, 5vw, 60px);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.mm-hero p {
+  max-width: 68ch;
+  margin: 0;
+  color: var(--ink-muted);
+  line-height: 1.55;
+  font-size: 17px;
+}
+.mm-toolWrap {
+  padding: 0 var(--gutter) var(--space-8);
+}
+.mm-content {
+  padding: clamp(40px, 6vw, 88px) var(--gutter);
+  border-top: 1px solid var(--line);
+  max-width: 1200px;
+}
+.mm-content h2 {
+  margin: 0 0 var(--space-3);
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.mm-content h3 {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: 17px;
+}
+.mm-content p,
+.mm-content li {
+  max-width: 72ch;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+.mm-content details {
+  max-width: 72ch;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+.mm-content summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+.mm-content a {
+  color: var(--petrol-200);
+  text-decoration: underline;
+}
+.mm-referenceList {
+  padding-left: 1.2em;
+}
+
+/* The tool */
+.mm-toolRoot {
+  --panel: var(--graphite-900);
+  display: block;
+}
+.mm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+.mm-toolbarGroup select {
+  width: auto;
+  min-width: 260px;
+}
+.mm-toolbarGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.mm-shareDetails {
+  display: contents;
+}
+.mm-shareSummary {
+  display: none;
+}
+.mm-shareBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.mm-shareHeading {
+  display: none;
+}
+@media (max-width: 760px) {
+  .mm-shareDetails {
+    display: block;
+    flex: 1 1 100%;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  .mm-shareSummary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    color: var(--ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mm-shareSummary::after {
+    content: '+';
+    font-size: 20px;
+    line-height: 1;
+  }
+  .mm-shareDetails[open] .mm-shareSummary::after {
+    content: '\2212';
+  }
+  .mm-shareBody {
+    display: grid;
+    padding: 0 var(--space-3) var(--space-3);
+  }
+  .mm-shareHeading {
+    display: block;
+    flex: 1 1 100%;
+    margin: var(--space-1) 0 0;
+    color: var(--ink-faint);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+.mm-privacy {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+.mm-exampleBanner {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--amber-600);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 0.04);
+  color: var(--ink);
+  font-size: 14px;
+}
+.mm-srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.mm-page select,
+.mm-page input[type='number'],
+.mm-page input[type='text'],
+.mm-page input[type='date'],
+.mm-page textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: var(--radius-sm);
+  background: var(--graphite-950);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* iPad Safari zooms any smaller field */
+}
+.mm-page input[aria-invalid='true'] {
+  border-color: var(--red-500);
+}
+.mm-page button.btn,
+.mm-page a.btn {
+  min-height: 44px;
+  background: var(--graphite-800);
+  color: var(--ink);
+  border: 1px solid rgb(255 255 255 / 0.28);
+}
+.mm-page button.btn.primary,
+.mm-page a.btn.primary {
+  background: var(--petrol-600);
+  border-color: var(--petrol-500);
+  color: var(--graphite-0);
+}
+.mm-page button.btn.danger {
+  background: var(--red-700);
+  border-color: var(--red-500);
+  color: var(--graphite-0);
+}
+.mm-page button.btn:disabled {
+  opacity: 0.5;
+}
+.mm-workspace {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.mm-sidebar {
+  position: sticky;
+  top: var(--space-3);
+  max-height: calc(100vh - var(--space-6));
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.mm-sidebarDetails > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.mm-sidebarDetails > summary h2 {
+  display: inline;
+  margin: 0;
+  font-size: 18px;
+}
+.mm-stage {
+  min-width: 0;
+}
+.mm-tabs {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+  scrollbar-width: thin;
+}
+.mm-tabs button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.mm-tabs button[aria-selected='true'] {
+  border-color: var(--petrol-400);
+  background: var(--petrol-800);
+  color: var(--graphite-0);
+}
+.mm-panel {
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.mm-problems {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + 1em);
+  border: 1px solid var(--red-500);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font-size: 14px;
+}
+.mm-labHead h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.mm-labHead p,
+.mm-panel > section > p {
+  margin: 0 0 var(--space-3);
+  max-width: 78ch;
+  color: var(--ink-muted);
+  line-height: 1.55;
+}
+.mm-panel h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 16px;
+}
+.mm-buttonRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: var(--space-3) 0;
+}
+.mm-segment {
+  display: inline-flex;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.mm-segment button {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.mm-segment button[aria-pressed='true'] {
+  background: var(--petrol-700);
+  color: var(--graphite-0);
+}
+.mm-check {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--ink-muted);
+}
+
+/* Inputs */
+.mm-readings {
+  display: grid;
+  gap: var(--space-4);
+}
+.mm-group {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.mm-group legend,
+.mm-group summary {
+  padding: 0 var(--space-2);
+  font-weight: 600;
+}
+.mm-group summary {
+  cursor: pointer;
+  padding: var(--space-2) 0;
+}
+.mm-field {
+  display: grid;
+  gap: 4px;
+  margin-top: var(--space-3);
+}
+.mm-field label {
+  color: var(--ink);
+  font-size: 14px;
+}
+.mm-fieldRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.mm-unit {
+  min-width: 3.2em;
+  color: var(--ink-faint);
+  font-size: 14px;
+}
+.mm-range {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--petrol-300);
+}
+.mm-fieldHint {
+  margin: 4px 0 0;
+  color: var(--ink-faint);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.mm-fieldError {
+  margin: 4px 0 0;
+  color: var(--red-100);
+  font-size: 13px;
+}
+.mm-sliderHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.mm-sliderHead output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.mm-surfaceRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  padding: 0 var(--space-2) var(--space-2);
+  margin-inline: calc(var(--space-2) * -1);
+  border-radius: var(--radius-sm);
+}
+.mm-surfaceRow > :first-child {
+  flex: 1;
+}
+.mm-surfaceRowActive {
+  background: rgb(255 255 255 / 0.06);
+}
+.mm-linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--petrol-200);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.mm-small {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font-size: 13px;
+}
+.mm-addRow {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.mm-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.mm-badge_calculated {
+  color: var(--petrol-200);
+}
+.mm-badge_measured {
+  color: var(--green-100);
+}
+.mm-badge_illustrative {
+  color: var(--ink-faint);
+  border-style: dashed;
+}
+.mm-badge_scenario {
+  color: var(--amber-100);
+}
+
+/* The room */
+.mm-scene {
+  margin: 0;
+}
+.mm-sceneFrame {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.mm-sceneSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--graphite-900);
+}
+.mm-sceneLabel {
+  fill: var(--ink-faint);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+.mm-sceneValue {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.mm-sceneChip {
+  fill: var(--graphite-950);
+  fill-opacity: 0.78;
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.16;
+}
+.mm-sceneEdge {
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.12;
+}
+.mm-sceneFrameLine {
+  fill: none;
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.4;
+  stroke-width: 1.6;
+}
+.mm-sceneSub {
+  fill: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.mm-sceneEmpty {
+  position: absolute;
+  inset: auto 0 var(--space-4);
+  margin: 0;
+  text-align: center;
+  color: var(--ink);
+  font-size: 15px;
+}
+.mm-sceneCaption {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mm-legendRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.mm-scaleTemp,
+.mm-scaleRh {
+  display: inline-block;
+  width: 96px;
+  height: 10px;
+  border-radius: 999px;
+  flex: none;
+}
+.mm-scaleTemp {
+  background: linear-gradient(90deg, var(--petrol-400), var(--amber-500), var(--red-500));
+}
+.mm-scaleRh {
+  background: linear-gradient(90deg, var(--green-500), var(--amber-500), var(--red-500));
+}
+.mm-surface {
+  cursor: pointer;
+}
+.mm-surface:focus-visible rect {
+  stroke: var(--graphite-0);
+  stroke-width: 3;
+}
+/* The glow and the highlight strip are decoration: only the surface itself takes the focus ring. */
+.mm-surface:focus-visible .mm-surfaceFx {
+  stroke: none;
+}
+.mm-noReading {
+  opacity: 0.5;
+  stroke-dasharray: 3 3;
+}
+.mm-halo {
+  fill: none;
+  stroke: var(--amber-500);
+  stroke-width: 2;
+  pointer-events: none;
+  animation: pulse 2.4s ease-in-out infinite;
+}
+.mm-flow {
+  /* The arrows are decoration: a click goes through them to the surface beneath. */
+  pointer-events: none;
+}
+.mm-flow path {
+  fill: none;
+  stroke: var(--amber-500);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 10 9;
+  animation: dash var(--flow-seconds, 3s) linear infinite;
+}
+.mm-flow .mm-flowGlow {
+  stroke-width: 10;
+  opacity: 0.4;
+}
+/* Water molecules in the room air: they fade in, then drift slowly about where they rest. */
+.mm-sceneMolecule {
+  animation:
+    scReveal 0.6s ease-out backwards,
+    sceneDrift 9s ease-in-out infinite alternate;
+}
+.mm-sceneSvg:not([data-moving]) .mm-sceneMolecule,
+.mm-labSvg:not([data-moving]) .mm-sceneMolecule {
+  /* Only the drift stops when the picture is off screen. The fade-in always runs, so nothing is left invisible. */
+  animation-play-state: running, paused;
+}
+@keyframes sceneDrift {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(var(--dx, 20px), var(--dy, 10px));
+  }
+}
+/* A bead of condensation: it forms, runs a little way and is gone, then forms again. */
+.mm-sceneBead {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: drip 3.4s ease-in infinite;
+}
+.mm-halo[data-reduced='true'],
+.mm-flow[data-reduced='true'] path,
+.mm-sceneMolecule[data-reduced='true'],
+.mm-sceneBead[data-reduced='true'],
+.mm-coolPath[data-reduced='true'] {
+  animation: none;
+}
+@keyframes drip {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  70% {
+    opacity: 0.95;
+    transform: translateY(10px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.9);
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes dash {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+.mm-callout {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--petrol-500);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 0.03);
+}
+.mm-callout h3 {
+  margin-top: 0;
+}
+.mm-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+}
+.mm-metrics div {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.mm-metrics dt {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+.mm-metrics dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mm-verdictLine,
+.mm-scenarioLine {
+  margin: var(--space-3) 0 0;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.mm-scenarioLine {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--amber-500);
+}
+
+/* Labs */
+.mm-lab {
+  display: block;
+}
+.mm-labGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.mm-labGrid .mm-labControls {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-2) var(--space-5);
+}
+.mm-labStage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.mm-labSvg {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+}
+.mm-labControls {
+  display: grid;
+  gap: var(--space-1);
+}
+.mm-labReadout {
+  margin-top: var(--space-4);
+}
+.mm-labNote,
+.mm-bandSub,
+.mm-tick,
+.mm-curveLabel {
+  fill: var(--ink-faint);
+  font-size: 11px;
+}
+.mm-bandText {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mm-band {
+  transition: opacity 0.4s;
+}
+.mm-dewLine {
+  stroke: var(--amber-500);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.mm-dewGlow {
+  stroke-width: 8;
+  stroke-dasharray: none;
+  opacity: 0.25;
+}
+.mm-gridLine {
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.06;
+}
+.mm-guideLine {
+  stroke: var(--amber-500);
+  stroke-opacity: 0.55;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 4;
+}
+
+.mm-dewLabel {
+  fill: var(--amber-100);
+  font-size: 12px;
+  font-weight: 600;
+}
+.mm-curve {
+  fill: none;
+  stroke: var(--petrol-300);
+  stroke-width: 2.5;
+}
+.mm-axis {
+  stroke: var(--ink-faint);
+  stroke-width: 1;
+}
+.mm-axisTitle {
+  fill: var(--ink-muted);
+  font-size: 13px;
+}
+.mm-vpLine {
+  stroke: var(--amber-500);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.mm-move {
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.mm-move[data-reduced='true'] {
+  transition: none;
+}
+.mm-pointAir {
+  fill: var(--petrol-300);
+  stroke: var(--graphite-0);
+  stroke-width: 2;
+}
+.mm-pointOutside {
+  fill: var(--graphite-0);
+  stroke: var(--petrol-300);
+  stroke-width: 3;
+}
+.mm-pointScenario {
+  fill: var(--amber-500);
+  stroke: var(--graphite-0);
+  stroke-width: 2;
+}
+.mm-pointDew {
+  fill: var(--amber-500);
+  stroke: var(--graphite-0);
+  stroke-width: 2;
+}
+.mm-pointSurface {
+  fill: var(--red-500);
+  stroke: var(--graphite-0);
+  stroke-width: 1.5;
+}
+.mm-pointGroup {
+  cursor: pointer;
+}
+.mm-pointLabel {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--graphite-900);
+  stroke-width: 4px;
+}
+.mm-verdict {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--ink-faint);
+  border-radius: var(--radius-sm);
+  background: rgb(255 255 255 / 0.04);
+  line-height: 1.5;
+}
+.mm-verdictOk {
+  border-color: var(--green-500);
+}
+.mm-verdictWarn {
+  border-color: var(--amber-500);
+}
+.mm-verdictBad {
+  border-color: var(--red-500);
+}
+.mm-verdictInfo {
+  border-color: var(--petrol-300);
+}
+
+/* Humidity jars */
+.mm-jars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+}
+.mm-jar h3 {
+  margin: 0 0 var(--space-2);
+  font-size: 15px;
+}
+.mm-jar svg {
+  width: 100%;
+  max-width: 250px;
+  height: auto;
+}
+.mm-jarMolecule {
+  animation: jarBob 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes jarBob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.mm-scaleCapacity {
+  display: inline-block;
+  width: 26px;
+  height: 0;
+  margin-right: var(--space-2);
+  border-top: 2px dashed var(--amber-500);
+  vertical-align: middle;
+}
+.mm-capacityLine {
+  stroke: var(--amber-500);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.mm-jarValue {
+  fill: var(--ink);
+  font-size: 36px;
+  font-weight: 700;
+}
+
+/* Tables */
+.mm-tableWrap {
+  position: relative; /* so a visually hidden label inside the table is clipped with it and cannot widen the page */
+  margin-top: var(--space-4);
+  overflow-x: auto;
+}
+.mm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.mm-table caption {
+  padding-bottom: var(--space-2);
+  color: var(--ink-muted);
+  text-align: left;
+}
+.mm-table th,
+.mm-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.mm-table td {
+  white-space: nowrap;
+}
+.mm-table thead th {
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-weight: 600;
+}
+.mm-whatifGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.mm-whatifControls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-2) var(--space-6);
+  align-items: start;
+}
+.mm-sentences {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--amber-600);
+  border-radius: var(--radius-md);
+}
+.mm-sentences p {
+  margin: var(--space-2) 0;
+  color: var(--ink);
+  line-height: 1.55;
+}
+.mm-notes {
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+
+/* Meaning and evidence */
+.mm-explain {
+  display: grid;
+  gap: var(--space-2);
+}
+.mm-explainItem {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+}
+.mm-explainItem summary {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  cursor: pointer;
+  font-weight: 600;
+}
+.mm-explainItem dl {
+  margin: var(--space-3) 0 0;
+}
+.mm-explainItem dt {
+  margin-top: var(--space-3);
+  color: var(--petrol-200);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mm-explainItem dd {
+  margin: 4px 0 0;
+  max-width: 76ch;
+  color: var(--ink-muted);
+  line-height: 1.55;
+}
+.mm-explainItem dd.clientLine {
+  color: var(--ink);
+  font-size: 17px;
+}
+.mm-evidence {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.mm-evidenceItem {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+}
+.mm-evidenceItem header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.mm-evidenceItem h3 {
+  margin: 0;
+}
+.mm-evidenceItem h4 {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--ink-faint);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mm-evidenceItem ul {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+.mm-statusTag {
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.mm-status_demonstrated {
+  border-left-color: var(--petrol-300);
+}
+.mm-status_supporting,
+.mm-status_possible {
+  border-left-color: var(--amber-500);
+}
+.mm-status_further,
+.mm-status_notDemonstrated,
+.mm-status_insufficient {
+  border-left-color: var(--ink-faint);
+}
+
+/* Psychrometric chart */
+.mm-chartFrame {
+  position: relative;
+  margin-top: var(--space-3);
+}
+.mm-chartSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--graphite-950);
+}
+.mm-chartBg {
+  fill: var(--graphite-900);
+}
+.mm-nearSat {
+  fill: var(--amber-500);
+  opacity: 0.12;
+}
+.mm-rhLine {
+  fill: none;
+  stroke: var(--petrol-400);
+  stroke-width: 1.2;
+  opacity: 0.8;
+}
+.mm-satLine {
+  fill: none;
+  stroke: var(--petrol-200);
+  stroke-width: 3;
+}
+.mm-wetBulb {
+  fill: none;
+  stroke: var(--green-500);
+  stroke-width: 0.9;
+  stroke-dasharray: 4 3;
+  opacity: 0.7;
+}
+.mm-enthalpy {
+  fill: none;
+  stroke: var(--amber-600);
+  stroke-width: 0.9;
+  opacity: 0.55;
+}
+.mm-coolPath {
+  fill: none;
+  stroke: var(--amber-500);
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+  animation: dash 1.6s linear infinite;
+}
+.mm-lineLabel,
+.mm-lineLabelWet,
+.mm-lineLabelEnth,
+.mm-satLabel,
+.mm-zoneLabel {
+  font-size: 11px;
+  fill: var(--ink-muted);
+}
+.mm-lineLabelWet {
+  fill: var(--green-100);
+}
+.mm-lineLabelEnth {
+  fill: var(--amber-100);
+}
+.mm-satLabel {
+  fill: var(--petrol-100);
+  font-weight: 600;
+  font-size: 12px;
+}
+.mm-zoneLabel {
+  fill: var(--ink-faint);
+  font-size: 13px;
+}
+.mm-dewGuide line {
+  stroke: var(--amber-500);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.mm-processLine {
+  stroke: var(--amber-500);
+  stroke-width: 3;
+}
+.mm-processLabel {
+  fill: var(--amber-100);
+  font-size: 13px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--graphite-900);
+  stroke-width: 4px;
+}
+.mm-pointCard {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.mm-pointCard h3 {
+  margin-top: 0;
+}
+
+/* Client presentation */
+.mm-presentation {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--graphite-950);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  color-scheme: dark;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --ink: var(--graphite-0);
+  --ink-muted: rgb(255 255 255 / 0.78);
+  --ink-faint: rgb(255 255 255 / 0.62);
+  --line: rgb(255 255 255 / 0.14);
+}
+.mm-presentation :focus-visible {
+  outline: 2px solid var(--petrol-300);
+  outline-offset: 3px;
+}
+.mm-presBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+.mm-dots {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mm-dots button {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  padding: 0;
+  border: 2px solid var(--ink-faint);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.mm-dots button[aria-current='step'] {
+  background: var(--petrol-300);
+  border-color: var(--petrol-300);
+}
+.mm-presActions {
+  display: flex;
+  gap: var(--space-2);
+}
+.mm-presMain {
+  overflow-y: auto;
+  padding: var(--space-5) clamp(var(--space-5), 5vw, 80px);
+}
+.mm-presMain h1 {
+  margin: 0 0 var(--space-4);
+  font-size: clamp(28px, 4vw, 52px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.mm-presStep {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-faint);
+  font-size: 14px;
+}
+.mm-presLede {
+  max-width: 60ch;
+  font-size: 20px;
+  color: var(--ink-muted);
+}
+.mm-presNav {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--line);
+}
+.mm-presentation button.btn {
+  min-height: 48px;
+  background: var(--graphite-800);
+  color: var(--ink);
+  border: 1px solid rgb(255 255 255 / 0.28);
+}
+.mm-presentation button.btn.primary {
+  background: var(--petrol-600);
+  border-color: var(--petrol-500);
+}
+.mm-presentation button.btn:disabled {
+  opacity: 0.4;
+}
+.mm-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mm-tiles li {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--graphite-900);
+}
+.mm-tiles span,
+.mm-tiles small {
+  color: var(--ink-muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.mm-tiles strong {
+  font-size: clamp(30px, 4vw, 48px);
+  /* The page's own line height is a fixed 20px, which would squash a figure this size onto the label above it. */
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mm-presCols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+.mm-presCard {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--graphite-900);
+}
+.mm-presCard h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-muted);
+  font-size: 16px;
+}
+.mm-presCard strong {
+  display: block;
+  font-size: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.mm-presCard p {
+  margin: var(--space-2) 0 0;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.mm-presSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.mm-surfaceList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mm-surfaceList li {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-left-width: 6px;
+  border-radius: var(--radius-md);
+  font-size: 17px;
+}
+.mm-surfaceList li[data-state='bad'] {
+  border-left-color: var(--red-500);
+}
+.mm-surfaceList li[data-state='warn'] {
+  border-left-color: var(--amber-500);
+}
+.mm-surfaceList li[data-state='ok'] {
+  border-left-color: var(--green-500);
+}
+.mm-surfaceList span {
+  color: var(--ink-muted);
+  font-size: 15px;
+}
+.mm-nextList {
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+/* Print: only the summary */
+.mm-printRoot {
+  display: none;
+}
+@media print {
+  /* Only the summary prints. Everything else is removed from the layout (not just hidden), so no blank pages follow. */
+  .mm-page {
+    background: #fff;
+    color: #000;
+    min-height: 0;
+  }
+  .mm-page > .mm-skip,
+  .mm-page > header,
+  .mm-page > footer,
+  .mm-hero,
+  .mm-content,
+  .mm-toolbar,
+  .mm-privacy,
+  .mm-exampleBanner,
+  .mm-workspace {
+    display: none !important;
+  }
+  .mm-toolWrap {
+    padding: 0;
+  }
+  .mm-printRoot {
+    display: block;
+    padding: 0;
+    background: #fff;
+    color: #000;
+    font-family: var(--font-sans);
+    font-size: 11pt;
+  }
+  .mm-printRoot h1 {
+    font-size: 20pt;
+  }
+  .mm-printRoot h2 {
+    margin: 14pt 0 4pt;
+    font-size: 13pt;
+  }
+  .mm-printRoot table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6pt 0 10pt;
+    break-inside: avoid;
+  }
+  .mm-printRoot th,
+  .mm-printRoot td {
+    padding: 3pt 6pt;
+    border-bottom: 1px solid #999;
+    text-align: left;
+  }
+  .mm-printRoot p {
+    break-inside: avoid;
+  }
+}
+
+@media (max-width: 1080px) {
+  .mm-workspace,
+  .mm-presSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mm-labStage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mm-sidebar {
+    position: static;
+    max-height: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-sceneMolecule,
+  .mm-sceneBead,
+  .mm-halo,
+  .mm-flow path,
+  .mm-jarMolecule,
+  .mm-coolPath {
+    animation: none;
+  }
+  .mm-move,
+  .mm-band {
+    transition: none;
+  }
+}
+
+.mm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mm-chips button {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-left-width: 5px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.mm-chips button[aria-pressed='true'] {
+  border-color: var(--petrol-300);
+}
+.mm-chips button[data-state='bad'] {
+  border-left-color: var(--red-500);
+}
+.mm-chips button[data-state='warn'] {
+  border-left-color: var(--amber-500);
+}
+.mm-chips button[data-state='ok'] {
+  border-left-color: var(--green-500);
+}
+.mm-chips button[data-state='none'] {
+  border-left-color: var(--graphite-500);
+}
+.mm-chips small {
+  color: var(--ink-muted);
+}
+
+.mm-confirm {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--amber-500);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 0.04);
+}
+.mm-confirm p {
+  margin: 0;
+  color: var(--ink);
+}
+
+.mm-summaryHint {
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+
+/* The tool stays mounted but out of sight while the presentation is open. */
+.mm-toolRoot[hidden] {
+  display: none;
+}
+
+/* Moisture meter readings, wall map and mechanisms */
+.mm-meterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+  align-items: start;
+}
+.mm-plainList {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+.mm-plainList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.mm-plainList li .mm-small {
+  margin-left: auto;
+}
+.mm-plainList button[aria-pressed='true'] {
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--ink);
+}
+.mm-twoUp {
+  display: grid;
+  /* Two side by side where there is room for both to show a number, one above the other where there is not. */
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-3);
+}
+.mm-observations {
+  display: grid;
+  /* The minimum is capped at the room there is, so on a narrow phone it is one column and never wider than its box. */
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+.mm-observation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: var(--radius-md);
+}
+.mm-observation[data-answer='yes'] {
+  border-left-color: var(--petrol-300);
+}
+.mm-observation[data-answer='no'] {
+  border-left-color: var(--graphite-400);
+}
+.mm-observation[data-answer='unknown'] {
+  border-left-color: transparent;
+}
+.mm-observationLabel {
+  flex: 1 1 200px;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.mm-observation .mm-segment button {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font-size: 14px;
+}
+.mm-spanAll {
+  grid-column: 1 / -1;
+}
+/* The fields of a reading sit in a grid that fits the width, so none is squeezed to a sliver. */
+.mm-readingForm {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0 var(--space-4);
+  align-items: end;
+}
+.mm-readingForm .mm-twoUp {
+  display: contents;
+}
+.mm-readingForm .mm-field {
+  margin-top: var(--space-3);
+}
+.mm-wrapCell {
+  white-space: normal;
+  min-width: 220px;
+}
+.mm-wrapCell summary {
+  cursor: pointer;
+}
+.mm-wrapCell p,
+.mm-wrapCell li {
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.mm-mapControls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+.mm-fileButton {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.mm-mapFrame {
+  position: relative;
+  margin-top: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.mm-mapSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+}
+.mm-wallFace {
+  fill: var(--graphite-800);
+}
+.mm-wallOutline {
+  stroke: var(--graphite-0);
+  stroke-opacity: 0.18;
+  stroke-width: 2;
+}
+.mm-surfaceBars {
+  margin: var(--space-4) 0 0;
+}
+.mm-surfaceBarsSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.mm-barTrack {
+  fill: var(--graphite-0);
+  opacity: 0.06;
+}
+.mm-barLabel {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mm-barValue {
+  paint-order: stroke;
+  stroke: var(--graphite-900);
+  stroke-width: 4px;
+  fill: var(--ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mm-thresholdLine {
+  stroke: var(--amber-500);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.mm-saturationLine {
+  stroke: var(--red-500);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+}
+.mm-profileKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.mm-keySwatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+.mm-keyPicture {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.mm-floorLine {
+  stroke: var(--ink-faint);
+  stroke-width: 3;
+}
+.mm-mapPoint {
+  cursor: pointer;
+}
+.mm-pointFill {
+  stroke: var(--graphite-0);
+  stroke-width: 3;
+}
+.mm-pointSelected {
+  stroke: var(--graphite-0);
+  stroke-width: 6;
+}
+.mm-pointValue {
+  fill: var(--graphite-950);
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.mm-pendingPoint {
+  fill: none;
+  stroke: var(--petrol-200);
+  stroke-width: 3;
+  stroke-dasharray: 4 3;
+}
+.mm-scaleReading {
+  display: inline-block;
+  width: 96px;
+  height: 10px;
+  border-radius: 999px;
+  flex: none;
+  background: linear-gradient(90deg, var(--petrol-300), var(--amber-500), var(--red-500));
+}
+.mm-profiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+.mm-profile {
+  margin: 0;
+}
+.mm-profile figcaption {
+  margin-bottom: var(--space-2);
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.mm-profile svg {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.mm-profileLine {
+  fill: none;
+  stroke: var(--amber-500);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.mm-profileDot {
+  fill: var(--petrol-200);
+  stroke: var(--graphite-0);
+  stroke-width: 1.5;
+}
+.mm-table td.wrapCell {
+  white-space: normal;
+  min-width: 220px;
+}
+
+.mm-mechPicker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-4);
+}
+.mm-mechPicker button {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mm-mechPicker button[aria-pressed='true'] {
+  border-color: var(--petrol-300);
+  background: var(--petrol-800);
+}
+.mm-mechPicker small {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.mm-mechStage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.mm-mechSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.mm-mechKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.mm-mechKey li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.mm-switches {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.mm-mechText2 h4 {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--petrol-200);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mm-mechText2 p,
+.mm-mechText2 li {
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+.mm-mechText2 ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.mm-tone_ground {
+  fill: var(--graphite-700);
+  stroke: var(--graphite-700);
+}
+.mm-tone_masonry {
+  fill: var(--graphite-600);
+  stroke: var(--graphite-600);
+}
+.mm-tone_plaster {
+  fill: var(--graphite-300);
+  stroke: var(--graphite-300);
+}
+.mm-tone_finish {
+  fill: var(--graphite-400);
+  stroke: var(--graphite-400);
+}
+.mm-tone_water {
+  fill: var(--petrol-300);
+  stroke: var(--petrol-300);
+}
+.mm-tone_defect {
+  fill: var(--red-500);
+  stroke: var(--red-500);
+}
+.mm-tone_pipe {
+  fill: var(--amber-500);
+  stroke: var(--amber-500);
+}
+.mm-tone_insul {
+  fill: var(--amber-100);
+  stroke: var(--amber-100);
+}
+.mm-tone_slate {
+  fill: var(--graphite-500);
+  stroke: var(--graphite-500);
+}
+.mm-tone_steel {
+  fill: var(--graphite-200);
+  stroke: var(--graphite-200);
+}
+.mm-tone_salt {
+  fill: var(--graphite-0);
+  stroke: var(--graphite-0);
+}
+.mm-tone_cold {
+  fill: var(--petrol-400);
+  stroke: var(--petrol-400);
+}
+.mm-tone_timber {
+  fill: var(--amber-700);
+  stroke: var(--amber-700);
+}
+.mm-tone_warn {
+  fill: var(--amber-500);
+  stroke: var(--amber-500);
+}
+.mm-mechStroke {
+  fill: none !important;
+  stroke-linecap: round;
+}
+.mm-mechFlow {
+  stroke-dasharray: 10 8;
+  animation: dash 1.6s linear infinite;
+}
+.mm-mechFlow[data-reduced='true'] {
+  animation: none;
+}
+.mm-mechTag {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.mm-mechDot {
+  opacity: 0;
+  animation: mechMove 3.4s ease-in-out infinite;
+}
+.mm-mechDotY {
+  animation-name: mechMoveY;
+}
+.mm-mechDrop {
+  animation: mechDrip 2.6s ease-in infinite;
+}
+.mm-mechStain {
+  fill: var(--petrol-400);
+  opacity: 0.5;
+}
+.mm-mechFade {
+  animation: mechFade 6s ease-in-out infinite alternate;
+}
+.mm-mechFade[data-reduced='true'] {
+  animation: none;
+}
+.mm-mechCrystal {
+  animation: mechGrow 3s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+/* With reduced motion the things that move stand still, drawn where they would be. */
+.mm-mechStill {
+  animation: none;
+  opacity: 0.9;
+}
+@keyframes mechMove {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--travel));
+  }
+}
+@keyframes mechMoveY {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--travel));
+  }
+}
+@keyframes mechDrip {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--travel));
+  }
+}
+@keyframes mechFade {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0.12;
+  }
+}
+@keyframes mechGrow {
+  from {
+    transform: scaleX(0.4);
+  }
+  to {
+    transform: scaleX(1.4);
+  }
+}
+.mm-mechFrame {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  /* Sixteen full-size buttons would push the picture a screen down the page: they become a row to swipe along. */
+  .mm-mechPicker {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--space-2);
+    padding-bottom: var(--space-2);
+    scroll-snap-type: x proximity;
+  }
+  .mm-mechPicker button {
+    flex: 0 0 210px;
+    scroll-snap-align: start;
+  }
+  .mm-mechFrame {
+    overflow-x: auto;
+  }
+  .mm-mechSvg {
+    min-width: 660px;
+  }
+}
+@media (max-width: 1080px) {
+  .mm-mechStage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-mechFlow,
+  .mm-mechDot,
+  .mm-mechDrop,
+  .mm-mechFade,
+  .mm-mechCrystal {
+    animation: none;
+  }
+}
+
+/* Logger data */
+.mm-timeChart {
+  margin: 0 0 var(--space-4);
+}
+.mm-timeChart figcaption {
+  margin-bottom: var(--space-2);
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.mm-timeChartFrame > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: crosshair;
+}
+.mm-gridLine {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.mm-levelLine {
+  stroke: var(--amber-500);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.mm-cursorLine {
+  stroke: var(--graphite-0);
+  stroke-width: 2;
+}
+.mm-seriesLine {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.mm-line0 {
+  stroke: var(--petrol-300);
+}
+.mm-line1 {
+  stroke: var(--amber-500);
+}
+.mm-line2 {
+  stroke: var(--red-500);
+}
+.mm-line3 {
+  stroke: var(--green-500);
+}
+.mm-line4 {
+  stroke: var(--graphite-0);
+}
+.mm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.mm-legend li svg {
+  flex: none;
+  width: 30px;
+  height: 10px;
+}
+.mm-legend li {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.mm-gapSwatch,
+.mm-findingSwatch {
+  display: inline-block;
+  width: 22px;
+  height: 12px;
+  border: 1px solid var(--ink-faint);
+}
+.mm-gapSwatch {
+  background: repeating-linear-gradient(45deg, var(--ink-faint) 0 1px, transparent 1px 6px);
+}
+.mm-findingSwatch {
+  background: var(--amber-500);
+  opacity: 0.4;
+}
+.mm-importBox {
+  padding: var(--space-4);
+  border: 1px dashed var(--ink-faint);
+  border-radius: var(--radius-md);
+}
+.mm-mappingTable td,
+.mm-mappingTable th {
+  vertical-align: top;
+  white-space: normal;
+}
+.mm-mappingTable select,
+.mm-mappingTable input[type='text'] {
+  min-width: 160px;
+}
+.mm-player {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin: var(--space-3) 0;
+}
+.mm-player input[type='range'] {
+  flex: 1;
+  min-width: 200px;
+}
+.mm-clockReadout {
+  min-width: 11ch;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-findings {
+  margin: 0 0 var(--space-3);
+  padding-left: 1.2em;
+  color: var(--ink);
+  line-height: 1.55;
+}
+.mm-preparedBy {
+  width: 100%;
+  max-width: 220px;
+}
+.mm-seriesDot {
+  fill: var(--ink);
+}
+
+/* The view switch and the simple view */
+.mm-viewBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+.mm-viewBar > span {
+  color: var(--ink-muted);
+}
+.mm-simple {
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--graphite-900);
+}
+.mm-simpleHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+.mm-simpleCount {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 14px;
+}
+.mm-simpleTag {
+  padding: 2px var(--space-3);
+  border: 1px solid var(--ink-faint);
+  border-radius: 999px;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.mm-simpleStageWrap {
+  animation: simpleIn 0.5s ease-out;
+}
+.mm-simpleCaption {
+  min-height: 6.6em; /* room for a two-line heading and line, so the controls stay put from step to step */
+}
+@media (min-width: 700px) {
+  .mm-simpleCaption {
+    min-height: 5.6em;
+  }
+}
+@keyframes simpleIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.mm-simpleScene {
+  max-width: 880px;
+  margin: var(--space-3) auto 0;
+}
+.mm-simpleTitle {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: 28px;
+  line-height: 1.2;
+  text-align: center;
+}
+.mm-simpleLine {
+  margin: 0 auto;
+  max-width: 34em;
+  color: var(--ink-muted);
+  font-size: 18px;
+  text-align: center;
+}
+.mm-simpleEndScene {
+  position: relative;
+  min-height: 340px;
+}
+.mm-simpleEndBackdrop {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+}
+.mm-simpleEnd {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  align-content: center;
+  justify-items: center;
+  min-height: 340px;
+  padding: var(--space-5);
+  background: radial-gradient(ellipse at center, rgb(12 16 22 / 0.78), rgb(12 16 22 / 0.15) 75%);
+}
+.mm-simpleEnd .mm-simpleTitle {
+  margin: 0;
+}
+.mm-simpleEnd .mm-buttonRow {
+  justify-content: center;
+}
+.mm-simpleControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-4);
+}
+.mm-simpleDots {
+  order: -1;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mm-simpleDots button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.mm-simpleFillBar {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--graphite-700);
+}
+.mm-simpleFillBar::after {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  background: var(--petrol-300);
+  content: '';
+}
+.mm-simpleDots button[data-active='true'] .mm-simpleFillBar::after {
+  width: 100%;
+}
+.mm-simpleFillBar[data-running='true']::after {
+  animation-name: simpleFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes simpleFill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/* Pause holds the pictures that keep moving still, not only the steps. Each looping animation is marked data-loop; a picture
+   that plays once as it arrives is left to finish, so stepping while paused still shows the new step. */
+.mm-simple[data-paused='true'] [data-loop] {
+  animation-play-state: paused;
+}
+
+/* The illustrations. Only transform and opacity are animated, so they stay smooth. */
+.mm-scDrift {
+  animation: scDrift 8s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scDrift {
+  from {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate(var(--dx, 20px), var(--dy, 20px)) rotate(var(--rot, 0deg));
+  }
+}
+.mm-scRing {
+  animation: scSpin 14s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.mm-scChip {
+  fill: var(--ink);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.mm-simpleScene {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
+}
+.mm-scSmall {
+  fill: var(--ink-muted);
+  font-size: 24px;
+}
+.mm-scBig {
+  fill: var(--ink);
+  font-size: 34px;
+  font-weight: 600;
+}
+.mm-scHuge {
+  fill: var(--ink);
+  font-size: 60px;
+  font-weight: 700;
+}
+.mm-scBigAccent {
+  fill: var(--petrol-200);
+  font-size: 34px;
+  font-weight: 700;
+}
+.mm-scAccentSmall {
+  fill: var(--petrol-200);
+  font-size: 24px;
+  font-weight: 600;
+}
+.mm-scFlow {
+  animation: scFlow 9s linear infinite;
+}
+@keyframes scFlow {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(400px, var(--bob, 0px));
+  }
+}
+.mm-scBead {
+  animation: scBead 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scBead {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+}
+.mm-scRun {
+  animation: scRun 6s cubic-bezier(0.55, 0, 0.7, 0.6) infinite;
+  opacity: 0;
+}
+@keyframes scRun {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  8% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(var(--len, 110px));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--len, 110px));
+  }
+}
+.mm-scReveal {
+  animation: scReveal 0.7s ease-out backwards;
+}
+@keyframes scReveal {
+  from {
+    opacity: 0;
+  }
+}
+.mm-scPulse {
+  animation: scPulse 2.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scPulse {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+.mm-scBreathe {
+  animation: scBreathe 6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes scBreathe {
+  from {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+.mm-scFall {
+  animation: scFall 2.4s cubic-bezier(0.5, 0, 0.9, 0.6) infinite;
+  opacity: 0;
+}
+@keyframes scFall {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(8px) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(150px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(160px) scale(0.6);
+  }
+}
+.mm-scStain {
+  animation: scStain 7s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+@keyframes scStain {
+  from {
+    opacity: 0.4;
+    transform: scale(0.7, 0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+}
+.mm-scRainDrop {
+  animation: scRainDrop 1.2s linear infinite;
+  opacity: 0;
+}
+@keyframes scRainDrop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-16px, 150px);
+  }
+}
+.mm-scRise {
+  animation: scRise 6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+@keyframes scRise {
+  from {
+    opacity: 0.45;
+    transform: scaleY(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+.mm-scBubble {
+  animation: scBubble 4.4s ease-out infinite;
+  opacity: 0;
+}
+@keyframes scBubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-120px);
+  }
+}
+.mm-scLcd {
+  fill: var(--petrol-200);
+  font-size: 76px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 0 8px var(--petrol-400));
+}
+.mm-scLcdSmall {
+  fill: var(--petrol-300);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-simple [data-loop],
+  .mm-simple [data-once],
+  .mm-simpleStageWrap {
+    animation: none;
+  }
+  /* These start invisible and only show while they move, so a still picture shows each where it would be, spread out. */
+  .mm-scFall {
+    opacity: 0.95;
+    transform: translateY(var(--rest, 60px));
+  }
+  .mm-scRainDrop {
+    opacity: 0.85;
+    transform: translate(calc(var(--rest, 60px) * -0.1), var(--rest, 60px));
+  }
+  .mm-scBubble {
+    opacity: 0.7;
+    transform: translateY(calc(var(--rest, 60px) * -1));
+  }
+  .mm-scRun {
+    opacity: 0;
+  }
+  .mm-scFlow {
+    opacity: 0.95;
+    transform: translate(var(--sx, 0px), var(--bob, 0px));
+  }
+}
+
+@media (min-width: 700px) {
+  .mm-simpleDots {
+    order: 0;
+    width: auto;
+  }
+}
+
+.mm-simpleSlider {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-3);
+  padding-inline: var(--space-3);
+  color: var(--ink-muted);
+}
+.mm-simpleSlider output {
+  min-width: 4.5em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+@media (max-width: 699px) {
+  .mm-simpleTitle {
+    margin-top: var(--space-3);
+    font-size: 24px;
+  }
+  .mm-simpleLine {
+    font-size: 16px;
+  }
+}
+
+/* Diagrams with type in them stay big enough to read on a phone: they keep a minimum width and scroll sideways inside
+   their own frame, rather than being squeezed until the labels are a few pixels high. */
+.mm-sceneInner {
+  position: relative;
+}
+@media (max-width: 760px) {
+  .mm-sceneFrame,
+  .mm-chartFrame {
+    overflow-x: auto;
+  }
+  .mm-sceneInner {
+    min-width: 820px;
+  }
+  .mm-chartSvg {
+    min-width: 760px;
+  }
+  .mm-labFrame,
+  .mm-mapFrame {
+    overflow-x: auto;
+  }
+  .mm-mapSvg {
+    min-width: 640px;
+  }
+  .mm-timeChartFrame {
+    overflow-x: auto;
+  }
+  .mm-timeChartFrame > svg {
+    min-width: 680px;
+  }
+  .mm-labSvg {
+    min-width: 600px;
+  }
+}
+.mm-labFrame {
+  min-width: 0;
+}
+
+.mm-scrollHint {
+  display: none;
+  margin: var(--space-1) 0 0;
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .mm-scrollHint {
+    display: block;
+  }
+}
+
+/* The quick check of a room, shown under the guidance and in place of the advanced tool. */
+.mm-quick {
+  margin-bottom: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--graphite-900);
+}
+.mm-quickHead h2 {
+  margin: 0 0 var(--space-2);
+}
+.mm-quickHead p {
+  margin: 0;
+  color: var(--ink-muted);
+  max-width: 62ch;
+}
+.mm-quickGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: var(--space-5);
+  margin-top: var(--space-3);
+}
+@media (max-width: 860px) {
+  .mm-quickGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.mm-quickInputs select {
+  width: 100%;
+}
+.mm-quickResult {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+.mm-quickEmpty {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+}
+.mm-quickVerdict {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-left-width: 6px;
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 0.03);
+}
+.mm-quickVerdict[data-state='bad'] {
+  border-left-color: var(--red-500);
+}
+.mm-quickVerdict[data-state='warn'] {
+  border-left-color: var(--amber-500);
+}
+.mm-quickVerdict[data-state='ok'] {
+  border-left-color: var(--green-500);
+}
+.mm-quickVerdict p {
+  margin: 0 0 var(--space-2);
+  color: var(--ink);
+}
+.mm-quickVerdict p:last-child {
+  margin-bottom: 0;
+}
+/* A bar from the lowest to the highest of the three temperatures, with each one marked on it. */
+.mm-gauge {
+  position: relative;
+  height: 92px;
+  margin: 0 var(--space-5) var(--space-2);
+}
+.mm-gaugeTrack {
+  position: absolute;
+  inset: 20px 0 auto;
+  height: 10px;
+  border-radius: 5px;
+  opacity: 0.8;
+}
+.mm-gaugeMark {
+  position: absolute;
+  top: 14px;
+  width: 0;
+}
+.mm-gaugeMark::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 0;
+  width: 12px;
+  height: 22px;
+  border: 2px solid var(--graphite-0);
+  border-radius: 6px;
+  background: var(--graphite-700);
+}
+.mm-gaugeMark[data-mark='dew']::before {
+  background: var(--petrol-300);
+}
+.mm-gaugeMark[data-mark='room']::before {
+  background: var(--amber-500);
+}
+.mm-gaugeMark[data-mark='surface']::before {
+  background: var(--graphite-0);
+  border-color: var(--graphite-500);
+}
+.mm-gaugeMark span {
+  position: absolute;
+  top: 26px;
+  left: 0;
+  transform: translateX(-50%);
+  color: var(--ink-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mm-gaugeMark span[data-row='1'] {
+  top: 42px;
+}
+
+.mm-quickTag {
+  display: inline-block;
+  margin: 0 0 var(--space-2);
+  padding: 2px 12px;
+  border-radius: 999px;
+  color: var(--graphite-950);
+  font-size: 14px;
+  font-weight: 700;
+}
+.mm-quickTag[data-state='bad'] {
+  background: var(--red-500);
+}
+.mm-quickTag[data-state='warn'] {
+  background: var(--amber-500);
+}
+.mm-quickTag[data-state='ok'] {
+  background: var(--green-500);
+}
+.mm-gaugeKey {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.mm-gaugeKey span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+.mm-gaugeKey span[data-zone='bad']::before {
+  background: var(--red-500);
+}
+.mm-gaugeKey span[data-zone='warn']::before {
+  background: var(--amber-500);
+}
+.mm-gaugeKey span[data-zone='ok']::before {
+  background: var(--green-500);
+}
+
+.mm-simple *, .mm-simple { animation: none !important; }</style><div class="mm-page"><div class="mm-toolWrap" style="padding-top:24px"><div class="mm-toolRoot" id="tool" data-ready="true"><div class="mm-viewBar"><span id="view-label">Tool</span><div class="mm-segment" role="group" aria-labelledby="view-label"><button type="button" aria-pressed="true">Quick check</button><button type="button" aria-pressed="false">Advanced tool</button></div></div><section class="mm-quick" id="quick-check" aria-labelledby="_R_da5fiv5ubtb_"><div class="mm-quickHead"><h2 id="_R_da5fiv5ubtb_">Check a room</h2><p>Three readings show whether condensation is likely on a cold surface. Use a thermometer and hygrometer in the room, and a surface thermometer on the coldest place you can find.</p></div><div class="mm-quickGrid"><div class="mm-quickInputs"><div class="mm-field"><label for="_R_1dda5fiv5ubtb_">Room air temperature</label><div class="mm-fieldRow"><input id="_R_1dda5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="20"><span class="mm-unit">°C</span></div><input class="mm-range" min="0" max="30" step="0.1" aria-label="Room air temperature, slider" type="range" value="20"></div><div class="mm-field"><label for="_R_2dda5fiv5ubtb_">Room relative humidity</label><div class="mm-fieldRow"><input id="_R_2dda5fiv5ubtb_" type="number" step="1" placeholder="No reading" value="60"><span class="mm-unit">%</span></div><input class="mm-range" min="20" max="100" step="1" aria-label="Room relative humidity, slider" type="range" value="60"></div><div class="mm-field"><label for="_R_da5fiv5ubtbH1_">Which surface is it?</label><select id="_R_da5fiv5ubtbH1_"><option value="externalWall" selected="">Main external wall</option><option value="externalCorner">External corner</option><option value="windowReveal">Window reveal</option><option value="internalWall">Internal wall</option><option value="ceiling">Ceiling</option></select></div><div class="mm-field"><label for="_R_jdda5fiv5ubtb_">Surface temperature</label><div class="mm-fieldRow"><input id="_R_jdda5fiv5ubtb_" type="number" step="0.1" placeholder="No reading" value="14.5"><span class="mm-unit">°C</span></div><input class="mm-range" min="0" max="30" step="0.1" aria-label="Surface temperature, slider" type="range" value="14.5"></div><div class="mm-buttonRow"><button type="button" class="btn">Start from an example</button></div></div><div class="mm-quickResult" aria-live="polite"><div class="mm-quickVerdict" data-state="warn"><h3 class="mm-quickTag" data-state="warn">Condensation risk</h3><p>The main external wall is 14.5 °C, only 2.5 °C above the dew point (12.0 °C). The air against it is 85 % humid, at or above the 80 % level used to screen for mould. That is a warning, not proof that mould is growing.</p><p><strong>What would change it:</strong> Keep it above 15.4 °C, or keep the room under 56 % humidity at this temperature.</p></div><div class="mm-gauge" aria-hidden="true"><div class="mm-gaugeTrack" style="background: linear-gradient(90deg, var(--red-500) 0 16.677047978719724%, var(--amber-500) 16.677047978719724% 45.27867826395816%, var(--green-500) 45.27867826395816% 100%);"></div><div class="mm-gaugeMark" data-mark="dew" style="left: 16.677%;"><span data-row="0">Dew point 12.0 °C</span></div><div class="mm-gaugeMark" data-mark="surface" style="left: 37.4611%;"><span data-row="1">Surface 14.5 °C</span></div><div class="mm-gaugeMark" data-mark="room" style="left: 83.323%;"><span data-row="0">Room air 20.0 °C</span></div><p class="mm-gaugeKey"><span data-zone="bad">Condensation</span><span data-zone="warn">Risk</span><span data-zone="ok">OK</span></p></div><p class="mm-fieldHint">Condensation is only one cause of damp. A leak, rain, the ground or a wall that is wet inside need other checks.<!-- --> <button type="button" class="mm-linkButton">The advanced tool has meter readings, wall maps, logger data and reports.</button></p></div></div></section><div class="mm-printRoot"><h1>Moisture investigation summary</h1><p></p><h2>Readings</h2><table><tbody><tr><th scope="row">Inside air</th><td>20.0 °C, 60 % relative humidity</td></tr><tr><th scope="row">Outside air</th><td>No reading</td></tr><tr><th scope="row">Atmospheric pressure</th><td>Not entered: standard pressure (1,013.25 hPa) assumed</td></tr><tr><th scope="row">Main external wall</th><td>14.5 °C</td></tr></tbody></table><h2>What the surfaces are doing</h2><table><thead><tr><th scope="col">Surface</th><th scope="col">Temperature</th><th scope="col">Surface humidity</th><th scope="col">Against the dew point</th></tr></thead><tbody><tr><th scope="row">Main external wall</th><td>14.5 °C</td><td>85 %</td><td>2.5 K above</td></tr></tbody></table><h2>What the readings mean</h2><p><strong>Dew point: 12.0 °C.</strong> If a wall or window is colder than about 12.0 °C, water from the air around it can start to settle on it as droplets.</p><p><strong>Relative humidity: 60 %.</strong> The air is holding 60 % of the water it could hold at 20.0 °C. Warm air can hold more, so the same water in cooler air would feel damper.</p><p><strong>Absolute humidity: 10.4 g/m³.</strong> Every cubic metre of this air contains about 10.4 grams of water, as an invisible gas.</p><p><strong>Surface relative humidity: 85 %.</strong> Main external wall is the coolest-feeling surface we measured. The air touching it is at about 85 % of what it can hold.</p><h2>What could be going on</h2><p><strong>Surface condensation<!-- -->.</strong> <!-- -->None of the 1 measured surface is at or below the room air's dew point of 12.0 °C at the time of the readings.</p><p><strong>Elevated surface humidity (screening at 80 %).</strong> Main external wall reaches a calculated surface humidity of 80 % or more at the time of the readings.</p><p><strong>Thermal bridging<!-- -->.</strong> <!-- -->Comparing a corner, reveal or junction with the main wall needs both to have a measured surface temperature.</p><h2>Limits of this summary</h2><p>This summary is calculated from the readings entered, at the time they were taken. It is not a diagnosis, and a single set of readings does not show how conditions vary. Surface humidity is the humidity of the room air cooled to the surface temperature, not a measurement at the surface. Calculations follow ASHRAE Handbook, Fundamentals, chapter 1 and the screening method of BS EN ISO 13788; check the current edition of each. Produced with the FM Stead building moisture visualiser.</p></div></div></div></div></body></html>

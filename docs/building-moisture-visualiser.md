@@ -55,7 +55,7 @@ The engine is checked against published saturation pressures (−10 °C to 50 °
 
 ## Pictures
 
-The Simple view's air, glass, room, leak, rain and ground scenes, the painted sections behind the Mechanisms pictures, the meter's brick wall and the page's share image are generated **photographs**, made with Higgsfield's image API, in natural colours.
+The guidance's air, glass, room, leak, rain and ground scenes, the painted sections behind the Mechanisms pictures, the meter's brick wall and the page's share image are generated **photographs**, made with Higgsfield's image API, in natural colours.
 
 **They have to be right.** This is a damp tool, and a surveyor who sees damp that does not look like damp stops trusting the rest. An earlier set was stylised in the site's blue-teal palette, and it was judged wrong picture by picture: a leak that looked like a tap, a stain like smoke, rain wetting a wall with no defect, rising damp that was blue-black. So a picture is accepted only if it passes these checks, and is regenerated if it does not:
 
@@ -63,7 +63,7 @@ The Simple view's air, glass, room, leak, rain and ground scenes, the painted se
 - **Each damp type shows its own signs.** A leak comes from a joint or fitting and leaves an irregular, tapering stain (not a neat circle) with a ragged edge, brown run marks below it and paint just starting to lift. Rain wets a defined patch below a defect (here a leaking downpipe joint, with a little algae and eroded mortar) while the wall around it stays dry. Rising damp is a dark lower band whose upper edge wanders up and down by several bricks (not a ruled line), with patchy white salt, flaking brick faces and crumbling mortar, and dry brick above.
 - **Condensation is on the cold surface.** The glass is the same photograph twice, dry and then misted (an image edit of the dry one, so everything else is identical), and the page fades from one to the other. The room's window glass and sill are where the beads sit.
 - **Everything has a cause.** The warm wall is warm because a radiator is on it; the radiator has its valve and pipes.
-- **Nothing implies more than the tool says.** The Simple view still labels every picture an illustration, and it does not claim a picture diagnoses anything.
+- **Nothing implies more than the tool says.** The guidance still labels every picture an illustration, and it does not claim a picture diagnoses anything.
 
 **Models.** Scenes and the misted edit are from Grok Image 2.0 (`POST /xai/grok-imagine-image-2.0`, 2K, about 0.08 USD each); Qwen Image 3 and Recraft V4.1 Pro were tried, and Grok was the most reliably photographic. The brick texture is asked for as flat, evenly lit and tileable, then blended at the edges so it repeats without a visible seam.
 
@@ -88,15 +88,21 @@ The scenes draw only what changes over a section: the defect, the water, the vap
 
 **Making more.** A request is a `POST` to the model's endpoint, then polling its `status_url`; only successful requests are charged, `POST /estimate/<endpoint>` gives the price first, and the files are kept for seven days, so download them at once. Look at each result against the checks above before using it. Ask for no text, no logos and no people.
 
-**Provenance.** These are AI-generated images of made-up rooms and walls, not photographs of a real building or a real defect, and the Simple view's tag says so ("AI-generated illustration, not a real building"). The Mechanisms pictures are painted cutaway sections, not photographs, and are labelled as illustrations.
+**Provenance.** These are AI-generated images of made-up rooms and walls, not photographs of a real building or a real defect, and the guidance's tag says so ("AI-generated illustration, not a real building"). The Mechanisms pictures are painted cutaway sections, not photographs, and are labelled as illustrations.
 
 ## What if
 
 Beside the tables, a bar chart draws each surface's relative humidity as it was measured and in the scenario, on one scale, with the screening level and saturation marked, so the effect of a change on each surface is visible at a glance. It is drawn at the width it is given, with each surface's name above its bars on a phone, and carries its numbers in its description.
 
-## Simple view
+## The guidance and the quick check
 
-The page opens on a **Simple | Full tool** switch set to Simple. The simple view is a few animated pictures, one heading and one short line each, that move on by themselves and stop at the last step. It can be paused, stepped with Back and Next or the arrow keys, or jumped around with the step markers; the last step offers the full tool or an example to start from. The choice is remembered in the browser, so someone who chooses the full tool lands in it next time and can switch back.
+The page is one page with two layers. At the top is the **guidance**: a few animated pictures, one heading and one short line each, that explain how condensation forms. Under it is a **Tool** switch, **Quick check | Advanced tool**, set to the quick check.
+
+The **quick check** (`tool/quick-check.tsx`) checks one room in three readings: the room air temperature, the room relative humidity, and the temperature of one surface chosen from a list. It gives a traffic-light result in plain words: **red, Condensation** (the surface is colder than the dew point), **amber, Condensation risk** (it is above the dew point but the air against it reaches the 80 % screening humidity) or **green, OK** (neither). The bar below is coloured the same way, so the surface marker sits in its zone. It shows the dew point, the surface and the room air on one bar, and what would change the result (a surface temperature to stay above, or a room humidity to stay under, from the engine's own numbers). It warns that one reading is a moment and not a diagnosis, that a warning is not proof of mould, and that condensation is only one cause of damp. It writes to the same investigation as the advanced tool, so what is entered in one is in the other, and an example loaded from either fills both.
+
+The **advanced tool** is the full tool described above: readings, every tab, meter readings, wall maps, logger data, reports and the client presentation. The choice of tool is remembered in the browser, so someone who chooses the advanced tool lands in it next time and can switch back. The guidance stays above both.
+
+The guidance moves on by itself, can be paused, stepped with Back and Next or the arrow keys, or jumped around with the step markers, and stops at the last step, which takes you to the quick check or starts it from an example. It only moves on by itself while it can be seen, so it does not run, or distract, while someone is working in the tool below it.
 
 - **The pictures**: each is drawn in SVG from the design tokens, lit with gradients, glass highlights, soft glows and shadows, and animated with transform and opacity only so they stay smooth. A water molecule (one oxygen, two hydrogens at the real angle) stands for vapour throughout.
   1. A shaft of window light across a room, lit up with drifting molecules (`scene-air.tsx`).
@@ -106,11 +112,11 @@ The page opens on a **Simple | Full tool** switch set to Simple. The simple view
   5. A leak, rain and the ground each wetting a brick wall (`scene-sources.tsx`).
   6. A hand-held meter counting up to 78 on a relative scale beside four places on a wall, with a struck-through "% water" (`scene-meter.tsx`).
   `scene-kit.tsx` holds the shared gradients, filters and molecule.
-- **Numbers** (`packages/moisture/src/basic.ts`): the percentages, temperatures, dew point and the status of each surface in pictures 2, 3 and 4 come from the same engine as the full tool, with made-up readings (20 °C and 65 % in the room). They are tested: the water does not change as it warms, humidity reaches 100 % at the dew point of about 13.2 °C, and the corner and window reveal are below the dew point while the internal wall and ceiling are not. Nothing is typed in to look right.
+- **Numbers** (`packages/moisture/src/basic.ts`): the percentages, temperatures, dew point and the status of each surface in pictures 2, 3 and 4 come from the same engine as the advanced tool, with made-up readings (20 °C and 65 % in the room). They are tested: the water does not change as it warms, humidity reaches 100 % at the dew point of about 13.2 °C, and the corner and window reveal are below the dew point while the internal wall and ceiling are not. Nothing is typed in to look right.
 - **Honesty**: every step is tagged "Illustration, not a real building". The meter step says a reading compares places and is not a percentage of water. The other-sources step shows a leak, rain and ground moisture as possibilities, not as a diagnosis.
 - **Pause**: Pause stops the steps moving on and holds the pictures that keep moving (drifting molecules, falling water, rain, the warm and cool cycle) still. Every looping animation is marked `data-loop`, which is what the pause rule targets. Stepping by hand while paused still shows the new step.
 - **Motion**: with reduced motion nothing moves and nothing advances by itself; the pictures show their finished state. Moving on by hand is announced to screen readers, and moving on by itself is not.
-- **Where**: `tool/simple-view.tsx` (steps, controls, timing) and the `tool/scene-*.tsx` files (pictures). Tests: `apps/web/e2e/moisture-simple.spec.ts`. The other moisture specs start in the full tool.
+- **Where**: `tool/explainer.tsx` (steps, controls, timing), `tool/quick-check.tsx` and the `tool/scene-*.tsx` files (pictures). Tests: `apps/web/e2e/moisture-simple.spec.ts`. The other moisture specs start in the advanced tool.
 
 ## Diagrams on a phone
 

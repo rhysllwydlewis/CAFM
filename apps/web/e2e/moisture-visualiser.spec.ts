@@ -339,6 +339,8 @@ test('reduced motion stops the animation', async ({ page }) => {
 
 for (const width of [320, 768, 1180]) {
   test(`fits a ${width}px screen and has no accessibility violations on every view`, async ({ page }) => {
+    // The guidance above the tool fades from one step to the next; with reduced motion it is still, so nothing is measured mid-fade.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height: 900 });
     await open(page);
     await loadExample(page, 'A cold bedroom with high humidity');
