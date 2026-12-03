@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useReducedMotion } from './anim';
 import { AirScene } from './scene-air';
 import { DewScene } from './scene-dew';
@@ -49,16 +49,28 @@ const STEPS: Step[] = [
 ];
 
 /**
- * The simple view: a few animated pictures, one short line each, that move on by themselves and can be paused, stepped
- * or skipped. It is shown first. Every picture is an illustration with made-up readings, and says so.
+ * The guidance at the top of the page: a few animated pictures, one short line each, that move on by themselves and can
+ * be paused, stepped or skipped. The tool to check a room is below it. Every picture is an illustration with made-up
+ * readings, and says so.
  */
-export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; onExample: () => void }) {
+export function Explainer({ onCheck, onExample }: { onCheck: () => void; onExample: () => void }) {
   const reduced = useReducedMotion();
   const last = STEPS.length; // the closing step after the pictures
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [announce, setAnnounce] = useState('');
-  const auto = playing && !reduced && step < last;
+  // The steps only move on by themselves while they can be seen, so they do not run (or distract) while someone is
+  // working in the tool below.
+  const [seen, setSeen] = useState(true);
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const watch = new IntersectionObserver(([entry]) => setSeen(entry?.isIntersecting ?? true), { threshold: 0 });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const auto = playing && seen && !reduced && step < last;
 
   // Moves on by itself, once per step, until the last. A person who steps, pauses or leaves it alone is never fought.
   useEffect(() => {
@@ -72,7 +84,7 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
       const to = Math.max(0, Math.min(last, next));
       setStep(to);
       // Said aloud only when a person moved it: an automatic change would talk over a screen reader.
-      setAnnounce(`${to === last ? 'Try it' : STEPS[to]!.title}, step ${to + 1} of ${last + 1}`);
+      setAnnounce(`${to === last ? 'Check a room' : STEPS[to]!.title}, step ${to + 1} of ${last + 1}`);
     },
     [last],
   );
@@ -81,6 +93,7 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
 
   return (
     <section
+      ref={root}
       className={styles.simple}
       aria-labelledby="simple-title"
       data-paused={!playing}
@@ -91,7 +104,7 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
     >
       <div className={styles.simpleHead}>
         <h2 id="simple-title" className={styles.srOnly}>
-          A quick introduction
+          How condensation forms
         </h2>
         <p className={styles.simpleCount} aria-hidden="true">
           {step + 1} of {last + 1}
@@ -114,11 +127,11 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
               <AirScene label={false} cover />
             </div>
             <div className={styles.simpleEnd}>
-              <h3 className={styles.simpleTitle}>Now try it</h3>
-              <p className={styles.simpleLine}>Enter your own readings, or start from an example.</p>
+              <h3 className={styles.simpleTitle}>Now check a room</h3>
+              <p className={styles.simpleLine}>Take three readings below, or start from an example.</p>
               <div className={styles.buttonRow}>
-                <button type="button" className="btn primary lg" onClick={onOpenFull}>
-                  Use the full tool
+                <button type="button" className="btn primary lg" onClick={onCheck}>
+                  Check a room
                 </button>
                 <button type="button" className="btn lg" onClick={onExample}>
                   Start from an example
@@ -138,7 +151,7 @@ export function SimpleView({ onOpenFull, onExample }: { onOpenFull: () => void; 
             <li key={i}>
               <button
                 type="button"
-                aria-label={`Step ${i + 1}: ${i === last ? 'Try it' : STEPS[i]!.title}`}
+                aria-label={`Step ${i + 1}: ${i === last ? 'Check a room' : STEPS[i]!.title}`}
                 aria-current={i === step ? 'step' : undefined}
                 onClick={() => go(i)}
                 data-active={i === step}

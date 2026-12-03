@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seen')) {
       localStorage.clear();
-      // These tests are of the full tool. The simple view, which is shown first, has its own tests.
+      // These tests are of the advanced tool. The guidance and the quick check, which are shown first, have their own tests.
       localStorage.setItem('fmstead-moisture-view', 'full');
       sessionStorage.setItem('seen', '1');
     }
@@ -339,6 +339,8 @@ test('reduced motion stops the animation', async ({ page }) => {
 
 for (const width of [320, 768, 1180]) {
   test(`fits a ${width}px screen and has no accessibility violations on every view`, async ({ page }) => {
+    // The guidance above the tool fades from one step to the next; with reduced motion it is still, so nothing is measured mid-fade.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height: 900 });
     await open(page);
     await loadExample(page, 'A cold bedroom with high humidity');
@@ -448,6 +450,9 @@ test('printing gives only the summary pages, with no blank pages after it', asyn
   await open(page);
   await loadExample(page, 'A cold bedroom with high humidity');
   await page.emulateMedia({ media: 'print' });
+  // The guidance above the tool and the tool switch are not part of the printed summary.
+  await expect(page.getByRole('heading', { name: 'Air carries water' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Advanced tool', exact: true })).toBeHidden();
   const pdf = await page.pdf({ format: 'A4' });
   const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
   expect(pages).toBeGreaterThanOrEqual(1);

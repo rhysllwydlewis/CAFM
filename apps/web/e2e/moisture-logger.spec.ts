@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seen')) {
       localStorage.clear();
-      // These tests are of the full tool. The simple view, which is shown first, has its own tests.
+      // These tests are of the advanced tool. The guidance and the quick check, which are shown first, have their own tests.
       localStorage.setItem('fmstead-moisture-view', 'full');
       indexedDB.deleteDatabase('fmstead-moisture-photos');
       sessionStorage.setItem('seen', '1');
@@ -138,9 +138,10 @@ test('playback runs and pauses, and is off when the device asks for less motion'
   await loadLoggerExample(page);
   const play = page.getByRole('button', { name: 'Play', exact: true });
   await play.click();
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  const pause = page.getByRole('tabpanel', { name: 'Logger data' }).getByRole('button', { name: 'Pause' });
+  await expect(pause).toBeVisible();
   await expect(page.locator('output').first()).not.toHaveText('02/11/2026 00:00');
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await pause.click();
   await expect(play).toBeVisible();
 
   await page.waitForTimeout(700);
@@ -174,6 +175,8 @@ for (const width of [320, 768, 1180]) {
   test(`the logger tab has no accessibility violations and does not scroll sideways at ${width}px`, async ({
     page,
   }) => {
+    // The guidance above the tool fades from one step to the next; with reduced motion it is still, so nothing is measured mid-fade.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height: 900 });
     await open(page);
     await loadLoggerExample(page);

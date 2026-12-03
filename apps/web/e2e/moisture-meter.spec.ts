@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seen')) {
       localStorage.clear();
-      // These tests are of the full tool. The simple view, which is shown first, has its own tests.
+      // These tests are of the advanced tool. The guidance and the quick check, which are shown first, have their own tests.
       localStorage.setItem('fmstead-moisture-view', 'full');
       indexedDB.deleteDatabase('fmstead-moisture-photos');
       sessionStorage.setItem('seen', '1');
@@ -153,7 +153,7 @@ test('a photograph of a wall stays in the browser and goes into an export', asyn
   await page
     .locator('input[type="file"][accept^="image"]')
     .setInputFiles({ name: 'wall.png', mimeType: 'image/png', buffer: png });
-  await expect(page.locator('image')).toBeAttached();
+  await expect(page.getByRole('region', { name: /The wall map/ }).locator('image')).toBeAttached();
   await expect(page.getByRole('button', { name: 'Remove the photograph' })).toBeVisible();
 
   const download = page.waitForEvent('download');
@@ -164,7 +164,7 @@ test('a photograph of a wall stays in the browser and goes into an export', asyn
   expect(text).toContain('data:image/jpeg;base64,');
 
   await page.getByRole('button', { name: 'Remove the photograph' }).click();
-  await expect(page.locator('image')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /The wall map/ }).locator('image')).toHaveCount(0);
 });
 
 test('every mechanism has a scene with switches, and says what cannot be concluded', async ({ page }) => {
@@ -201,6 +201,8 @@ test('a mechanism shows what the readings say about it, apart from the demonstra
 });
 
 test('the new views fit a phone and a tablet and have no accessibility violations', async ({ page }) => {
+  // The guidance above the tool fades from one step to the next; with reduced motion it is still, so nothing is measured mid-fade.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of [320, 1180]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page);

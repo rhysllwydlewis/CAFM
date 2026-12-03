@@ -19,10 +19,14 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('the simple view is shown first, with the full tool kept out of the way', async ({ page }) => {
+test('the guidance is shown first, with a quick check of a room under it and the advanced tool kept out of the way', async ({
+  page,
+}) => {
   await open(page);
-  await expect(page.getByRole('button', { name: 'Simple', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Quick check', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Air carries water' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check a room', exact: true })).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toBeVisible();
   await expect(step(page, 1)).toHaveAttribute('aria-current', 'step');
   await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeHidden();
   // Every picture says it is an illustration.
@@ -42,6 +46,18 @@ test('it moves on by itself, and stops when paused', async ({ page }) => {
   await page.getByRole('button', { name: 'Play' }).click();
   await page.clock.runFor(9100);
   await expect(step(page, 3)).toHaveAttribute('aria-current', 'step');
+});
+
+test('the guidance does not move on while it is out of view', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  await page.getByRole('heading', { name: 'Check a room', exact: true }).scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 3000);
+  // The page reports that it has scrolled out of view on its next frame, which is real time, not the test's clock.
+  await page.waitForTimeout(500);
+  await page.clock.runFor(30000);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(step(page, 1)).toHaveAttribute('aria-current', 'step');
 });
 
 test('Pause holds the pictures still as well as the steps, and Play carries on', async ({ page }) => {
@@ -89,7 +105,7 @@ test('pausing does not redraw a picture, so its animations carry on from where t
   expect(await pinHandle!.evaluate((n) => n.isConnected)).toBe(true);
 });
 
-test('stepping through every picture, and the full tool, logs no errors', async ({ page }) => {
+test('stepping through every picture, and the advanced tool, logs no errors', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => {
@@ -99,7 +115,7 @@ test('stepping through every picture, and the full tool, logs no errors', async 
   });
   await open(page);
   for (let n = 1; n <= 7; n++) await step(page, n).click();
-  await page.getByRole('button', { name: 'Full tool', exact: true }).click();
+  await page.getByRole('button', { name: 'Advanced tool', exact: true }).click();
   expect(problems).toEqual([]);
 });
 
@@ -120,7 +136,7 @@ test('it stops on the last step instead of looping', async ({ page }) => {
   await expect(step(page, 7)).toHaveAttribute('aria-current', 'step');
   await page.clock.runFor(60000);
   await expect(step(page, 7)).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByRole('button', { name: 'Use the full tool' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check a room', exact: true })).toBeVisible();
 });
 
 test('Back, Next, the step markers and the arrow keys all move it', async ({ page }) => {
@@ -141,41 +157,176 @@ test('Back, Next, the step markers and the arrow keys all move it', async ({ pag
   await expect(page.getByRole('status').filter({ hasText: 'step 4 of 7' })).toHaveCount(1);
 });
 
-test('the toggle switches to the full tool and back, and remembers the choice', async ({ page }) => {
+test('the toggle switches to the advanced tool and back, and remembers the choice', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Full tool', exact: true }).click();
+  await page.getByRole('button', { name: 'Advanced tool', exact: true }).click();
   await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Air carries water' })).toHaveCount(0);
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toHaveCount(0);
+  // The guidance stays above whichever tool is open.
+  await expect(page.getByRole('heading', { name: 'Air carries water' })).toBeVisible();
   await page.reload();
   await expect(page.locator('#tool[data-ready="true"]')).toBeAttached();
   await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeVisible();
-  await page.getByRole('button', { name: 'Simple', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Air carries water' })).toBeVisible();
+  await page.getByRole('button', { name: 'Quick check', exact: true }).click();
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toBeVisible();
   await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeHidden();
 });
 
-test('the last step opens the full tool, or starts from an example', async ({ page }) => {
+test('the last step takes you to the quick check, or starts it from an example', async ({ page }) => {
   await open(page);
   await step(page, 7).click();
-  await page.getByRole('button', { name: 'Use the full tool' }).click();
-  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Check a room', exact: true }).click();
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toBeFocused();
 
-  await page.getByRole('button', { name: 'Simple', exact: true }).click();
   await step(page, 7).click();
-  await page.getByRole('button', { name: 'Start from an example' }).click();
-  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start from an example' }).first().click();
   await expect(page.getByRole('note').filter({ hasText: 'Illustrative example' })).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toHaveValue(/\d/);
+  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeHidden();
+});
+
+test('the last step takes you from the advanced tool to the quick check', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Advanced tool', exact: true }).click();
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toHaveCount(0);
+  await step(page, 7).click();
+  await page.getByRole('button', { name: 'Check a room', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Quick check', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toBeFocused();
+  await expect(page.getByRole('toolbar', { name: 'Investigation' })).toBeHidden();
+});
+
+test('the result is announced when it changes, and not on every number typed', async ({ page }) => {
+  await open(page);
+  const status = page.locator('#quick-check [role="status"]');
+  await page.getByRole('spinbutton', { name: 'Room air temperature' }).fill('20');
+  await page.getByRole('spinbutton', { name: 'Room relative humidity' }).fill('60');
+  await expect(status).toHaveText('');
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('8');
+  await expect(status).toHaveText('Condensation');
+  // A different number in the same result changes nothing that is announced.
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('9');
+  await expect(status).toHaveText('Condensation');
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('17');
+  await expect(status).toHaveText('OK');
 });
 
 test('readings someone has entered are not replaced by the example without asking', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Full tool', exact: true }).click();
-  await page.getByRole('spinbutton', { name: 'Air temperature' }).first().fill('19');
+  await page.getByRole('spinbutton', { name: 'Room air temperature' }).fill('19');
   await page.waitForTimeout(600);
-  await page.getByRole('button', { name: 'Simple', exact: true }).click();
   await step(page, 7).click();
-  await page.getByRole('button', { name: 'Start from an example' }).click();
+  await page.getByRole('button', { name: 'Start from an example' }).first().click();
   await expect(page.getByText(/replaces the readings you have entered here/)).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toHaveValue('19');
+});
+
+test('the quick check says whether condensation is likely, and shares its readings with the advanced tool', async ({
+  page,
+}) => {
+  await open(page);
+  const label = page.locator('[data-verdict]');
+  await expect(
+    page.getByText('Enter the room temperature and the room humidity and the surface temperature'),
+  ).toBeVisible();
+  await expect(label).toHaveCount(0);
+  await page.getByRole('spinbutton', { name: 'Room air temperature' }).fill('20');
+  await page.getByRole('spinbutton', { name: 'Room relative humidity' }).fill('60');
+  // Air at 20 °C and 60 % has a dew point of about 12 °C.
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('8');
+  await expect(label).toHaveText('Condensation');
+  await expect(label).toHaveAttribute('data-verdict', 'bad');
+  await expect(page.getByText(/water can form on anything at or below 12\.0 °C/)).toBeVisible();
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('14.5');
+  await expect(label).toHaveText('Condensation risk');
+  await expect(label).toHaveAttribute('data-verdict', 'warn');
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('17');
+  await expect(label).toHaveText('OK');
+  await expect(label).toHaveAttribute('data-verdict', 'ok');
+
+  // What was entered is there in the advanced tool, and a change there shows in the quick check.
+  await page.getByRole('button', { name: 'Advanced tool', exact: true }).click();
+  await expect(page.getByRole('spinbutton', { name: 'Air temperature' }).first()).toHaveValue('20');
+  await page.getByRole('spinbutton', { name: 'Air temperature' }).first().fill('15');
+  await page.getByRole('button', { name: 'Quick check', exact: true }).click();
+  await expect(page.getByRole('spinbutton', { name: 'Room air temperature' })).toHaveValue('15');
+});
+
+test('the quick check shows the coldest surface of an example, and keeps the one chosen while it is typed into', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Start from an example' }).first().click();
+  const surface = page.getByRole('combobox', { name: 'Which surface is it?' });
+  // The cold bedroom's window reveal (10.8 °C) is colder than its main external wall (15.0 °C).
+  await expect(surface).toHaveValue('windowReveal');
+  await expect(page.getByRole('spinbutton', { name: 'Surface temperature' })).toHaveValue('10.8');
+  await expect(page.locator('[data-verdict]')).toHaveText('Condensation');
+  // Typing a warmer number does not hop to another surface part-way through.
+  await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill('20');
+  await expect(surface).toHaveValue('windowReveal');
+  await expect(page.getByRole('spinbutton', { name: 'Surface temperature' })).toHaveValue('20');
+  await expect(page.locator('[data-verdict]')).toHaveText('OK');
+  // Choosing another surface shows its own reading.
+  await surface.selectOption('externalWall');
+  await expect(page.getByRole('spinbutton', { name: 'Surface temperature' })).toHaveValue('15');
+});
+
+for (const width of [320, 768, 1280]) {
+  test(`the quick check has no accessibility violations and fits at ${width}px, whatever it says`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    await page.getByRole('spinbutton', { name: 'Room air temperature' }).fill('20');
+    await page.getByRole('spinbutton', { name: 'Room relative humidity' }).fill('60');
+    for (const [reading, expected] of [
+      ['', 'none'],
+      ['8', 'bad'],
+      ['14.5', 'warn'],
+      ['17', 'ok'],
+      ['19.5', 'ok'],
+    ] as const) {
+      await page.getByRole('spinbutton', { name: 'Surface temperature' }).fill(reading);
+      if (expected === 'none') await expect(page.locator('[data-verdict]')).toHaveCount(0);
+      else await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', expected);
+      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+      expect(results.violations, `${reading || 'no reading'} at ${width}`).toEqual([]);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `${reading || 'no reading'} at ${width}`).toBeLessThanOrEqual(0);
+      // Each label on the bar is inside the bar's own card, with none sitting on another.
+      const boxes = await page.locator('#quick-check [data-row]').evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { l: r.left, r: r.right, t: r.top, b: r.bottom };
+        }),
+      );
+      const card = await page.locator('#quick-check').boundingBox();
+      for (const box of boxes) {
+        expect(box.l).toBeGreaterThanOrEqual(card!.x);
+        expect(box.r).toBeLessThanOrEqual(card!.x + card!.width);
+      }
+      for (const [i, a] of boxes.entries())
+        for (const b of boxes.slice(i + 1)) expect(a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b).toBe(false);
+    }
+  });
+}
+
+test('the quick check says so when an imported investigation has no surface to check', async ({ page }) => {
+  await open(page);
+  await page.getByRole('spinbutton', { name: 'Room air temperature' }).fill('20');
+  await page.getByRole('spinbutton', { name: 'Room relative humidity' }).fill('60');
+  await page.waitForTimeout(700);
+  // The saved record, with its surfaces taken away (the page's own buttons only remove surfaces a person added).
+  await page.evaluate(() => {
+    const key = 'fmstead-moisture-investigation-v1';
+    const record = JSON.parse(localStorage.getItem(key)!);
+    record.surfaces = [];
+    localStorage.setItem(key, JSON.stringify(record));
+  });
+  await page.reload();
+  await expect(page.locator('#tool[data-ready="true"]')).toBeAttached();
+  await expect(page.getByText('There is no surface to check')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Which surface is it?' })).toHaveCount(0);
 });
 
 test('with reduced motion nothing moves by itself and there is no play button', async ({ page }) => {

@@ -1162,8 +1162,8 @@
   {
     "id": "tools-13-moisture-simple-warm",
     "group": "Public tools: Building Moisture Visualiser",
-    "title": "Simple view: warm air holds more",
-    "desc": "The view the page opens on. A switch at the top chooses Simple or Full tool. Each step is one animated picture, a heading and one short line, and the steps move on by themselves with Back, Next, Pause and step markers. This step shows the same water in a jar that grows as the air warms, with the percentage falling; with reduced motion two still jars are shown. Every picture is labelled as an illustration.",
+    "title": "Guidance: warm air holds more",
+    "desc": "The guidance at the top of the page, above the tool. Each step is one animated picture, a heading and one short line, and the steps move on by themselves (only while they are in view) with Back, Next, Pause and step markers. Under it, a Tool switch chooses the Quick check of a room or the Advanced tool. This step shows the same water in a jar that grows as the air warms, with the percentage falling; with reduced motion two still jars are shown. Every picture is labelled as an illustration.",
     "viewport": "tablet",
     "theme": "light",
     "file": "15-moisture-tool.js"
@@ -1171,7 +1171,7 @@
   {
     "id": "tools-14-moisture-simple-cooling",
     "group": "Public tools: Building Moisture Visualiser",
-    "title": "Simple view: cool it and it lets go",
+    "title": "Guidance: cool it and it lets go",
     "desc": "Room air drifting towards a cold glass while its humidity climbs step by step to 100 % at the dew point, and water forms on the glass as beads that grow and run. The numbers are the engine's, for made-up readings.",
     "viewport": "tablet",
     "theme": "light",
@@ -1180,7 +1180,7 @@
   {
     "id": "tools-15-moisture-simple-room",
     "group": "Public tools: Building Moisture Visualiser",
-    "title": "Simple view: cold spots go first",
+    "title": "Guidance: cold spots go first",
     "desc": "A room seen into a corner, with the cold shown as a glow around the external corner and the window and each marked surface labelled from the engine: the corner and window reveal are below the dew point so water can form there, and the internal wall stays dry.",
     "viewport": "tablet",
     "theme": "light",
@@ -1189,8 +1189,8 @@
   {
     "id": "tools-16-moisture-simple-end",
     "group": "Public tools: Building Moisture Visualiser",
-    "title": "Simple view: now try it",
-    "desc": "The last step offers the full tool or an example to start from, over a soft version of the first picture. The Simple and Full tool switch stays at the top, and the choice is remembered in the browser.",
+    "title": "Guidance: now check a room",
+    "desc": "The last step takes you to the quick check below it, or starts it from an example, over a soft version of the first picture. The Quick check and Advanced tool switch sits under the guidance, and the choice is remembered in the browser.",
     "viewport": "tablet",
     "theme": "light",
     "file": "15-moisture-tool.js"
@@ -1198,7 +1198,7 @@
   {
     "id": "tools-17-moisture-simple-air",
     "group": "Public tools: Building Moisture Visualiser",
-    "title": "Simple view: air carries water",
+    "title": "Guidance: air carries water",
     "desc": "The first step: a shaft of window light shows the water vapour that is always in the air, drawn as molecules, with a label.",
     "viewport": "tablet",
     "theme": "light",
@@ -1207,7 +1207,7 @@
   {
     "id": "tools-18-moisture-simple-sources",
     "group": "Public tools: Building Moisture Visualiser",
-    "title": "Simple view: not all damp is condensation",
+    "title": "Guidance: not all damp is condensation",
     "desc": "A leak, rain and the ground each wetting a brick wall in their own way, as three small scenes.",
     "viewport": "tablet",
     "theme": "light",
@@ -1216,8 +1216,17 @@
   {
     "id": "tools-19-moisture-simple-meter",
     "group": "Public tools: Building Moisture Visualiser",
-    "title": "Simple view: a meter compares, it does not count",
+    "title": "Guidance: a meter compares, it does not count",
     "desc": "A hand-held meter reading 78 on a relative scale beside four places on a wall with readings from 26 to 78, and a label that says the number is not a percentage of water.",
+    "viewport": "tablet",
+    "theme": "light",
+    "file": "15-moisture-tool.js"
+  },
+  {
+    "id": "tools-20-moisture-quick-check",
+    "group": "Public tools: Building Moisture Visualiser",
+    "title": "Quick check of a room",
+    "desc": "Under the guidance, a small tool for checking one room: the air temperature and humidity and one surface (chosen from a list) with its temperature. It gives a traffic-light result in plain words (red Condensation, amber Condensation risk, green OK), shows the dew point, the surface and the room air on one bar, and what would change the result. Its readings are the same ones the Advanced tool uses, so nothing is lost when the switch is used.",
     "viewport": "tablet",
     "theme": "light",
     "file": "15-moisture-tool.js"
