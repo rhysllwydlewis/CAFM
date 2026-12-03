@@ -3,7 +3,7 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 
 /**
- * Shared parts of the simple view's illustrations: a safe id for each drawing, the gradients and filters they share, and
+ * Shared parts of the guidance's illustrations: a safe id for each drawing, the gradients and filters they share, and
  * the water molecule that stands for vapour. Colours are the design tokens only; depth comes from layering them with
  * opacity, light and blur, not from new colours.
  */

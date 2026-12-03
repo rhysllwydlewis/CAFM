@@ -12,7 +12,7 @@ const HEIGHT = 244;
 
 /**
  * A jar of air: the outline is the most water it could hold at this temperature, the dashed line is how much it could
- * hold, and the water is the molecules in it. Drawn with the same glass, light and molecules as the simple view, and with
+ * hold, and the water is the molecules in it. Drawn with the same glass, light and molecules as the guidance, and with
  * type big enough to read when three jars sit side by side on a phone.
  */
 function Jar({ title, air, scaleMax, note }: { title: string; air: AirProperties; scaleMax: number; note?: string }) {

@@ -105,7 +105,7 @@ test('pausing does not redraw a picture, so its animations carry on from where t
   expect(await pinHandle!.evaluate((n) => n.isConnected)).toBe(true);
 });
 
-test('stepping through every picture, and the full tool, logs no errors', async ({ page }) => {
+test('stepping through every picture, and the advanced tool, logs no errors', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => {
