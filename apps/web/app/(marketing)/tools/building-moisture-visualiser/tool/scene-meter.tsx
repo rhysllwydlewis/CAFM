@@ -18,7 +18,7 @@ const colourOf = (v: number) => readingColour(v, 26, 78);
 
 /**
  * Step 6: a meter compares, it does not count. A hand-held meter counts up to a reading on a relative scale, and four
- * places on a wall are compared with each other. A label says plainly that the number is not a percentage of water.
+ * places on a wall are compared with each other. The readout and its lights take the same colours as the places on the wall.
  */
 function MeterStepDrawing() {
   const id = useSceneId();
@@ -28,7 +28,7 @@ function MeterStepDrawing() {
   const lit = Math.round((shown / 100) * 10);
 
   return (
-    <Stage label="A hand-held moisture meter counting up to 78 on a relative scale, beside four places on a brick wall with readings of 26, 41, 62 and 78. A label says it is not a percentage of water: the readings compare one place with another.">
+    <Stage label="A hand-held moisture meter counting up to 78 on a relative scale, beside four places on a brick wall reading 26, 41, 62 and 78. The numbers compare one place with another. They are not a percentage of water.">
       <defs>
         <Kit id={id} />
         <pattern id={`${id}-brick`} width="230" height="230" patternUnits="userSpaceOnUse">
@@ -83,28 +83,6 @@ function MeterStepDrawing() {
           </text>
         </g>
       ))}
-      <g transform="translate(650 150)">
-        <rect
-          width="132"
-          height="42"
-          rx="21"
-          style={{ fill: 'var(--graphite-900)', stroke: 'var(--amber-500)' }}
-          strokeWidth="2"
-        />
-        <text x="75" y="35" textAnchor="middle" className={styles.scChip}>
-          % water
-        </text>
-        <line
-          x1="14"
-          y1="36"
-          x2="118"
-          y2="6"
-          style={{ stroke: 'var(--amber-500)' }}
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-      </g>
-
       {/* The meter */}
       <g transform="translate(70 40) rotate(-5 110 190)" filter={`url(#${id}-shadow)`}>
         <rect
@@ -135,11 +113,17 @@ function MeterStepDrawing() {
           strokeWidth="3"
         />
         <ellipse cx="115" cy="86" rx="70" ry="38" fill={`url(#${id}-cold)`} opacity="0.55" />
-        <text x="115" y="104" textAnchor="middle" className={styles.scLcd}>
+        <text
+          x="115"
+          y="104"
+          textAnchor="middle"
+          className={styles.scLcd}
+          style={{ fill: colourOf(shown), color: colourOf(shown) }}
+        >
           {shown}
         </text>
         <text x="115" y="136" textAnchor="middle" className={styles.scLcdSmall}>
-          relative scale
+          relative
         </text>
         <rect x="34" y="34" width="162" height="9" rx="4" style={{ fill: 'var(--graphite-0)', opacity: 0.06 }} />
         {/* A row of lights that fill as the reading climbs. */}
@@ -152,7 +136,7 @@ function MeterStepDrawing() {
             height="26"
             rx="4"
             style={{
-              fill: i < lit ? 'var(--petrol-300)' : 'var(--graphite-900)',
+              fill: i < lit ? colourOf((i + 1) * 10) : 'var(--graphite-900)',
               stroke: 'var(--graphite-950)',
             }}
             strokeWidth="1.5"

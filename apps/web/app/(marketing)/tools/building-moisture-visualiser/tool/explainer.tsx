@@ -109,7 +109,6 @@ export function Explainer({ onCheck, onExample }: { onCheck: () => void; onExamp
         <p className={styles.simpleCount} aria-hidden="true">
           {step + 1} of {last + 1}
         </p>
-        <span className={styles.simpleTag}>AI-generated illustration, not a real building</span>
       </div>
 
       <div className={styles.simpleStageWrap} key={step}>
@@ -127,8 +126,7 @@ export function Explainer({ onCheck, onExample }: { onCheck: () => void; onExamp
               <AirScene label={false} cover />
             </div>
             <div className={styles.simpleEnd}>
-              <h3 className={styles.simpleTitle}>Now check a room</h3>
-              <p className={styles.simpleLine}>Take three readings below, or start from an example.</p>
+              <h3 className={styles.simpleTitle}>Try a room</h3>
               <div className={styles.buttonRow}>
                 <button type="button" className="btn primary lg" onClick={onCheck}>
                   Check a room
@@ -183,11 +181,6 @@ export function Explainer({ onCheck, onExample }: { onCheck: () => void; onExamp
           </button>
         )}
       </div>
-      {reduced && (
-        <p className={styles.fieldHint}>
-          Your device asks for less motion, so the pictures are still and nothing moves on by itself. Use Next and Back.
-        </p>
-      )}
       <p className={styles.srOnly} role="status" aria-live="polite">
         {announce}
       </p>

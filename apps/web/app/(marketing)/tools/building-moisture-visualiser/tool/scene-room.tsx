@@ -7,36 +7,19 @@ import styles from '../tool.module.css';
 
 type Pt = readonly [number, number];
 
-function Card({
-  id,
-  x,
-  y,
-  temp,
-  line,
-  ok,
-}: {
-  id: string;
-  x: number;
-  y: number;
-  temp: number;
-  line: string;
-  ok: boolean;
-}) {
+function Card({ id, x, y, temp, ok }: { id: string; x: number; y: number; temp: number; ok: boolean }) {
   return (
     <g transform={`translate(${x} ${y})`} filter={`url(#${id}-shadow)`}>
       <rect
-        width="256"
-        height="86"
-        rx="16"
+        width="150"
+        height="52"
+        rx="14"
         style={{ fill: 'var(--graphite-900)', fillOpacity: 0.94, stroke: ok ? 'var(--green-500)' : 'var(--red-500)' }}
         strokeWidth="1.8"
       />
-      <circle cx="22" cy="40" r="7" style={{ fill: ok ? 'var(--green-500)' : 'var(--red-500)' }} />
-      <text x="40" y="38" className={styles.scBig}>
+      <circle cx="22" cy="26" r="7" style={{ fill: ok ? 'var(--green-500)' : 'var(--red-500)' }} />
+      <text x="40" y="36" className={styles.scBig}>
         {fixed(temp, 1)} °C
-      </text>
-      <text x="40" y="68" className={styles.scSmall}>
-        {line}
       </text>
     </g>
   );
@@ -163,9 +146,9 @@ function RoomStepDrawing() {
       <Pin at={cornerPin} />
       <Pin at={sillPin} />
       <Pin at={wallPin} />
-      <Card id={id} x={296} y={336} temp={corner.temperature} line="Below dew point" ok={false} />
-      <Card id={id} x={20} y={336} temp={reveal.temperature} line="Below dew point" ok={false} />
-      <Card id={id} x={524} y={28} temp={inner.temperature} line="Above dew point" ok />
+      <Card id={id} x={345} y={336} temp={corner.temperature} ok={false} />
+      <Card id={id} x={75} y={336} temp={reveal.temperature} ok={false} />
+      <Card id={id} x={565} y={56} temp={inner.temperature} ok />
     </Stage>
   );
 }

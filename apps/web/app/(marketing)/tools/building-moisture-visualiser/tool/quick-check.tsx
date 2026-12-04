@@ -41,37 +41,39 @@ export function QuickCheck({
   const derivedSurface = surface ? derived.surfaces.find((s) => s.surface.id === surface.id) : undefined;
   const analysis = derivedSurface?.analysis.status === 'ok' ? derivedSurface.analysis.value : null;
 
-  const missing: string[] = [];
-  if (investigation.inside.temperature === null) missing.push('the room temperature');
-  if (investigation.inside.humidity === null) missing.push('the room humidity');
-  if (surface && surface.temperature === null) missing.push('the surface temperature');
+  const missing =
+    investigation.inside.temperature === null ||
+    investigation.inside.humidity === null ||
+    (surface !== null && surface.temperature === null);
   const nothingToCheck = surface === null;
 
   const usable = (...values: number[]) => values.every((v) => Number.isFinite(v));
+  const put = (value: number) => `${fixed(value, 1)} °C`;
+  // One plain line: where the surface is against the dew point, and what would put it right.
   const verdict =
     air && analysis && surface
       ? analysis.belowDewPoint
         ? {
             state: 'bad' as const,
             title: 'Condensation',
-            text: `At ${fixed(air.dryBulb, 1)} °C and ${fixed(air.relativeHumidity, 0)} % humidity, water can form on anything at or below ${fixed(air.dewPoint, 1)} °C (its dew point). The ${surface.label.toLowerCase()} is ${fixed(analysis.surfaceTemperature, 1)} °C, ${analysis.marginToDewPoint === 0 ? 'right at that point' : `${fixed(Math.abs(analysis.marginToDewPoint), 1)} °C below it`}.`,
+            text: `${surface.label} ${put(analysis.surfaceTemperature)}, dew point ${put(air.dewPoint)}.`,
             ways: usable(analysis.minimumTemperatureToAvoidCondensation, analysis.maximumRoomRHToAvoidCondensation)
-              ? `Keep it above ${fixed(analysis.minimumTemperatureToAvoidCondensation, 1)} °C, or keep the room under ${fixed(analysis.maximumRoomRHToAvoidCondensation, 0)} % humidity at this temperature.`
+              ? `Needs ${put(analysis.minimumTemperatureToAvoidCondensation)} or more, or room humidity under ${fixed(analysis.maximumRoomRHToAvoidCondensation, 0)} %.`
               : null,
           }
         : analysis.atOrAboveThreshold
           ? {
               state: 'warn' as const,
               title: 'Condensation risk',
-              text: `The ${surface.label.toLowerCase()} is ${fixed(analysis.surfaceTemperature, 1)} °C, only ${fixed(analysis.marginToDewPoint, 1)} °C above the dew point (${fixed(air.dewPoint, 1)} °C). The air against it is ${fixed(analysis.surfaceRelativeHumidity, 0)} % humid, at or above the ${fixed(analysis.threshold, 0)} % level used to screen for mould. That is a warning, not proof that mould is growing.`,
+              text: `${surface.label} ${put(analysis.surfaceTemperature)}, dew point ${put(air.dewPoint)}. ${fixed(analysis.surfaceRelativeHumidity, 0)} % humidity at the surface.`,
               ways: usable(analysis.minimumTemperatureForThreshold, analysis.maximumRoomRHForThreshold)
-                ? `Keep it above ${fixed(analysis.minimumTemperatureForThreshold, 1)} °C, or keep the room under ${fixed(analysis.maximumRoomRHForThreshold, 0)} % humidity at this temperature.`
+                ? `Needs ${put(analysis.minimumTemperatureForThreshold)} or more, or room humidity under ${fixed(analysis.maximumRoomRHForThreshold, 0)} %.`
                 : null,
             }
           : {
               state: 'ok' as const,
               title: 'OK',
-              text: `The ${surface.label.toLowerCase()} is ${fixed(analysis.surfaceTemperature, 1)} °C, ${fixed(analysis.marginToDewPoint, 1)} °C above the dew point (${fixed(air.dewPoint, 1)} °C). The air against it is ${fixed(analysis.surfaceRelativeHumidity, 0)} % humid, under the ${fixed(analysis.threshold, 0)} % screening level. This is one moment: it can change with the weather, the heating and how the room is used.`,
+              text: `${surface.label} ${put(analysis.surfaceTemperature)}, dew point ${put(air.dewPoint)}.`,
               ways: null,
             }
       : null;
@@ -109,10 +111,6 @@ export function QuickCheck({
     <section className={styles.quick} id="quick-check" aria-labelledby={titleId}>
       <div className={styles.quickHead}>
         <h2 id={titleId}>Check a room</h2>
-        <p>
-          Three readings show whether condensation is likely on a cold surface. Use a thermometer and hygrometer in the
-          room, and a surface thermometer on the coldest place you can find.
-        </p>
         <div className={styles.buttonRow}>
           <button type="button" className="btn" onClick={onExample}>
             Start from an example
@@ -123,7 +121,7 @@ export function QuickCheck({
       <div className={styles.quickGrid}>
         <div className={styles.quickInputs}>
           <NumField
-            label="Room air temperature"
+            label="Room temperature"
             unit="°C"
             value={investigation.inside.temperature}
             min={-40}
@@ -136,7 +134,7 @@ export function QuickCheck({
           />
           {entered ? (
             <NumField
-              label="Room relative humidity"
+              label="Room humidity"
               unit="%"
               value={investigation.inside.humidity}
               min={0}
@@ -149,16 +147,16 @@ export function QuickCheck({
             />
           ) : (
             <p className={styles.fieldHint}>
-              The room humidity was entered in another unit in the advanced tool.{' '}
+              Humidity is set in another unit.{' '}
               <button type="button" className={styles.linkButton} onClick={onAdvanced}>
-                Open the advanced tool to change it
+                Open the advanced tool
               </button>
             </p>
           )}
           {surface && (
             <>
               <div className={styles.field}>
-                <label htmlFor={selectId}>Which surface is it?</label>
+                <label htmlFor={selectId}>Surface</label>
                 <select id={selectId} value={surface.id} onChange={(e) => setChosen(e.target.value)}>
                   {surfaces.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -213,11 +211,7 @@ export function QuickCheck({
                   {verdict.title}
                 </p>
                 <p>{verdict.text}</p>
-                {verdict.ways && (
-                  <p>
-                    <strong>What would change it:</strong> {verdict.ways}
-                  </p>
-                )}
+                {verdict.ways && <p>{verdict.ways}</p>}
               </div>
               <div className={styles.gauge} aria-hidden="true">
                 <div className={styles.gaugeTrack} style={{ background: zones }} />
@@ -229,35 +223,12 @@ export function QuickCheck({
                   </div>
                 ))}
               </div>
-              <div className={styles.gaugeKey} aria-hidden="true">
-                <p>
-                  <span data-mark="surface">Surface</span>
-                  <span data-mark="dew">Dew point</span>
-                  <span data-mark="room">Room air</span>
-                </p>
-                <p>
-                  <span data-zone="bad">Condensation</span>
-                  <span data-zone="warn">Risk</span>
-                  <span data-zone="ok">OK</span>
-                </p>
-              </div>
             </>
           ) : (
             <p className={styles.quickEmpty}>
-              {nothingToCheck
-                ? 'There is no surface to check. Add one in the advanced tool.'
-                : missing.length
-                  ? `Enter ${missing.join(' and ')} to see the result.`
-                  : 'The readings entered cannot be used. See the message above.'}
+              {nothingToCheck ? 'No surface to check.' : missing ? 'Enter the three readings.' : 'Check the readings.'}
             </p>
           )}
-          <p className={styles.fieldHint}>
-            Condensation is only one cause of damp. A leak, rain, the ground or a wall that is wet inside need other
-            checks.{' '}
-            <button type="button" className={styles.linkButton} onClick={onAdvanced}>
-              The advanced tool has meter readings, wall maps, logger data and reports.
-            </button>
-          </p>
         </div>
       </div>
     </section>

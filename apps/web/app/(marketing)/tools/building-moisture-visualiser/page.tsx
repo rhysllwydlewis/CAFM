@@ -42,23 +42,23 @@ export function generateMetadata(): Metadata {
 const FAQ: Array<[string, string]> = [
   [
     'What is the dew point, and why does it matter in a damp investigation?',
-    'The dew point is the temperature at which air, cooled without gaining or losing water, becomes saturated. A surface at or below the dew point of the room air can have condensation form on it. Comparing measured surface temperatures with the dew point of the room air is the first check in a surface condensation investigation. It describes the moment of the readings, not how often it happens.',
+    'The dew point is the temperature at which air becomes saturated if it is cooled without gaining or losing water. A surface at or below the dew point of the room air can get condensation on it, so comparing surface temperatures with the dew point is the first check. It describes the moment of the readings, not how often it happens.',
   ],
   [
     'Does a higher relative humidity mean more water in the air?',
-    'Not necessarily. Relative humidity compares the water in the air with the most the air could hold at its own temperature. Warm air can hold much more than cold air. Cold outside air at 90 % relative humidity usually holds less water, per cubic metre, than warm room air at 65 %. That is why bringing in cold, damp-feeling air can still dry a room, and why heating cold air without adding water lowers its relative humidity.',
+    'Not always. Relative humidity compares the water in the air with the most it could hold at its own temperature, and warm air holds much more than cold. Cold outside air at 90 % usually holds less water than warm room air at 65 %. Heating cold air without adding water lowers its relative humidity.',
   ],
   [
     'Is 80 % surface relative humidity the point where mould grows?',
-    'No. Around 80 % sustained surface relative humidity is a common screening level for mould risk, and it is the level BS EN ISO 13788 uses to set the critical surface temperature factor. It is not a universal biological threshold and it does not show that mould is growing. Growth depends on how long conditions last, the temperature, the surface and what is on it. The visualiser lets you change the screening level.',
+    'No. About 80 % sustained is a common screening level for mould risk, and the level BS EN ISO 13788 uses for the critical surface temperature factor. It does not show mould is growing, which also depends on how long conditions last, the temperature and the surface. You can change the level in the tool.',
   ],
   [
     'Why can one room have both a dry wall and a damp corner?',
-    'The air in a room is one body of air with one dew point, but each surface has its own temperature. A cold corner or window reveal can be well below the dew point while the main wall is comfortably above it. The surface temperature factor compares a surface with the room and the outside, to show how well that point keeps its inside face warm. A cold spot is not proof of a thermal bridge on its own.',
+    'The room air has one dew point, but each surface has its own temperature. A cold corner or window reveal can be well below the dew point while the main wall is comfortably above it. A cold spot is not proof of a thermal bridge on its own.',
   ],
   [
     'Is my data sent anywhere?',
-    'No. The calculations run in your browser. What you enter is kept in this browser’s local storage so you can come back to it, and it is never uploaded. You can export an investigation to a file and import it again, and clear everything with one button.',
+    'No. The calculations run in your browser. What you enter is kept in this browser’s local storage and is never uploaded. You can export an investigation to a file, import it again, and clear everything with one button.',
   ],
 ];
 
@@ -105,9 +105,8 @@ export default function BuildingMoistureVisualiserPage() {
           <div className={styles.hero}>
             <h1>Building Moisture Visualiser</h1>
             <p>
-              Enter the readings from your instruments and see what they mean: the dew point, what each surface is
-              doing, how relative humidity differs from the water in the air, and what a change would do. Built for a
-              surveyor to turn a tablet towards a client. Free, with no sign-up, and everything stays in your browser.
+              Enter your readings and see the dew point, which surfaces are at risk and what a change would do. Free,
+              and nothing leaves your browser.
             </p>
           </div>
           <div className={styles.toolWrap}>
@@ -117,41 +116,32 @@ export default function BuildingMoistureVisualiserPage() {
           <section className={styles.content} aria-labelledby="how-title">
             <h2 id="how-title">How the calculations work</h2>
             <p>
-              Every number comes from published equations, calculated in your browser. No generative model does any
-              arithmetic, so the same readings always give the same answers.
+              The numbers come from published equations, worked out in your browser. The same readings always give the
+              same answers.
             </p>
             <ul className={styles.referenceList}>
               <li>
-                Saturation vapour pressure, humidity ratio, wet-bulb temperature, enthalpy and specific volume follow
-                the ASHRAE Handbook, Fundamentals, chapter 1 (Psychrometrics), which uses the Hyland and Wexler
-                equations. They use the same equations as the open-source PsychroLib, and the results were checked
-                against it. The tool treats moist air as an ideal gas mixture, leaves out the small enhancement factor,
-                and always gives relative humidity against liquid water, as hygrometers read it.
+                Air properties follow the ASHRAE Handbook, Fundamentals, chapter 1 (Hyland and Wexler), and were checked
+                against PsychroLib. Relative humidity is against liquid water, as hygrometers read it.
               </li>
               <li>
-                Surface relative humidity is the room air’s vapour pressure divided by the saturation pressure at the
-                surface temperature. This is the screening approach of BS EN ISO 13788, which also defines the
-                temperature factor at the internal surface (fRsi).
+                Surface humidity is the room air’s vapour pressure over the saturation pressure at the surface
+                temperature. This is the screening method in BS EN ISO 13788, which also defines the temperature factor
+                (fRsi).
               </li>
               <li>
-                Internal moisture excess is the difference in water vapour content between inside and outside air. BS EN
-                ISO 13788 uses monthly mean values of it to set humidity classes, and BS 5250 (management of moisture in
-                buildings) builds on that; a single reading is only a snapshot.
+                Moisture excess is the difference in water vapour between inside and outside air. BS EN ISO 13788 and BS
+                5250 use monthly means; one reading is a snapshot.
               </li>
-              <li>
-                Atmospheric pressure is taken as standard (1,013.25 hPa) unless you enter one, and the page says which
-                it used.
-              </li>
+              <li>Pressure is 1,013.25 hPa unless you enter one.</li>
             </ul>
-            <p>Check the current edition and scope of each standard before relying on it in a report.</p>
+            <p>Check the current edition of each standard before relying on it in a report.</p>
 
-            <h2>What this tool does not do</h2>
+            <h2>What it does not do</h2>
             <p>
-              It does not model heat flow, air movement or moisture movement through materials, and it does not predict
-              a condensation rate. The animated particles, droplets and arrows illustrate the physics and are labelled
-              as illustrative; the colours, numbers and which surfaces are below the dew point are calculated from your
-              readings. A surface at a low temperature does not by itself prove a thermal bridge, and no result here is
-              a diagnosis.
+              It does not model heat flow, air movement or moisture moving through materials, and it does not predict
+              how much condensation forms. The moving particles and droplets are illustrations. A cold surface does not
+              prove a thermal bridge, and no result here is a diagnosis.
             </p>
 
             <h2>Questions</h2>
@@ -164,9 +154,8 @@ export default function BuildingMoistureVisualiserPage() {
 
             <h2>From the makers of FM Stead</h2>
             <p>
-              FM Stead is facilities management software for UK estates teams, covering helpdesk, work orders, planned
-              maintenance, assets and compliance in one place. <Link href="/">Find out more</Link>. This tool is free to
-              use whether or not you have an account.
+              FM Stead is facilities management software for UK estates teams. <Link href="/">Find out more</Link>. This
+              tool is free with or without an account.
             </p>
           </section>
         </main>
