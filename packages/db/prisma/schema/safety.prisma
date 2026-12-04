@@ -1,0 +1,66 @@
+/// A risk assessment and method statement (RAMS) for a kind of work: who will do it, how, and what could go wrong.
+/// The content lives in versions. Each change is a new version that is submitted, then approved or sent back, so a
+/// job always points at exactly what was approved.
+model Rams {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  tenantId        String        @map("tenant_id") @db.Uuid
+  number          String
+  title           String
+  /// The contractor company that wrote it. Null for the organisation's own.
+  contractorId    String?       @map("contractor_id") @db.Uuid
+  /// Where the work is done. Null when it covers any site.
+  locationId      String?       @map("location_id") @db.Uuid
+  /// The newest version's number, and the newest approved one (null until one is approved).
+  latestVersion   Int           @default(1) @map("latest_version")
+  approvedVersion Int?          @map("approved_version")
+  /// draft, submitted, approved, rejected or retired. This follows the newest version, except that an approved
+  /// version stays "approved" while a newer one is being drafted or reviewed.
+  status          String        @default("draft")
+  createdById     String?       @map("created_by_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant          Tenant        @relation(fields: [tenantId], references: [id])
+  contractor      Contractor?   @relation(fields: [tenantId, contractorId], references: [tenantId, id])
+  location        Location?     @relation(fields: [tenantId, locationId], references: [tenantId, id])
+  versions        RamsVersion[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([tenantId, contractorId])
+  @@map("rams")
+}
+
+/// One version of a RAMS. Only a draft can be edited.
+model RamsVersion {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  ramsId        String    @map("rams_id") @db.Uuid
+  version       Int
+  /// What the work is, in a few sentences.
+  activity      String
+  /// The hazards: [{ hazard, risk (low, medium or high), controls }].
+  hazards       Json
+  /// The method statement, one step per entry, in order.
+  methodSteps   String[]  @map("method_steps")
+  /// Protective equipment needed.
+  ppe           String[]
+  emergency     String?
+  /// The approval lapses after this date, so the RAMS is reviewed again.
+  validUntil    DateTime? @map("valid_until") @db.Date
+  /// draft, submitted, approved, rejected or superseded.
+  status        String    @default("draft")
+  submittedById String?   @map("submitted_by_id") @db.Uuid
+  submittedAt   DateTime? @map("submitted_at") @db.Timestamptz(3)
+  decidedById   String?   @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(3)
+  decisionNote  String?   @map("decision_note")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+  rams          Rams      @relation(fields: [tenantId, ramsId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, ramsId, version])
+  @@map("rams_version")
+}
