@@ -112,6 +112,11 @@ async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = 
     });
     if (!document) throw missingContractor();
   } else if (parent.type === 'portalDocument') {
+    // Staff acceptance runs under the contractors lock, so take it too before reading the flag: a file can't
+    // slip in after the document has been accepted.
+    if (writing) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'contractors:' + auth.membership!.tenantId}))`;
+    }
     // Only the people of the company the document is for, and only until staff have accepted it.
     const link = await tx.contractorUser.findFirst({
       where: { tenantId: auth.membership!.tenantId, membershipId: auth.membership!.id },

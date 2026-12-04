@@ -146,6 +146,7 @@ export default async function ContractorPortalPage({
                 <li key={request.id}>
                   {request.label}
                   {request.dueOn ? <span className="sm muted"> · needed by {request.dueOn}</span> : null}
+                  {request.note ? <p className="sm muted">{request.note}</p> : null}
                 </li>
               ))}
             </ul>
