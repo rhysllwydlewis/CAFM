@@ -62,6 +62,40 @@ test('declining asks for a reason first', async ({ page }) => {
   await assertAccessible(page);
 });
 
+test('a contractor sends a certificate, and staff must accept it before it counts', async ({ page }) => {
+  await signInAs(page, 'contractor');
+  await page.goto('/app/contractor-portal');
+  const form = page.getByRole('form', { name: 'Send a certificate' });
+  await form.getByLabel('Kind').selectOption({ label: 'NAPIT registration' });
+  await form.getByLabel('Reference or number').fill('E2E-NAPIT-1');
+  await form.getByLabel('Runs out on').fill('2031-06-30');
+  await assertAccessible(page);
+  await form.getByLabel(/Scan or photo/).setInputFiles({
+    name: 'napit.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n'),
+  });
+  await form.getByRole('button', { name: 'Send certificate' }).click();
+  await expect(page.getByText(/will check it before it counts/)).toBeVisible();
+  const waiting = page.getByRole('list', { name: 'Certificates waiting to be checked' });
+  await expect(waiting.getByText(/NAPIT registration/).first()).toBeVisible();
+
+  await signInAs(page, 'manager');
+  await page.goto('/app/contractors');
+  await page
+    .getByRole('link', { name: /Sparks Electrical/ })
+    .first()
+    .click();
+  // Each width sends its own, so the one to open is whichever is still waiting.
+  const pending = page.getByRole('listitem').filter({ hasText: 'Sent by the contractor, to check' }).first();
+  await expect(pending).toBeVisible();
+  await pending.getByRole('link').click();
+  await expect(page.getByText(/doesn’t count towards what they must hold/)).toBeVisible();
+  await assertAccessible(page);
+  await page.getByRole('button', { name: 'Accept document' }).click();
+  await expect(page.getByText(/doesn’t count towards what they must hold/)).toHaveCount(0);
+});
+
 test('staff who aren’t contractors are told the portal isn’t for them', async ({ page }) => {
   await signInAs(page, 'manager');
   await page.goto('/app/contractor-portal');
