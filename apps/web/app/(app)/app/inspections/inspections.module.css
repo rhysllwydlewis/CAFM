@@ -115,6 +115,10 @@
   color: var(--success-text);
 }
 
+.stopCard[data-state='issue'] svg {
+  color: var(--danger-text);
+}
+
 .stopName {
   flex: 1;
   min-width: 0;
