@@ -143,10 +143,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Fixed
 
-- Phone building rounds: a stop with a problem now shows a warning in red rather than the green of a clean stop, and a note on any stop shows on its card.
-
-### Fixed
-
+- Phone building rounds: a stop with a problem now shows a red warning rather than the green of a clean stop, and a note on any stop shows on its card.
 - Building round walks: the screen now waits for the refreshed list of stops before it lets you record the next stop or finish the walk, so a quick second stop is no longer recorded against the wrong stop.
 - A locked account now takes as long to refuse a sign-in as any other wrong password, so the time taken no longer shows which accounts exist and are locked. Nothing changes in what people see.
 - Phone app: the QR scanner can now use the camera. The site was telling the browser to keep the camera off for everyone, so the scan screen only ever offered typing the number.
