@@ -197,5 +197,96 @@ export async function seedContractors(db: PrismaClient): Promise<void> {
     const contractorId = seedId(`contractor:${slug}:sparks`);
     await tx.contractorUser.deleteMany({ where: { tenantId, membershipId } });
     await tx.contractorUser.create({ data: { tenantId, contractorId, membershipId } });
+
+    // Jobs sent to Sparks, so Cara has something to accept in the contractor portal.
+    const desk = seedId(`membership:${slug}:helpdesk`);
+    const jobs = [
+      {
+        number: 'WO-10420',
+        title: 'UPS battery alarm in the comms room',
+        description: 'The UPS is alarming for a failed battery module. Test and replace the module.',
+        status: 'assigned',
+        priority: 1,
+        location: 'CDF-PLANT',
+        age: 20,
+        nteMinor: 60_000,
+      },
+      {
+        number: 'WO-10421',
+        title: 'Install RCD protection on distribution board 3',
+        description: 'Fit RCD protection to the circuits flagged C2 on the last electrical inspection.',
+        status: 'assigned',
+        priority: 2,
+        location: 'CDF',
+        age: 60,
+        nteMinor: null,
+      },
+      {
+        number: 'WO-10422',
+        title: 'Replace emergency light on stair 3',
+        description: 'The emergency light on stair 3 fails its monthly test. Replace the unit.',
+        status: 'assigned',
+        priority: 3,
+        location: 'CDF',
+        age: 240,
+        nteMinor: 25_000,
+      },
+      {
+        number: 'WO-10423',
+        title: 'Rewire socket circuit in the print room',
+        description: 'Two sockets trip the circuit. Trace and repair the fault.',
+        status: 'on_site',
+        priority: 3,
+        location: 'BRS',
+        age: 900,
+        nteMinor: null,
+      },
+    ] as const;
+    for (const job of jobs) {
+      const id = seedId('work-order:demo-estates:' + job.number);
+      const createdAt = new Date(now.getTime() - job.age * 60_000);
+      const at = (minutes: number) => new Date(createdAt.getTime() + minutes * 60_000);
+      const data = {
+        tenantId,
+        number: job.number,
+        title: job.title,
+        description: job.description,
+        status: job.status,
+        locationId: seedId(`location:${slug}:${job.location}`),
+        contractorId,
+        createdById: desk,
+        impact: job.priority <= 2 ? 1 : 2,
+        urgency: job.priority <= 2 ? 1 : 2,
+        priority: job.priority,
+        responseDueAt: at(job.priority === 1 ? 40 : 240),
+        attendDueAt: at(job.priority === 1 ? 120 : 480),
+        fixDueAt: at(job.priority <= 2 ? 480 : 1440),
+        firstResponseAt: at(10),
+        attendedAt: job.status === 'on_site' ? at(120) : null,
+        nteMinor: job.nteMinor,
+        submissionKey: 'demo:' + job.number,
+        submissionHash: 'demo-seed',
+        createdAt,
+      };
+      await tx.workOrder.upsert({
+        where: { id },
+        update: { contractorId, status: job.status },
+        create: {
+          id,
+          ...data,
+          entries: {
+            create: [
+              { kind: 'status', body: 'Work order raised', authorId: desk, createdAt },
+              {
+                kind: 'assignment',
+                body: 'Sent to Sparks Electrical Ltd (contractor)',
+                authorId: desk,
+                createdAt: at(10),
+              },
+            ],
+          },
+        },
+      });
+    }
   });
 }
