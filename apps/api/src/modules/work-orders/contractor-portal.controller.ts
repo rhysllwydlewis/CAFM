@@ -7,13 +7,19 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Req,
+  UploadedFile,
   UnprocessableEntityException,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import { PPM_TIME_ZONE, recordPpmDone, withTenant, type Tx } from '@fmstead/db';
 import {
+  CONTRACTOR_DOCUMENT_TYPES,
+  contractorDocumentSchema,
   contractorStatusSchema,
   declineJobSchema,
   documentStatus,
@@ -24,6 +30,7 @@ import {
   WORK_ORDER_UNASSIGNABLE,
   workOrderNextStatuses,
   type PortalJob,
+  type ContractorDocumentType,
   type PortalOverview,
   type WorkOrderPauseReason,
   type WorkOrderStatus,
@@ -38,6 +45,8 @@ import {
   TenantGuard,
 } from '../../core/auth.guards';
 import { PrismaService } from '../../core/prisma.service';
+import { type Upload, uploadOptions } from '../attachments/attachment-file';
+import { AttachmentsService } from '../attachments/attachments.service';
 import { parse } from '../../core/validation';
 import type { AuthContext } from '../../core/session';
 import { syncRequest } from './request-sync';
@@ -52,6 +61,9 @@ const CLOSED: readonly WorkOrderStatus[] = ['closed', 'cancelled'];
 const ACTIVE_STATUSES: readonly WorkOrderStatus[] = ['assigned', 'accepted', 'travelling', 'on_site', 'paused'];
 const FINISHED_STATUSES: readonly WorkOrderStatus[] = ['completed', 'verified', 'closed'];
 const FINISHED_LISTED = 50;
+/** How many certificates a company may have waiting for staff at once, and in all. */
+const PENDING_DOCUMENT_LIMIT = 20;
+const DOCUMENT_LIMIT = 100;
 
 /** The company the signed-in contractor works for. Anyone who isn't tied to a company is refused. */
 async function myCompany(tx: Tx, auth: AuthContext) {
@@ -138,7 +150,10 @@ function portalJob(job: JobRow, site: SiteInfo | undefined): PortalJob | null {
 @UseGuards(SessionGuard, TenantGuard, PermissionGuard)
 @RequireFeature('contractors')
 export class ContractorPortalController {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly files: AttachmentsService,
+  ) {}
 
   @Get()
   @RequirePermission('work_orders.read')
@@ -173,9 +188,25 @@ export class ContractorPortalController {
       counts.completed = finishedCount;
       counts.inProgress = jobs.filter((job) => job.status === 'travelling' || job.status === 'on_site').length;
       const today = localDate(new Date(), PPM_TIME_ZONE);
-      const documents = await tx.contractorDocument.findMany({
+      const everything = await tx.contractorDocument.findMany({
         where: { tenantId, contractorId: company.id },
         orderBy: [{ expiresOn: 'asc' }, { id: 'asc' }],
+      });
+      // A certificate sent from here counts once staff accept it, so until then it is listed apart.
+      const documents = everything.filter((document) => !document.pendingCheck);
+      const waiting = everything.filter((document) => document.pendingCheck);
+      const scans = waiting.length
+        ? await tx.recordAttachment.groupBy({
+            by: ['contractorDocumentId'],
+            where: { tenantId, contractorDocumentId: { in: waiting.map(({ id }) => id) } },
+            _count: { _all: true },
+          })
+        : [];
+      const scanCount = new Map(scans.map((entry) => [entry.contractorDocumentId, entry._count._all]));
+      const asked = await tx.contractorDocumentRequest.findMany({
+        where: { tenantId, contractorId: company.id, fulfilledAt: null },
+        orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }],
+        take: 20,
       });
       // The newest document of each kind is the one that counts, so a renewal hides the old certificate.
       const latest = new Map<string, (typeof documents)[number]>();
@@ -197,8 +228,96 @@ export class ContractorPortalController {
         counts,
         jobs,
         notices,
+        submitted: waiting.map((document) => ({
+          id: document.id,
+          label: document.label,
+          expiresOn: document.expiresOn?.toISOString().slice(0, 10) ?? null,
+          fileCount: scanCount.get(document.id) ?? 0,
+          submittedAt: document.createdAt.toISOString(),
+        })),
+        requests: asked.map((request) => ({
+          id: request.id,
+          typeKey: request.typeKey,
+          label: request.label,
+          note: request.note,
+          dueOn: request.dueOn?.toISOString().slice(0, 10) ?? null,
+        })),
       };
     });
+  }
+
+  /**
+   * Sends staff a certificate to check: its details first, then the scan with `PUT documents/:id/attachments`. It
+   * counts towards what the company must hold only once staff accept it, so a typed date can't lift a suspension.
+   */
+  @Post('documents')
+  @RequirePermission('work_orders.close')
+  addDocument(@Req() req: Request, @Body() body: unknown) {
+    const input = parse(contractorDocumentSchema, body);
+    return withWorkOrderWrite(this.db, req.auth!, 'work_orders.close', async (tx, auth) => {
+      const { tenantId, id: memberId } = auth.membership!;
+      const company = await myCompany(tx, auth);
+      if (company.status === 'inactive') {
+        throw new UnprocessableEntityException('Your company is inactive, so it can’t send documents.');
+      }
+      const held = await tx.contractorDocument.groupBy({
+        by: ['pendingCheck'],
+        where: { tenantId, contractorId: company.id },
+        _count: { _all: true },
+      });
+      const waiting = held.find((entry) => entry.pendingCheck)?._count._all ?? 0;
+      if (waiting >= PENDING_DOCUMENT_LIMIT) {
+        throw new UnprocessableEntityException(
+          'You have several documents waiting to be checked. Wait for them first.',
+        );
+      }
+      if (held.reduce((sum, entry) => sum + entry._count._all, 0) >= DOCUMENT_LIMIT) {
+        throw new UnprocessableEntityException('A contractor can have up to 100 documents.');
+      }
+      const label =
+        input.typeKey === 'other'
+          ? (input.label ?? 'Document')
+          : CONTRACTOR_DOCUMENT_TYPES[input.typeKey as ContractorDocumentType].label;
+      const day = (value: string | null | undefined) => (value ? new Date(`${value}T00:00:00Z`) : null);
+      const row = await tx.contractorDocument.create({
+        data: {
+          tenantId,
+          contractorId: company.id,
+          typeKey: input.typeKey,
+          label,
+          reference: input.reference,
+          // The cover is for staff to record when they accept it, so a contractor's own figure is ignored.
+          coverMinor: null,
+          issuedOn: day(input.issuedOn),
+          expiresOn: day(input.expiresOn),
+          notes: input.notes,
+          pendingCheck: true,
+          createdById: memberId,
+        },
+        select: { id: true, label: true },
+      });
+      await notifyDocument(tx, tenantId, company, row);
+      await audit(
+        tx,
+        auth,
+        {
+          action: 'contractor.document_submit',
+          entityType: 'contractor',
+          entityId: company.id,
+          changes: { documentId: row.id, type: input.typeKey, expiresOn: input.expiresOn ?? null, via: 'portal' },
+        },
+        req.ip,
+      );
+      return { id: row.id, label: row.label };
+    });
+  }
+
+  /** The scan of a certificate the company has sent and staff have not accepted yet. */
+  @Put('documents/:documentId/attachments')
+  @RequirePermission('work_orders.close')
+  @UseInterceptors(FileInterceptor('file', uploadOptions))
+  upload(@Req() req: Request, @Param('documentId', ParseUUIDPipe) id: string, @UploadedFile() file?: Upload) {
+    return this.files.upload(req, { type: 'portalDocument', id }, file);
   }
 
   /** Takes a job on. Only a job that has been sent to the company and not yet answered can be accepted. */
@@ -319,6 +438,41 @@ export class ContractorPortalController {
         await syncRequest(tx, tenantId, next.requestId, null);
       }
       return portalJob(next, (await sitesFor(tx, tenantId, [next])).get(next.locationId));
+    });
+  }
+}
+
+/** Tells the people who manage contractors that a company sent a certificate to check. */
+async function notifyDocument(
+  tx: Tx,
+  tenantId: string,
+  company: { id: string; name: string },
+  document: { id: string; label: string },
+) {
+  const roles = await tx.role.findMany({
+    where: { tenantId, permissions: { has: 'contractors.manage' } },
+    select: { key: true },
+  });
+  const people = await tx.membership.findMany({
+    where: { tenantId, status: 'active', role: { in: roles.map(({ key }) => key) } },
+    select: { id: true, account: { select: { email: true } } },
+  });
+  if (!people.length) return;
+  const created = await tx.notification.createManyAndReturn({
+    data: people.map((person) => ({
+      tenantId,
+      recipientId: person.id,
+      recipientEmail: person.account.email,
+      eventKey: `contractor.document_submitted:${document.id}:${person.id}`,
+      title: `${company.name} sent a ${document.label.toLowerCase()}`,
+      body: `Check it and accept it on their contractor page. Until then it doesn’t count.`,
+    })),
+    skipDuplicates: true,
+    select: { id: true },
+  });
+  if (created.length) {
+    await tx.outboxMessage.createMany({
+      data: created.map(({ id }) => ({ tenantId, topic: 'notification.deliver', payload: { notificationId: id } })),
     });
   }
 }

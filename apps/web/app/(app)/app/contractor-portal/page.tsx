@@ -14,6 +14,7 @@ import { priorityNames } from '@/lib/terms';
 import { currentUser } from '@/lib/session';
 import ModulePage from '../[module]/page';
 import styles from '../contracts/contracts.module.css';
+import { CertificateForm } from './certificate-form';
 import { JobActions } from './job-actions';
 
 export const metadata: Metadata = { title: 'My jobs' };
@@ -129,6 +130,45 @@ export default async function ContractorPortalPage({
             </table>
           </div>
         )}
+      </section>
+
+      <section className="card" aria-labelledby="certificates-title">
+        <div className="card-h">
+          <h2 className="h3" id="certificates-title">
+            Send a certificate
+          </h2>
+        </div>
+        {portal.requests.length > 0 && (
+          <div className="card-b stack g2">
+            <h3 className="medium">{user.tenant.name} is waiting for</h3>
+            <ul className="stack g2" aria-label="Documents asked for">
+              {portal.requests.map((request) => (
+                <li key={request.id}>
+                  {request.label}
+                  {request.dueOn ? <span className="sm muted"> · needed by {request.dueOn}</span> : null}
+                  {request.note ? <p className="sm muted">{request.note}</p> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {portal.submitted.length > 0 && (
+          <div className="card-b stack g2">
+            <h3 className="medium">Waiting to be checked</h3>
+            <ul className="stack g2" aria-label="Certificates waiting to be checked">
+              {portal.submitted.map((document) => (
+                <li key={document.id}>
+                  {document.label}
+                  <span className="sm muted">
+                    {document.expiresOn ? ` · runs out ${document.expiresOn}` : ' · doesn’t run out'}
+                    {document.fileCount === 0 ? ' · no file yet' : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <CertificateForm organisation={user.tenant.name} askedFor={portal.requests[0]?.typeKey} />
       </section>
 
       {portal.notices.map((notice) => (
