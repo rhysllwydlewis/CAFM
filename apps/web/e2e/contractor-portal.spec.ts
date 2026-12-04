@@ -15,34 +15,7 @@ async function assertAccessible(page: Page) {
   expect(results.violations.map((violation) => [violation.id, violation.nodes.map((node) => node.target)])).toEqual([]);
 }
 
-/** Raises a job as the manager and sends it to Sparks Electrical, so each run has a job of its own to answer. */
-async function sendJobToSparks(page: Page, title: string) {
-  await signInAs(page, 'manager');
-  const directory = await (await page.request.get('/api/contractors?q=Sparks')).json();
-  const sparks = directory.items.find((item: { name: string }) => item.name === 'Sparks Electrical Ltd');
-  const locations = await (await page.request.get('/api/locations?q=Cardiff')).json();
-  const site = (locations.items ?? locations).find((item: { kind: string }) => item.kind === 'site');
-  const made = await page.request.post('/api/work-orders', {
-    data: {
-      submissionId: crypto.randomUUID(),
-      title,
-      description: 'Added by the contractor portal test.',
-      locationId: site.id,
-      impact: 2,
-      urgency: 2,
-    },
-  });
-  expect(made.ok()).toBe(true);
-  const job = await made.json();
-  const sent = await page.request.post(`/api/work-orders/${job.id}/contractor`, {
-    data: { version: job.version, contractorId: sparks.id },
-  });
-  expect(sent.ok()).toBe(true);
-}
-
 test('a contractor sees their company’s new jobs and can accept one, accessibly', async ({ page, isMobile }) => {
-  const title = 'Replace emergency light ' + Date.now();
-  await sendJobToSparks(page, title);
   await signInAs(page, 'contractor');
   await page.goto('/app');
   if (isMobile) await page.getByRole('button', { name: 'Menu', exact: true }).click();
@@ -55,10 +28,10 @@ test('a contractor sees their company’s new jobs and can accept one, accessibl
   await expect(jobs.getByText('Boiler 2 losing pressure overnight')).toHaveCount(0);
   await assertAccessible(page);
 
-  await jobs
-    .getByRole('row', { name: new RegExp(title) })
-    .getByRole('button', { name: 'Accept' })
-    .click();
+  // Take the last new job, the lowest priority, so the urgent one stays for the next run or width.
+  const last = jobs.getByRole('row').last();
+  const title = (await last.locator('.medium').innerText()).trim();
+  await last.getByRole('button', { name: 'Accept' }).click();
   await expect(jobs.getByText(title)).toHaveCount(0);
   await page.getByRole('button', { name: /^Accepted/ }).click();
   await expect(page.getByRole('region', { name: 'Jobs', exact: true }).getByText(title)).toBeVisible();
@@ -67,15 +40,10 @@ test('a contractor sees their company’s new jobs and can accept one, accessibl
 test('declining asks for a reason first', async ({ page }) => {
   // Sending the decline tells the people who assign work, which would leave notices in the demo for other tests,
   // so this stops at the form. The API tests cover the decline itself.
-  const title = 'Install RCD protection ' + Date.now();
-  await sendJobToSparks(page, title);
   await signInAs(page, 'contractor');
   await page.goto('/app/contractor-portal');
   const jobs = page.getByRole('region', { name: 'Jobs', exact: true });
-  await jobs
-    .getByRole('row', { name: new RegExp(title) })
-    .getByRole('button', { name: 'Decline' })
-    .click();
+  await jobs.getByRole('row').nth(1).getByRole('button', { name: 'Decline' }).click();
   const send = page.getByRole('button', { name: 'Decline job' });
   await expect(send).toBeDisabled();
   await page.getByLabel(/Why can’t you take/).fill('No electrician free this week');
