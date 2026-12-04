@@ -112,6 +112,11 @@ describe('RAMS', () => {
       const retired = (await f.manager.post(`${url}/${made.id}/retire`).send({}).expect(201)).body;
       expect(retired.status).toBe('retired');
       await f.admin.post(`${url}/${made.id}/versions`).send({}).expect(409);
+      // Retired stays retired: no edit, submit or decision brings it back.
+      await f.admin.put(`${url}/${made.id}/draft`).send(content()).expect(409);
+      await f.admin.post(`${url}/${made.id}/submit`).send({}).expect(409);
+      await f.manager.post(`${url}/${made.id}/decision`).send({ decision: 'approve' }).expect(409);
+      expect((await f.manager.get(`${url}/${made.id}`).expect(200)).body.status).toBe('retired');
     } finally {
       await f.cleanup();
     }
@@ -131,6 +136,10 @@ describe('RAMS', () => {
       await f.admin
         .post(url)
         .send(content({ validUntil: '31/01/2030' }))
+        .expect(400);
+      await f.admin
+        .post(url)
+        .send(content({ validUntil: '2030-02-31' }))
         .expect(400);
       await f.admin
         .post(url)

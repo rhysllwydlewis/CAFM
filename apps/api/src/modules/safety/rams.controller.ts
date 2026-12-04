@@ -40,6 +40,10 @@ const versionData = (content: RamsContent) => ({
   validUntil: asDate(content.validUntil),
 });
 
+function assertNotRetired(rams: { status: string }) {
+  if (rams.status === 'retired') throw ramsConflict('A retired RAMS can’t be changed.');
+}
+
 async function assertPlace(tx: Tx, tenantId: string, contractorId?: string | null, locationId?: string | null) {
   if (
     contractorId &&
@@ -131,6 +135,7 @@ export class RamsController {
     return withSafetyWrite(this.db, req.auth!, 'rams.manage', async (tx, auth) => {
       const { tenantId } = auth.membership!;
       const rams = await loadRams(tx, tenantId, id);
+      assertNotRetired(rams);
       const draft = rams.versions[0]!;
       if (draft.status !== 'draft') throw ramsConflict('Only a draft can be changed. Start a new version instead.');
       await tx.ramsVersion.update({ where: { id: draft.id }, data: versionData(input) });
@@ -156,7 +161,7 @@ export class RamsController {
     return withSafetyWrite(this.db, req.auth!, 'rams.manage', async (tx, auth) => {
       const { tenantId } = auth.membership!;
       const rams = await loadRams(tx, tenantId, id);
-      if (rams.status === 'retired') throw ramsConflict('A retired RAMS can’t be changed.');
+      assertNotRetired(rams);
       const latest = rams.versions[0]!;
       if (latest.status === 'draft' || latest.status === 'submitted') {
         throw ramsConflict('The newest version is still being written or reviewed.');
@@ -195,6 +200,7 @@ export class RamsController {
     return withSafetyWrite(this.db, req.auth!, 'rams.manage', async (tx, auth) => {
       const { tenantId, id: memberId } = auth.membership!;
       const rams = await loadRams(tx, tenantId, id);
+      assertNotRetired(rams);
       const draft = rams.versions[0]!;
       if (draft.status !== 'draft') throw ramsConflict('Only a draft can be submitted.');
       await tx.ramsVersion.update({
@@ -223,6 +229,7 @@ export class RamsController {
     return withSafetyWrite(this.db, req.auth!, 'rams.approve', async (tx, auth) => {
       const { tenantId, id: memberId } = auth.membership!;
       const rams = await loadRams(tx, tenantId, id);
+      assertNotRetired(rams);
       const pending = rams.versions[0]!;
       if (pending.status !== 'submitted') throw ramsConflict('There is nothing waiting to be reviewed.');
       if (pending.submittedById === memberId) {

@@ -37,7 +37,10 @@ export type Hazard = z.infer<typeof hazardSchema>;
 const localDay = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-31.')
-  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'That date does not exist.');
+  .refine((value) => {
+    const time = Date.parse(`${value}T00:00:00Z`);
+    return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+  }, 'That date does not exist.');
 
 /** The content of one version. */
 export const ramsContentSchema = z.object({
