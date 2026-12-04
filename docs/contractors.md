@@ -49,7 +49,7 @@ The job page's contractor section offers the approved contractors from the direc
 
 ## The contractor portal
 
-A person with the contractor role who is listed under a company (see People) sees **My jobs** in the menu (`/app/contractor-portal`). It shows only jobs that are with their company, in four lists: New (sent, not yet answered), Accepted (accepted, on the way or on site), Awaiting info (paused) and Completed. Each job shows its site, how to get in (the site's access notes), any not-to-exceed limit and when a reply or fix is due.
+A person with the contractor role who is listed under a company (see People) sees **My jobs** in the menu (`/app/contractor-portal`). It shows only jobs that are with their company, in four lists: New (sent, not yet answered), Accepted (accepted, on the way or on site), Awaiting info (paused) and Completed. Each job shows its site and, when it is in a room or building, where in the site, with how to get in (the access notes of the site and of the place), any not-to-exceed limit and when a reply or fix is due.
 
 - **Accept** (`POST /api/contractor-portal/jobs/:id/accept`) takes a new job. **Decline** (`.../decline`, with a reason) hands a job that nobody has started back to the team: it returns to the queue, its emailed link stops working, and the people who can assign work are told. A started job can't be declined.
 - **Status** (`.../status`) moves an accepted job on (on my way, started, paused with a reason, complete), with the same checklist and SLA rules as the emailed link. Each change is written to the job's timeline and the audit log, marked as made through the portal.

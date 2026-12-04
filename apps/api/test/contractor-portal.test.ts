@@ -58,7 +58,7 @@ async function fixture() {
   const sparksCo = await company('Sparks Electrical Ltd', accounts.sparks.memberships[0]);
   const gasCo = await company('Severn Gas Services', accounts.gas.memberships[0]);
   /** Raises a job and sends it to a company from the directory. */
-  const job = async (companyId: string) => {
+  const job = async (companyId: string, locationId: string = site.id) => {
     const made = (
       await manager!
         .post('/api/work-orders')
@@ -66,7 +66,7 @@ async function fixture() {
           submissionId: randomUUID(),
           title: 'Replace pump seal',
           description: 'Pump in the plant room is weeping.',
-          locationId: site.id,
+          locationId,
           impact: 1,
           urgency: 1,
         })
@@ -85,6 +85,8 @@ async function fixture() {
   };
   return {
     tenant: mine.tenant,
+    tenantId: mine.tenant.id,
+    siteId: site.id as string,
     manager: manager!,
     sparks: sparks!,
     gas: gas!,
@@ -114,6 +116,60 @@ describe('contractor portal', () => {
       await f.manager.get(portal).expect(403);
       await f.outsider.get(portal).expect(403);
       await request(app.getHttpServer()).get(portal).expect(401);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('names the site a job is at, and where in it, with the access notes of both', async () => {
+    const f = await fixture();
+    try {
+      await f.manager
+        .patch(`/api/locations/${f.siteId}`)
+        .send({ version: 1, restrictedAccess: 'Report to the lodge.' })
+        .expect(200);
+      const gate = (
+        await f.manager
+          .post('/api/locations')
+          .send({
+            code: 'PLANT',
+            name: 'Plant room B1',
+            kind: 'space',
+            parentId: f.siteId,
+            restrictedAccess: 'Key from facilities.',
+          })
+          .expect(201)
+      ).body;
+      const inRoom = await f.job(f.sparksCo, gate.id);
+      const atSite = await f.job(f.sparksCo);
+      const jobs = (await f.sparks.get(portal).expect(200)).body.jobs as {
+        id: string;
+        site: string;
+        place: string | null;
+        access: string | null;
+      }[];
+      expect(jobs.find((job) => job.id === inRoom)).toMatchObject({
+        site: 'Main site',
+        place: 'Plant room B1',
+        access: 'Report to the lodge. Key from facilities.',
+      });
+      expect(jobs.find((job) => job.id === atSite)).toMatchObject({
+        site: 'Main site',
+        place: null,
+        access: 'Report to the lodge.',
+      });
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('gives nothing to a tenant that has work orders switched off', async () => {
+    const f = await fixture();
+    try {
+      await f.job(f.sparksCo);
+      await f.sparks.get(portal).expect(200);
+      await owner.tenantEntitlement.create({ data: { tenantId: f.tenantId, feature: 'work_orders', enabled: false } });
+      await f.sparks.get(portal).expect(403);
     } finally {
       await f.cleanup();
     }

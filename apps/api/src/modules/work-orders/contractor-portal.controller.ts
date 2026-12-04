@@ -29,7 +29,14 @@ import {
   type WorkOrderStatus,
 } from '@fmstead/shared';
 import { audit } from '../../core/audit';
-import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
+import {
+  assertAccess,
+  PermissionGuard,
+  RequireFeature,
+  RequirePermission,
+  SessionGuard,
+  TenantGuard,
+} from '../../core/auth.guards';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
 import type { AuthContext } from '../../core/session';
@@ -74,10 +81,32 @@ async function myJob(tx: Tx, auth: AuthContext, contractorId: string, id: string
 
 type JobRow = Awaited<ReturnType<typeof myJob>>;
 
-function portalJob(job: JobRow): PortalJob | null {
+/** The site a job's location is at: the location itself if it is a site, or the site it is in. */
+type SiteInfo = { name: string; restrictedAccess: string | null };
+
+async function sitesFor(tx: Tx, tenantId: string, rows: JobRow[]): Promise<Map<string, SiteInfo>> {
+  const ids = [...new Set(rows.map((job) => job.locationId))];
+  if (!ids.length) return new Map();
+  const paths = await tx.locationPath.findMany({
+    where: { tenantId, descendantId: { in: ids }, ancestor: { kind: 'site' } },
+    select: { descendantId: true, ancestor: { select: { name: true, restrictedAccess: true } } },
+    orderBy: [{ descendantId: 'asc' }, { ancestorId: 'asc' }],
+  });
+  const sites = new Map<string, SiteInfo>();
+  for (const path of paths) if (!sites.has(path.descendantId)) sites.set(path.descendantId, path.ancestor);
+  return sites;
+}
+
+function portalJob(job: JobRow, site: SiteInfo | undefined): PortalJob | null {
   const status = job.status as WorkOrderStatus;
   const tab = portalJobTab(status);
   if (!tab) return null;
+  // A job in a room, floor or building is at a site, so the contractor is told which, and where in it. Access notes are
+  // kept on either, so both are shown.
+  const siteName = site?.name ?? job.location.name;
+  const access = [site?.restrictedAccess, job.location.restrictedAccess].filter(
+    (note, index, all): note is string => !!note && all.indexOf(note) === index,
+  );
   return {
     id: job.id,
     number: job.number,
@@ -86,8 +115,9 @@ function portalJob(job: JobRow): PortalJob | null {
     pauseReason: job.pauseReason as WorkOrderPauseReason | null,
     tab,
     priority: job.priority,
-    site: job.location.name,
-    access: job.location.restrictedAccess,
+    site: siteName,
+    place: job.location.name === siteName ? null : job.location.name,
+    access: access.length ? access.join(' ') : null,
     nteMinor: job.nteMinor,
     currency: job.currency,
     respondBy: job.responseDueAt?.toISOString() ?? null,
@@ -114,6 +144,8 @@ export class ContractorPortalController {
   @RequirePermission('work_orders.read')
   overview(@Req() req: Request): Promise<PortalOverview> {
     const auth = req.auth!;
+    // The portal shows work orders, so a tenant that has them switched off gets none, as on the staff screens.
+    assertAccess(auth.access, 'work_orders');
     return withTenant(this.db, auth.membership!.tenantId, async (tx) => {
       const { tenantId } = auth.membership!;
       const company = await myCompany(tx, auth);
@@ -131,7 +163,11 @@ export class ContractorPortalController {
         take: FINISHED_LISTED,
       });
       const finishedCount = await tx.workOrder.count({ where: { ...mine, status: { in: [...FINISHED_STATUSES] } } });
-      const jobs = [...active, ...finished].map(portalJob).filter((job): job is PortalJob => job !== null);
+      const listed = [...active, ...finished];
+      const sites = await sitesFor(tx, tenantId, listed);
+      const jobs = listed
+        .map((job) => portalJob(job, sites.get(job.locationId)))
+        .filter((job): job is PortalJob => job !== null);
       const counts = Object.fromEntries(PORTAL_JOB_TABS.map((tab) => [tab, 0])) as PortalOverview['counts'];
       for (const job of jobs) counts[job.tab] += 1;
       counts.completed = finishedCount;
@@ -282,7 +318,7 @@ export class ContractorPortalController {
       if (next.requestId && (input.status === 'completed' || reopened)) {
         await syncRequest(tx, tenantId, next.requestId, null);
       }
-      return portalJob(next);
+      return portalJob(next, (await sitesFor(tx, tenantId, [next])).get(next.locationId));
     });
   }
 }

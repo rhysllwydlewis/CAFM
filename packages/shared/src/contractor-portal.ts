@@ -30,6 +30,8 @@ export interface PortalJob {
   tab: PortalJobTab;
   priority: number;
   site: string;
+  /** Where in the site, when the job is in a room, floor or building rather than at the site itself. */
+  place: string | null;
   /** Where to report, from the site's notes, when it has any. */
   access: string | null;
   /** The not-to-exceed limit in minor units, when there is one. */

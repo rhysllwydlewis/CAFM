@@ -160,6 +160,7 @@ function JobRow({ job, priority, now }: { job: PortalJob; priority: string; now:
       </td>
       <td>
         {job.site}
+        {job.place && <div className="sm">{job.place}</div>}
         {job.access && <div className="sm muted">{job.access}</div>}
       </td>
       <td>
