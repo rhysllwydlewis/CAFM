@@ -33,3 +33,4 @@ export * from './contracts';
 export * from './contractors';
 export * from './contract-performance';
 export * from './sor';
+export * from './contractor-portal';
