@@ -354,6 +354,24 @@ describe('carrying out the new kinds of question', () => {
     }
   });
 
+  it('refuses a file for a question the form does not have, and more than 20 for one question', async () => {
+    const f = await fixture();
+    try {
+      const { path } = await start(f);
+      await f.techA.put(`${path}/items/nothing/attachments`).attach('file', png, 'x.png').expect(404);
+      const files = `${path}/items/doors/attachments`;
+      for (let i = 0; i < 20; i += 1) {
+        // Each photo has its own name, so none of them is taken for a repeat of an earlier one.
+        await f.techA.put(files).attach('file', png, `door-${i}.png`).expect(200);
+      }
+      const refused = await f.techA.put(files).attach('file', png, 'door-20.png');
+      expect(refused.status).toBe(422);
+      expect((await f.techA.get(files).expect(200)).body).toHaveLength(20);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('treats a question keyed like an object property as plain data', async () => {
     const f = await fixture();
     try {
