@@ -113,6 +113,13 @@ describe('RAMS', () => {
 
       const listed = (await f.manager.get(`${url}?status=approved&q=lamps`).expect(200)).body.items;
       expect(listed.map((r: { id: string }) => r.id)).toEqual([made.id]);
+      // The title belongs to the RAMS, not the version, so it is fixed once something is approved.
+      await f.admin.post(`${url}/${made.id}/versions`).send({}).expect(201);
+      await f.admin
+        .put(`${url}/${made.id}/draft`)
+        .send(content({ title: 'Another title' }))
+        .expect(409);
+      await f.admin.put(`${url}/${made.id}/draft`).send(content()).expect(200);
       const retired = (await f.manager.post(`${url}/${made.id}/retire`).send({}).expect(201)).body;
       expect(retired.status).toBe('retired');
       await f.admin.post(`${url}/${made.id}/versions`).send({}).expect(409);
