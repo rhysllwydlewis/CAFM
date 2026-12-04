@@ -161,12 +161,22 @@ export function WalkForm({
               const found = run.scans.find((s) => s.checkpointId === stop.id);
               const issue = found?.outcome === 'issue';
               return (
-                <li key={stop.id} className={'m-card ' + styles.stopCard} data-state={found ? 'done' : 'open'}>
+                <li
+                  key={stop.id}
+                  className={'m-card ' + styles.stopCard}
+                  data-state={found ? (issue ? 'issue' : 'done') : 'open'}
+                >
                   <Icon name={found ? (issue ? 'warning' : 'success') : 'scan'} size={20} />
                   <span className={styles.stopName}>
                     <span className="medium">{stop.label}</span>
                     {stop.required ? null : <span className="sm faint"> (optional)</span>}
-                    {issue ? <span className="sm"> Problem{found?.note ? `: ${found.note}` : ''}</span> : null}
+                    {issue ? <span className="sm"> Problem</span> : null}
+                    {found?.note ? (
+                      <span className="sm faint">
+                        {issue ? ': ' : ' '}
+                        {found.note}
+                      </span>
+                    ) : null}
                   </span>
                   {found ? (
                     <time className="sm faint" dateTime={found.scannedAt}>
