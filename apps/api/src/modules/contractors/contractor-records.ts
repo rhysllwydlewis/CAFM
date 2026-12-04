@@ -25,7 +25,8 @@ const dayOf = (value: Date) => value.toISOString().slice(0, 10);
 export const contractorInclude = {
   _count: { select: { users: true } },
   banking: { select: { accountLast4: true } },
-  documents: { select: { typeKey: true, label: true, expiresOn: true } },
+  // A document the contractor added and staff haven't accepted yet doesn't count.
+  documents: { where: { pendingCheck: false }, select: { typeKey: true, label: true, expiresOn: true } },
 } satisfies Prisma.ContractorInclude;
 export type ContractorRow = Prisma.ContractorGetPayload<{ include: typeof contractorInclude }>;
 
@@ -181,6 +182,7 @@ export async function toDetail(
       status: documentStatus(expiresOn, today),
       daysLeft: expiresOn ? daysBetween(today, expiresOn) : null,
       fileCount: fileCount.get(document.id) ?? 0,
+      pendingCheck: document.pendingCheck,
     };
   });
   const requestViews: DocumentRequestView[] = requests.map((request) => ({

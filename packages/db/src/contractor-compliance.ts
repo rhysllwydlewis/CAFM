@@ -37,7 +37,8 @@ export async function evaluateContractors(
       name: true,
       status: true,
       requiredDocuments: true,
-      documents: { select: { typeKey: true, expiresOn: true } },
+      // A document the contractor added and staff haven't accepted yet doesn't count.
+      documents: { where: { pendingCheck: false }, select: { typeKey: true, expiresOn: true } },
     },
     orderBy: { id: 'asc' },
   });

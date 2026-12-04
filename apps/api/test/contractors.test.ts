@@ -550,6 +550,7 @@ describe('insurance and accreditation', () => {
         status: 'expiring',
         daysLeft: 10,
         fileCount: 0,
+        pendingCheck: false,
       });
       expect(detail.requiredDocuments).toEqual(['public_liability', 'employers_liability']);
       const chas = await addDoc(f, made.id, { typeKey: 'chas', expiresOn: null, coverMinor: null });

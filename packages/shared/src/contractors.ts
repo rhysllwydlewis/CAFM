@@ -179,6 +179,8 @@ export interface ContractorDocumentView {
   /** Days until it runs out, negative once it has. Null when it doesn't expire. */
   daysLeft: number | null;
   fileCount: number;
+  /** Added by the contractor from the portal and not yet accepted by staff. It doesn't count until it is. */
+  pendingCheck: boolean;
 }
 
 export interface DocumentRequestView {

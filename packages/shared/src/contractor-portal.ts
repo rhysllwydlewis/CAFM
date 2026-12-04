@@ -51,10 +51,32 @@ export interface PortalDocumentNotice {
   status: 'expiring' | 'expired';
 }
 
+/** A certificate the company has sent that staff haven't accepted yet. */
+export interface PortalSubmittedDocument {
+  id: string;
+  label: string;
+  expiresOn: string | null;
+  fileCount: number;
+  submittedAt: string;
+}
+
+/** A document the organisation has asked the company for and has not had yet. */
+export interface PortalDocumentRequest {
+  id: string;
+  typeKey: string;
+  label: string;
+  note: string | null;
+  dueOn: string | null;
+}
+
 export interface PortalOverview {
   company: { id: string; number: string; name: string; status: string };
   organisation: string;
   counts: Record<PortalJobTab, number> & { inProgress: number };
   jobs: PortalJob[];
   notices: PortalDocumentNotice[];
+  /** Certificates sent from the portal that are waiting for staff to accept them. */
+  submitted: PortalSubmittedDocument[];
+  /** Documents the organisation is waiting for. */
+  requests: PortalDocumentRequest[];
 }

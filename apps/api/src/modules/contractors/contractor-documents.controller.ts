@@ -151,6 +151,51 @@ export class ContractorDocumentsController {
     });
   }
 
+  /** Accepts a certificate the contractor sent from the portal. From then on it counts like any other document. */
+  @Post('documents/:documentId/accept')
+  @RequirePermission('contractors.manage')
+  accept(
+    @Req() req: Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentId', ParseUUIDPipe) documentId: string,
+  ) {
+    return withContractorWrite(this.db, req.auth!, 'contractors.manage', async (tx, auth) => {
+      const { tenantId } = auth.membership!;
+      await loadContractor(tx, tenantId, id);
+      const before = await tx.contractorDocument.findFirst({ where: { tenantId, contractorId: id, id: documentId } });
+      if (!before) throw missingDocument();
+      if (!before.pendingCheck) throw new ConflictException('This document has already been accepted.');
+      await tx.contractorDocument.update({ where: { id: documentId }, data: { pendingCheck: false } });
+      await tx.contractorDocumentRequest.updateMany({
+        where: {
+          tenantId,
+          contractorId: id,
+          typeKey: before.typeKey,
+          fulfilledAt: null,
+          ...(before.typeKey === 'other' ? { label: before.label } : {}),
+        },
+        data: { fulfilledAt: new Date() },
+      });
+      await audit(
+        tx,
+        auth,
+        {
+          action: 'contractor.document_accept',
+          entityType: 'contractor',
+          entityId: id,
+          changes: {
+            documentId,
+            type: before.typeKey,
+            expiresOn: before.expiresOn?.toISOString().slice(0, 10) ?? null,
+          },
+        },
+        req.ip,
+      );
+      await announceContractorChanges(tx, tenantId, await evaluateContractors(tx, tenantId, today(), id));
+      return toDetail(tx, await loadContractor(tx, tenantId, id), today(), auth);
+    });
+  }
+
   @Delete('documents/:documentId')
   @RequirePermission('contractors.manage')
   async remove(

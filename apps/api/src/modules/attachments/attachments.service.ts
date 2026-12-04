@@ -31,6 +31,8 @@ type Parent = {
     | 'certificate'
     | 'contract'
     | 'contractorDocument'
+    /** A certificate a contractor added from the portal, which only that company's own people may add files to. */
+    | 'portalDocument'
     | 'inspection'
     | 'ownRequest'
     | 'staffRequest'
@@ -57,7 +59,9 @@ function parentWhere(parent: Parent, tenantId: string) {
   if (parent.type === 'workOrder') return { tenantId, workOrderId: parent.id };
   if (parent.type === 'certificate') return { tenantId, complianceCertificateId: parent.id };
   if (parent.type === 'contract') return { tenantId, contractId: parent.id };
-  if (parent.type === 'contractorDocument') return { tenantId, contractorDocumentId: parent.id };
+  if (parent.type === 'contractorDocument' || parent.type === 'portalDocument') {
+    return { tenantId, contractorDocumentId: parent.id };
+  }
   if (parent.type === 'inspection') return { tenantId, inspectionId: parent.id, inspectionItemKey: parent.key };
   return { tenantId, requestId: parent.id };
 }
@@ -67,6 +71,7 @@ const PARENT_LABELS = {
   certificate: 'compliance_certificate',
   contract: 'contract',
   contractorDocument: 'contractor_document',
+  portalDocument: 'contractor_document',
   inspection: 'inspection',
   ownRequest: 'request',
   staffRequest: 'request',
@@ -106,6 +111,22 @@ async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = 
       select: { id: true },
     });
     if (!document) throw missingContractor();
+  } else if (parent.type === 'portalDocument') {
+    // Only the people of the company the document is for, and only until staff have accepted it.
+    const link = await tx.contractorUser.findFirst({
+      where: { tenantId: auth.membership!.tenantId, membershipId: auth.membership!.id },
+      select: { contractorId: true },
+    });
+    const document = link
+      ? await tx.contractorDocument.findFirst({
+          where: { tenantId: auth.membership!.tenantId, id: parent.id, contractorId: link.contractorId },
+          select: { pendingCheck: true },
+        })
+      : null;
+    if (!document) throw missingContractor();
+    if (writing && !document.pendingCheck) {
+      throw new UnprocessableEntityException('This document has been accepted, so its files can’t be changed.');
+    }
   } else if (parent.type === 'certificate') {
     // A certificate is only as visible as its requirement's place (and asset).
     const certificate = await tx.complianceCertificate.findFirst({
@@ -167,7 +188,7 @@ export class AttachmentsService {
     const where = parentWhere(parent, tenantId);
     const { buffer, ...file } = validateUpload(
       uploaded,
-      !['asset', 'certificate', 'contract', 'contractorDocument'].includes(parent.type),
+      !['asset', 'certificate', 'contract', 'contractorDocument', 'portalDocument'].includes(parent.type),
     );
     const checksum = digest(buffer);
     async function existing(tx: Tx, current: AuthContext) {
@@ -235,15 +256,17 @@ export class AttachmentsService {
           ? await withAssetWrite(this.db, auth, 'assets.manage', save)
           : parent.type === 'contractorDocument'
             ? await withContractorWrite(this.db, auth, 'contractors.manage', save)
-            : parent.type === 'contract'
-              ? await withContractWrite(this.db, auth, 'contracts.manage', save)
-              : parent.type === 'certificate'
-                ? await withComplianceWrite(this.db, auth, 'compliance.manage', save)
-                : parent.type === 'inspection'
-                  ? await withInspectionWrite(this.db, auth, 'inspections.perform', save)
-                  : parent.type === 'workOrder'
-                    ? await withWorkOrderWrite(this.db, auth, ['work_orders.edit', 'work_orders.close'], save)
-                    : await withRequestWrite(this.db, auth, 'requests.create', save);
+            : parent.type === 'portalDocument'
+              ? await withWorkOrderWrite(this.db, auth, 'work_orders.close', save)
+              : parent.type === 'contract'
+                ? await withContractWrite(this.db, auth, 'contracts.manage', save)
+                : parent.type === 'certificate'
+                  ? await withComplianceWrite(this.db, auth, 'compliance.manage', save)
+                  : parent.type === 'inspection'
+                    ? await withInspectionWrite(this.db, auth, 'inspections.perform', save)
+                    : parent.type === 'workOrder'
+                      ? await withWorkOrderWrite(this.db, auth, ['work_orders.edit', 'work_orders.close'], save)
+                      : await withRequestWrite(this.db, auth, 'requests.create', save);
       if (row.id !== id && useObjectStorage) await this.store.removeStaged(tenantId, id);
       return item(row);
     } catch (error) {
