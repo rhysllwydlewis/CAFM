@@ -37,7 +37,9 @@ test('a manager saves the work order filters as a view, reopens it and deletes i
 
 test('a manager sorts the work orders by title and keeps the order in a saved view', async ({ page }) => {
   await signInAs(page, 'manager');
-  await page.goto('/app/work-orders?view=all');
+  // Only jobs still in the queue, so the list stays on one page whatever else the demo holds: the two orders are
+  // only mirror images of each other when every job is on the page.
+  await page.goto('/app/work-orders?view=all&status=logged');
   await page.getByLabel('Sort by').selectOption('title');
   await page.getByLabel('Sort order').selectOption('asc');
   await page.getByRole('button', { name: 'Apply filters' }).click();

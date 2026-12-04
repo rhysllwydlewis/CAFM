@@ -15,7 +15,7 @@
     "@fmstead/shared": "workspace:*",
     "bullmq": "6.7.10",
     "ioredis": "6.1.0",
-    "nodemailer": "10.6.1",
+    "nodemailer": "10.6.2",
     "web-push": "4.0.0"
   },
   "devDependencies": {

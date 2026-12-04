@@ -70,6 +70,22 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     ),
   })).filter((s) => s.items.length > 0);
 
+  // A contractor company's people have one place to go: their jobs (P2A-03c).
+  if (user.role === 'contractor' && feature(user.entitlements, 'contractors') && can(user, 'work_orders.read')) {
+    sections.unshift({
+      label: '',
+      items: [
+        {
+          key: 'contractor-portal',
+          label: 'My jobs',
+          icon: 'work-order',
+          href: '/app/contractor-portal',
+          locked: false,
+        },
+      ],
+    });
+  }
+
   // Import and export is open to anyone who can import or export a kind of data. That includes people with no
   // Administration item (a Planner, for example), who would otherwise have no way to find the screen (issue #104).
   if (importable(user).length + exportable(user).length > 0) {

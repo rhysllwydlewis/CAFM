@@ -97,7 +97,9 @@ test.describe('changing your own password', () => {
     await page.getByLabel('New password', { exact: true }).fill(NEXT_PASSWORD);
     await page.getByLabel('Confirm new password').fill(NEXT_PASSWORD);
     await change.click();
-    await expect(page.getByRole('status')).toContainText('Your password has been changed.');
+    await expect(page.getByRole('region', { name: 'Change your password' }).getByRole('status')).toContainText(
+      'Your password has been changed.',
+    );
     await expect(page.getByLabel('Current password')).toHaveValue('');
     expect((await page.request.get('/api/auth/me')).status()).toBe(200);
 
