@@ -100,6 +100,11 @@ export default async function ContractorPortalPage({
             ))}
           </div>
         </form>
+        {tab === 'completed' && jobs.length < portal.counts.completed && (
+          <p className="card-b muted" role="note">
+            Showing the {jobs.length} most recent of {portal.counts.completed} finished jobs.
+          </p>
+        )}
         {jobs.length === 0 ? (
           <p className="card-b muted">No jobs here.</p>
         ) : (

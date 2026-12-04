@@ -41,7 +41,10 @@ import { withWorkOrderWrite } from './work-order-scope';
 /** What a contractor's own account may do to a job: the steps of doing it. */
 const PORTAL_PERMISSIONS = ['work_orders.close'];
 const CLOSED: readonly WorkOrderStatus[] = ['closed', 'cancelled'];
-const LIST_LIMIT = 200;
+/** Jobs still to do are never cut short; of the finished ones, the most recent are listed and all of them are counted. */
+const ACTIVE_STATUSES: readonly WorkOrderStatus[] = ['assigned', 'accepted', 'travelling', 'on_site', 'paused'];
+const FINISHED_STATUSES: readonly WorkOrderStatus[] = ['completed', 'verified', 'closed'];
+const FINISHED_LISTED = 50;
 
 /** The company the signed-in contractor works for. Anyone who isn't tied to a company is refused. */
 async function myCompany(tx: Tx, auth: AuthContext) {
@@ -114,15 +117,24 @@ export class ContractorPortalController {
     return withTenant(this.db, auth.membership!.tenantId, async (tx) => {
       const { tenantId } = auth.membership!;
       const company = await myCompany(tx, auth);
-      const rows = await tx.workOrder.findMany({
-        where: { tenantId, contractorId: company.id, status: { notIn: ['logged', 'cancelled'] } },
-        include: { location: { select: { name: true, restrictedAccess: true } } },
+      const include = { location: { select: { name: true, restrictedAccess: true } } };
+      const mine = { tenantId, contractorId: company.id };
+      const active = await tx.workOrder.findMany({
+        where: { ...mine, status: { in: [...ACTIVE_STATUSES] } },
+        include,
         orderBy: [{ priority: 'asc' }, { fixDueAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
-        take: LIST_LIMIT,
       });
-      const jobs = rows.map(portalJob).filter((job): job is PortalJob => job !== null);
+      const finished = await tx.workOrder.findMany({
+        where: { ...mine, status: { in: [...FINISHED_STATUSES] } },
+        include,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        take: FINISHED_LISTED,
+      });
+      const finishedCount = await tx.workOrder.count({ where: { ...mine, status: { in: [...FINISHED_STATUSES] } } });
+      const jobs = [...active, ...finished].map(portalJob).filter((job): job is PortalJob => job !== null);
       const counts = Object.fromEntries(PORTAL_JOB_TABS.map((tab) => [tab, 0])) as PortalOverview['counts'];
       for (const job of jobs) counts[job.tab] += 1;
+      counts.completed = finishedCount;
       counts.inProgress = jobs.filter((job) => job.status === 'travelling' || job.status === 'on_site').length;
       const today = localDate(new Date(), PPM_TIME_ZONE);
       const documents = await tx.contractorDocument.findMany({

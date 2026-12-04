@@ -53,6 +53,8 @@ A person with the contractor role who is listed under a company (see People) see
 
 - **Accept** (`POST /api/contractor-portal/jobs/:id/accept`) takes a new job. **Decline** (`.../decline`, with a reason) hands a job that nobody has started back to the team: it returns to the queue, its emailed link stops working, and the people who can assign work are told. A started job can't be declined.
 - **Status** (`.../status`) moves an accepted job on (on my way, started, paused with a reason, complete), with the same checklist and SLA rules as the emailed link. Each change is written to the job's timeline and the audit log, marked as made through the portal.
+- Jobs still to do (new, accepted and awaiting info) are always all listed. Of the finished ones the 50 most recent are listed, and the Completed count is of every finished job, so a long history never hides work.
+- Required checklist steps still have to be answered before a job is started or completed, and the portal doesn't show or answer them yet: the contractor is told how many are outstanding and to answer them from the link in the job's email. A checklist step in the portal is a later part of P2A-03c.
 - A job that is with another company, or another organisation, doesn't exist for them (a 404). Someone without a company, such as a member of staff, is refused (403). The portal needs the contractors feature and the contractor's own `work_orders.read` and `work_orders.close`.
 - A notice appears when the company's latest insurance or accreditation is running out or has run out.
 - Not built yet: uploading a certificate, the performance tile, quotes and invoices, and switching between organisations (P2A-03c is still open).

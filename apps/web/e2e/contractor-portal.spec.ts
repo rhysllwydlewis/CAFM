@@ -35,6 +35,17 @@ test('a contractor sees their company’s new jobs and can accept one, accessibl
   await expect(jobs.getByText(title)).toHaveCount(0);
   await page.getByRole('button', { name: /^Accepted/ }).click();
   await expect(page.getByRole('region', { name: 'Jobs', exact: true }).getByText(title)).toBeVisible();
+
+  // An accepted job can be paused, with a reason. Sending it stops the job's clock, so this stops at the form.
+  const accepted = page
+    .getByRole('region', { name: 'Jobs', exact: true })
+    .getByRole('row', { name: new RegExp(title) });
+  await accepted.getByRole('button', { name: 'Pause', exact: true }).click();
+  const reasons = page.getByRole('combobox', { name: /Why is .* waiting\?/ });
+  await expect(reasons).toBeVisible();
+  await expect(reasons.getByRole('option', { name: 'Awaiting parts' })).toBeAttached();
+  await expect(page.getByRole('button', { name: 'Pause job' })).toBeEnabled();
+  await assertAccessible(page);
 });
 
 test('declining asks for a reason first', async ({ page }) => {

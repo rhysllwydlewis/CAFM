@@ -141,6 +141,44 @@ describe('contractor portal', () => {
     }
   });
 
+  it('pauses an accepted job with a reason, and resumes it', async () => {
+    const f = await fixture();
+    try {
+      const id = await f.job(f.sparksCo);
+      await f.sparks.post(`${portal}/jobs/${id}/accept`).send({}).expect(201);
+      let job = (await f.sparks.get(portal).expect(200)).body.jobs[0];
+      expect(job.nextStatuses).toContain('paused');
+      await f.sparks.post(`${portal}/jobs/${id}/status`).send({ status: 'paused' }).expect(400);
+      await f.sparks
+        .post(`${portal}/jobs/${id}/status`)
+        .send({ status: 'paused', pauseReason: 'awaiting_parts' })
+        .expect(201);
+      job = (await f.sparks.get(portal).expect(200)).body.jobs[0];
+      expect(job).toMatchObject({ status: 'paused', tab: 'awaiting', pauseReason: 'awaiting_parts' });
+      await f.sparks.post(`${portal}/jobs/${id}/status`).send({ status: 'on_site' }).expect(201);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('never hides a job that is still to do behind finished ones, and counts every finished job', async () => {
+    const f = await fixture();
+    try {
+      const finished: string[] = [];
+      for (let i = 0; i < 52; i += 1) finished.push(await f.job(f.sparksCo));
+      await owner.workOrder.updateMany({ where: { id: { in: finished } }, data: { status: 'completed' } });
+      const waiting = await f.job(f.sparksCo);
+      const seen = (await f.sparks.get(portal).expect(200)).body;
+      expect(seen.counts).toMatchObject({ new: 1, completed: 52 });
+      expect(seen.jobs.filter((job: { tab: string }) => job.tab === 'completed')).toHaveLength(50);
+      expect(
+        seen.jobs.filter((job: { tab: string }) => job.tab === 'new').map((job: { id: string }) => job.id),
+      ).toEqual([waiting]);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('declines a new job with a reason and puts it back with the team', async () => {
     const f = await fixture();
     try {
