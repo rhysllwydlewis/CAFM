@@ -67,6 +67,8 @@ model Tenant {
   complianceTypes            ComplianceType[]
   contracts                  Contract[]
   contractors                Contractor[]
+  rams                       Rams[]
+  ramsVersions               RamsVersion[]
   contractorBanking          ContractorBanking[]
   contractorUsers            ContractorUser[]
   contractorDocuments        ContractorDocument[]

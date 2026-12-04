@@ -58,6 +58,7 @@ export async function resetDemo(
     db.serviceRequest.deleteMany({ where }),
     db.contract.deleteMany({ where }),
     db.sorLibrary.deleteMany({ where }),
+    db.rams.deleteMany({ where }),
     db.contractor.deleteMany({ where }),
     db.requestMailbox.deleteMany({ where }),
     db.requestPriority.deleteMany({ where }),

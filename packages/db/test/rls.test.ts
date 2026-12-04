@@ -2094,3 +2094,87 @@ it('isolates contractor documents and requests, and refuses rows the API never p
   }
   expect(await db.contractorDocumentRequest.count()).toBe(0);
 });
+
+it('isolates RAMS and their versions, and refuses rows the API never produces', async () => {
+  expect(await db.rams.count()).toBe(0);
+  expect(await db.ramsVersion.count()).toBe(0);
+  const ramsOf = (data: object = {}, tenantId = demo) =>
+    withTenant(db, tenantId, async (tx) => {
+      const rams = await tx.rams.create({
+        data: { tenantId, number: 'RAMS-' + randomUUID(), title: 'Working at height', ...data } as never,
+      });
+      await tx.ramsVersion.create({
+        data: {
+          tenantId,
+          ramsId: rams.id,
+          version: 1,
+          activity: 'Replace a lamp',
+          hazards: [],
+          methodSteps: ['Set up'],
+          ppe: [],
+        },
+      });
+      return rams;
+    });
+  const made = await ramsOf();
+  try {
+    // Another organisation sees none of it and can change none of it.
+    expect(await withTenant(db, starter, async (tx) => [await tx.rams.count(), await tx.ramsVersion.count()])).toEqual([
+      0, 0,
+    ]);
+    expect(
+      await withTenant(db, starter, (tx) => tx.rams.updateMany({ where: { id: made.id }, data: { title: 'x' } })),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.rams.deleteMany({ where: { id: made.id } }))).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.ramsVersion.deleteMany({ where: { ramsId: made.id } }))).toEqual({
+      count: 0,
+    });
+    // It can't write a row for the demo estate, or add a version to the demo estate's RAMS.
+    await expect(ramsOf({ tenantId: demo }, starter)).rejects.toThrow();
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.ramsVersion.create({
+          data: {
+            tenantId: starter,
+            ramsId: made.id,
+            version: 2,
+            activity: 'x',
+            hazards: [],
+            methodSteps: [],
+            ppe: [],
+          },
+        }),
+      ),
+    ).rejects.toThrow(/Foreign key constraint/);
+    // The database refuses what the API never produces.
+    await expect(ramsOf({ status: 'lost' })).rejects.toThrow(/rams_status_valid/);
+    await expect(ramsOf({ number: made.number })).rejects.toThrow();
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.ramsVersion.create({
+          data: { tenantId: demo, ramsId: made.id, version: 1, activity: 'x', hazards: [], methodSteps: [], ppe: [] },
+        }),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.ramsVersion.create({
+          data: {
+            tenantId: demo,
+            ramsId: made.id,
+            version: 2,
+            status: 'maybe',
+            activity: 'x',
+            hazards: [],
+            methodSteps: [],
+            ppe: [],
+          },
+        }),
+      ),
+    ).rejects.toThrow(/rams_version_status_valid/);
+  } finally {
+    await withTenant(db, demo, (tx) => tx.rams.deleteMany({ where: { id: made.id } }));
+  }
+  // Deleting the RAMS takes its versions with it.
+  expect(await withTenant(db, demo, (tx) => tx.ramsVersion.count({ where: { ramsId: made.id } }))).toBe(0);
+});
