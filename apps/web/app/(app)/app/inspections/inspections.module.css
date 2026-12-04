@@ -152,6 +152,12 @@
   background: var(--bg-subtle);
 }
 
+/* The camera view while scanning an asset label. */
+.camera {
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
 /* The form builder: question types, the form, and the settings of the chosen question. */
 .builder {
   display: grid;

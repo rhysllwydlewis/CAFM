@@ -396,9 +396,7 @@ function AssetScan({
   const { video, state } = useCamera(camera, read);
   return (
     <div className="stack g2">
-      {camera && (
-        <video ref={video} muted playsInline aria-label="Camera view" style={{ width: '100%', borderRadius: 12 }} />
-      )}
+      {camera && <video ref={video} muted playsInline aria-label="Camera view" className={styles.camera} />}
       {state === 'unsupported' && <p role="status">This browser cannot scan. Type the label code instead.</p>}
       {state === 'denied' && (
         <p role="alert">The camera is not available. Allow it in the browser, or type the code instead.</p>
