@@ -286,7 +286,8 @@ export class ContractorPortalController {
           typeKey: input.typeKey,
           label,
           reference: input.reference,
-          coverMinor: input.coverMinor ?? null,
+          // The cover is for staff to record when they accept it, so a contractor's own figure is ignored.
+          coverMinor: null,
           issuedOn: day(input.issuedOn),
           expiresOn: day(input.expiresOn),
           notes: input.notes,

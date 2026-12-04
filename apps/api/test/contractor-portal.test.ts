@@ -323,7 +323,10 @@ describe('contractor portal', () => {
         status: 'suspended',
       });
       const staff = (await f.manager.get(`/api/contractors/${f.sparksCo}`).expect(200)).body;
-      expect(staff.documents.find((d: { id: string }) => d.id === sent.id)).toMatchObject({ pendingCheck: true });
+      expect(staff.documents.find((d: { id: string }) => d.id === sent.id)).toMatchObject({
+        pendingCheck: true,
+        coverMinor: null,
+      });
       // Staff accept it: it counts, and the company is reinstated.
       await f.sparks.post(`/api/contractors/${f.sparksCo}/documents/${sent.id}/accept`).send({}).expect(403);
       await f.manager.post(`/api/contractors/${f.sparksCo}/documents/${sent.id}/accept`).send({}).expect(201);
