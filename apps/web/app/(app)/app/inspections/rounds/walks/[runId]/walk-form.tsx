@@ -237,15 +237,7 @@ export function WalkForm({
         <>
           <form className="card card-b stack g3" onSubmit={scan} aria-label="Record a stop" ref={scanForm}>
             <h2>Record a stop</h2>
-            {camera && (
-              <video
-                ref={video}
-                muted
-                playsInline
-                aria-label="Camera view"
-                style={{ width: '100%', borderRadius: 12 }}
-              />
-            )}
+            {camera && <video ref={video} muted playsInline aria-label="Camera view" className={styles.camera} />}
             {state === 'unsupported' && <p role="status">This browser cannot scan. Type the label code instead.</p>}
             {state === 'denied' && (
               <p role="alert">The camera is not available. Allow it in the browser, or type the label code instead.</p>
