@@ -152,6 +152,9 @@ test('adds a building round, walks it and finishes it', async ({ page }) => {
   await page.getByLabel('Label code').fill(code);
   await page.getByRole('button', { name: 'Record stop' }).click();
   await expect(page.getByText('Stop recorded.')).toBeVisible();
+  // The walk shows how many required stops are done, and the time each stop was recorded.
+  await expect(page.getByRole('progressbar', { name: 'Required stops scanned' })).toHaveAttribute('value', '1');
+  await expect(page.locator('ol time').first()).toHaveText(/\d{2}:\d{2}/);
   await page.getByLabel('How').selectOption('manual');
   await page.getByLabel('Note (needed for a problem, or when the label would not read)').fill('Label torn off');
   await page.getByRole('button', { name: 'Record stop' }).click();
