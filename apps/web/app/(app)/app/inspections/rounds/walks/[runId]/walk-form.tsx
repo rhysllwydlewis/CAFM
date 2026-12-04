@@ -169,6 +169,7 @@ export function WalkForm({
                   <Icon name={found ? (issue ? 'warning' : 'success') : 'scan'} size={20} />
                   <span className={styles.stopName}>
                     <span className="medium">{stop.label}</span>
+                    {found && !issue ? <span className="sr-only"> Scanned</span> : null}
                     {stop.required ? null : <span className="sm faint"> (optional)</span>}
                     {issue ? <span className="sm"> Problem</span> : null}
                     {found?.note ? (
