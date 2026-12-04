@@ -138,6 +138,9 @@ export class RamsController {
       assertNotRetired(rams);
       const draft = rams.versions[0]!;
       if (draft.status !== 'draft') throw ramsConflict('Only a draft can be changed. Start a new version instead.');
+      if (input.title && input.title !== rams.title && rams.approvedVersion) {
+        throw ramsConflict('The title can’t change once a version has been approved.');
+      }
       await tx.ramsVersion.update({ where: { id: draft.id }, data: versionData(input) });
       if (input.title && input.title !== rams.title) {
         await tx.rams.update({ where: { id }, data: { title: input.title } });

@@ -91,6 +91,10 @@ describe('RAMS', () => {
 
       // While a third version is drafted, version 2 stays the approved one.
       await f.admin.post(`${url}/${made.id}/versions`).send({}).expect(201);
+      await f.admin
+        .put(`${url}/${made.id}/draft`)
+        .send({ ...content(), title: 'Renamed after approval' })
+        .expect(409);
       await f.admin.post(`${url}/${made.id}/submit`).send({}).expect(201);
       const third = (
         await f.manager.post(`${url}/${made.id}/decision`).send({ decision: 'reject', note: 'Needs a rescue plan.' })
