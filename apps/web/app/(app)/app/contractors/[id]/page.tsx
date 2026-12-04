@@ -243,9 +243,13 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
                       : ''}
                   </div>
                 </div>
-                <span className={'badge ' + documentBadge(document.status)}>
-                  {documentStatusText(document.status, document.daysLeft)}
-                </span>
+                {document.pendingCheck ? (
+                  <span className="badge warning">Sent by the contractor, to check</span>
+                ) : (
+                  <span className={'badge ' + documentBadge(document.status)}>
+                    {documentStatusText(document.status, document.daysLeft)}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

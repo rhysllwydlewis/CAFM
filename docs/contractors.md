@@ -57,7 +57,9 @@ A person with the contractor role who is listed under a company (see People) see
 - Required checklist steps still have to be answered before a job is started or completed, and the portal doesn't show or answer them yet: the contractor is told how many are outstanding and to answer them from the link in the job's email. A checklist step in the portal is a later part of P2A-03c.
 - A job that is with another company, or another organisation, doesn't exist for them (a 404). Someone without a company, such as a member of staff, is refused (403). The portal needs the contractors feature and the contractor's own `work_orders.read` and `work_orders.close`.
 - A notice appears when the company's latest insurance or accreditation is running out or has run out.
-- Not built yet: uploading a certificate, the performance tile, quotes and invoices, and switching between organisations (P2A-03c is still open).
+- **Send a certificate** (`POST /api/contractor-portal/documents`, then the scan with `PUT /api/contractor-portal/documents/:id/attachments`): the form under the job lists takes the kind, reference, dates and a PDF or photo up to 8 MB. The portal also lists what the organisation has asked for and what is waiting to be checked. A company may have 20 waiting at once.
+- A certificate sent this way is marked **sent by the contractor, to check**. It doesn't count towards the documents the company must hold, doesn't stop an expiry notice and can't lift a suspension, because the contractor typed its dates. Staff with `contractors.manage` are told, open it on the contractor's page, check the scan and dates, and accept it (`POST /api/contractors/:id/documents/:documentId/accept`), which answers any open request for that kind of document and rechecks the company. To refuse one, remove it. Until it is accepted, only the company's own people can add scans to it.
+- Not built yet: the performance tile, quotes and invoices, and switching between organisations (P2A-03c is still open).
 
 ## The demo
 

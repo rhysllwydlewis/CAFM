@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { can, feature } from '@fmstead/shared';
+import { Icon } from '@fmstead/ui';
 import { AttachmentPanel } from '@/components/attachment-panel';
 import { contractorDetail, contractorDocumentFiles } from '@/lib/contractors';
 import { documentBadge, documentStatusText } from '@/lib/contractors-format';
 import { currentUser } from '@/lib/session';
+import { AcceptDocument } from '../../../accept-document';
 import { DocumentForm } from '../../../document-form';
 import { RemoveDocument } from '../../../remove-document';
 
@@ -46,6 +48,18 @@ export default async function ContractorDocumentPage({
           </div>
         )}
       </div>
+      {document.pendingCheck && (
+        <div className="callout" role="status">
+          <Icon name="warning" />
+          <div className="grow stack g2">
+            <span>
+              {contractor.name} sent this from the portal. It doesn’t count towards what they must hold until you have
+              checked the certificate and the dates below and accepted it.
+            </span>
+            {manage && <AcceptDocument contractorId={id} documentId={documentId} />}
+          </div>
+        </div>
+      )}
       <section className="card">
         <div className="card-h">
           <h2 className="h3">Certificate</h2>

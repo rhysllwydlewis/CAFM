@@ -52,7 +52,13 @@ async function scanOne(tx: Tx, tenantId: string, today: string) {
   // Documents about to run out, among those each approved contractor must hold. The latest of each kind counts.
   const contractors = await tx.contractor.findMany({
     where: { tenantId, status: 'approved' },
-    select: { id: true, name: true, requiredDocuments: true, documents: true },
+    select: {
+      id: true,
+      name: true,
+      requiredDocuments: true,
+      // A document the contractor added and staff haven't accepted yet doesn't count.
+      documents: { where: { pendingCheck: false } },
+    },
   });
   for (const contractor of contractors) {
     for (const typeKey of contractor.requiredDocuments) {

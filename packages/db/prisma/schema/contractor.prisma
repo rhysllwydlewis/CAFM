@@ -101,6 +101,9 @@ model ContractorDocument {
   /// Null for a certificate that doesn't run out.
   expiresOn    DateTime?          @map("expires_on") @db.Date
   notes        String?
+  /// True for a document the contractor added themselves from the portal, until staff accept it. Until then it does
+  /// not count towards the documents the contractor must hold.
+  pendingCheck Boolean            @default(false) @map("pending_check")
   createdById  String?            @map("created_by_id") @db.Uuid
   createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)

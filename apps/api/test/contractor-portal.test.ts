@@ -291,4 +291,83 @@ describe('contractor portal', () => {
       await f.cleanup();
     }
   });
+  it('sends a certificate to staff, who must accept it before it counts', async () => {
+    const f = await fixture();
+    try {
+      const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+      await owner.contractor.update({
+        where: { id: f.sparksCo },
+        data: { requiredDocuments: ['public_liability'], status: 'suspended', suspendedReason: 'insurance' },
+      });
+      const detail = { typeKey: 'public_liability', issuedOn: day(-10), expiresOn: day(300), coverMinor: 500_000_000 };
+      await f.sparks
+        .post(`${portal}/documents`)
+        .send({ ...detail, extra: 1 })
+        .expect(400);
+      const sent = (await f.sparks.post(`${portal}/documents`).send(detail).expect(201)).body;
+      const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
+      const files = `${portal}/documents/${sent.id}/attachments`;
+      await f.sparks.put(files).attach('file', pdf, { filename: 'pl.pdf', contentType: 'application/pdf' }).expect(200);
+      const seen = (await f.sparks.get(portal).expect(200)).body;
+      expect(seen.submitted).toEqual([expect.objectContaining({ id: sent.id, fileCount: 1, expiresOn: day(300) })]);
+      expect(seen.notices).toEqual([]);
+      // Staff are told, and an unrelated change that rechecks the company does not count the certificate yet.
+      expect(await owner.notification.count({ where: { tenantId: f.tenantId, title: { contains: 'sent a' } } })).toBe(
+        1,
+      );
+      await f.manager
+        .post(`/api/contractors/${f.sparksCo}/documents`)
+        .send({ typeKey: 'chas', expiresOn: day(100) })
+        .expect(201);
+      expect(await owner.contractor.findUniqueOrThrow({ where: { id: f.sparksCo } })).toMatchObject({
+        status: 'suspended',
+      });
+      const staff = (await f.manager.get(`/api/contractors/${f.sparksCo}`).expect(200)).body;
+      expect(staff.documents.find((d: { id: string }) => d.id === sent.id)).toMatchObject({
+        pendingCheck: true,
+        coverMinor: null,
+      });
+      // Staff accept it: it counts, and the company is reinstated.
+      await f.sparks.post(`/api/contractors/${f.sparksCo}/documents/${sent.id}/accept`).send({}).expect(403);
+      await f.manager.post(`/api/contractors/${f.sparksCo}/documents/${sent.id}/accept`).send({}).expect(201);
+      await f.manager.post(`/api/contractors/${f.sparksCo}/documents/${sent.id}/accept`).send({}).expect(409);
+      expect(await owner.contractor.findUniqueOrThrow({ where: { id: f.sparksCo } })).toMatchObject({
+        status: 'approved',
+      });
+      expect((await f.sparks.get(portal).expect(200)).body.submitted).toEqual([]);
+      // An accepted document's scan is no longer the contractor's to change.
+      await f.sparks
+        .put(files)
+        .attach('file', pdf, { filename: 'two.pdf', contentType: 'application/pdf' })
+        .expect(422);
+      const actions = (await owner.auditEvent.findMany({ where: { tenantId: f.tenantId } })).map((e) => e.action);
+      expect(actions).toEqual(expect.arrayContaining(['contractor.document_submit', 'contractor.document_accept']));
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('keeps one company, one organisation and staff out of another company’s certificates', async () => {
+    const f = await fixture();
+    try {
+      const detail = { typeKey: 'chas', expiresOn: '2031-01-01' };
+      const sent = (await f.sparks.post(`${portal}/documents`).send(detail).expect(201)).body;
+      const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
+      const upload = (agent: typeof f.gas) =>
+        agent
+          .put(`${portal}/documents/${sent.id}/attachments`)
+          .attach('file', pdf, { filename: 'a.pdf', contentType: 'application/pdf' });
+      await upload(f.gas).expect(404);
+      await upload(f.outsider).expect(404);
+      await upload(f.loose).expect(404);
+      await upload(f.manager).expect(404);
+      await f.gas.post(`${portal}/documents`).send({ typeKey: 'other' }).expect(400);
+      await f.outsider.post(`${portal}/documents`).send(detail).expect(403);
+      await f.manager.post(`${portal}/documents`).send(detail).expect(403);
+      expect((await f.gas.get(portal).expect(200)).body.submitted).toEqual([]);
+      expect(await owner.contractorDocument.count({ where: { contractorId: f.gasCo } })).toBe(0);
+    } finally {
+      await f.cleanup();
+    }
+  });
 });
