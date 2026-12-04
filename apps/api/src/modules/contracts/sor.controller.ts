@@ -165,9 +165,17 @@ export class SorController {
           message: 'This schedule has changed. Refresh it and try again.',
         });
       }
-      // Rates are in the schedule's currency, which can't change once there are any.
-      if (input.currency !== before.currency && (await tx.sorItem.count({ where: { tenantId, libraryId: id } })) > 0) {
-        throw new UnprocessableEntityException('The currency can’t change once the schedule has rates.');
+      // Rates are in the schedule's currency, which can't change once there are any, or while a contract
+      // prices from it (a contract and its schedule share one currency).
+      if (input.currency !== before.currency) {
+        if ((await tx.sorItem.count({ where: { tenantId, libraryId: id } })) > 0) {
+          throw new UnprocessableEntityException('The currency can’t change once the schedule has rates.');
+        }
+        if ((await tx.contract.count({ where: { tenantId, sorLibraryId: id, status: { not: 'terminated' } } })) > 0) {
+          throw new UnprocessableEntityException(
+            'The currency can’t change while a contract prices from this schedule.',
+          );
+        }
       }
       if (
         await tx.sorLibrary.findFirst({

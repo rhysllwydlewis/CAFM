@@ -337,6 +337,26 @@ describe('schedules of rates', () => {
   });
 });
 
+describe('a schedule’s currency and its contracts', () => {
+  it('keeps the currency of an empty schedule that a contract prices from', async () => {
+    const f = await fixture();
+    try {
+      const made = (await f.manager.post(`${sor}/libraries`).send(library()).expect(201)).body as {
+        id: string;
+        version: number;
+      };
+      await priced(f, made.id);
+      const res = await f.manager
+        .put(`${sor}/libraries/${made.id}`)
+        .send({ ...library(), version: made.version, active: true, currency: 'EUR' })
+        .expect(422);
+      expect(res.body.message).toMatch(/contract prices from this schedule/);
+    } finally {
+      await f.cleanup();
+    }
+  });
+});
+
 describe('importing a schedule of rates', () => {
   const csv = [
     'Code,Description,Unit,Rate,Trade',
