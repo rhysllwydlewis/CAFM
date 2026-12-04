@@ -245,6 +245,10 @@ test('records a stop by scanning its label with the camera', async ({ page }) =>
   await page.getByRole('button', { name: 'Scan label with camera' }).click();
   await expect(page.getByText('Stop recorded.')).toBeVisible();
   await expect(page.locator('.badge', { hasText: 'Scanned' })).toBeVisible();
+  // The progress bar counts the required stops scanned, and the stop shows when it was recorded.
+  const progress = page.getByRole('progressbar', { name: 'Required stops scanned' });
+  await expect(progress).toHaveJSProperty('value', 1);
+  await expect(page.locator('li time')).toHaveText(/\d{2}:\d{2}/);
 });
 
 test('keeps a stop scanned without signal and sends it when the connection returns', async ({ page, context }) => {
