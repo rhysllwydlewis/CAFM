@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AttachmentsModule } from '../attachments/attachments.module';
+import { ContractorPortalController } from './contractor-portal.controller';
 import { ContractorJobsController } from './contractor-jobs.controller';
 import { ChecklistTemplatesController, WorkOrderChecklistsController } from './work-order-checklists.controller';
 import { WorkOrderContractorsController } from './work-order-contractors.controller';
@@ -24,6 +25,7 @@ import { WorkOrdersController } from './work-orders.controller';
     WorkOrderSignaturesController,
     WorkOrderJobSheetController,
     ContractorJobsController,
+    ContractorPortalController,
   ],
 })
 export class WorkOrdersModule {}

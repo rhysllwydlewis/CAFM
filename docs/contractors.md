@@ -1,6 +1,6 @@
 # Contractors
 
-The directory of outside companies an organisation uses to do work, their insurance and accreditations, and the checks that keep a contractor who is out of date from being given jobs. This guide covers contractor companies, their documents, approval and suspension, and sending a job to a company from the directory. The contractor portal, quotes, site sign-in and scorecards are separate parts of P2A-03 and aren't built yet.
+The directory of outside companies an organisation uses to do work, their insurance and accreditations, and the checks that keep a contractor who is out of date from being given jobs. This guide covers contractor companies, their documents, approval and suspension, and sending a job to a company from the directory. The contractor portal's jobs page is built. Certificate upload from the portal, quotes, site sign-in and scorecards are separate parts of P2A-03 and aren't built yet.
 
 ## Who can see them
 
@@ -47,6 +47,18 @@ The people who work for a contractor are members of the organisation with the co
 
 The job page's contractor section offers the approved contractors from the directory. Choosing one needs the contractors feature and `contractors.read`. It uses its contact email (another address can be given) and links the job to the company, which then shows on the job and counts in the contractor's open jobs. A contractor who isn't approved is refused. Sending a job to a name and email address, with no company, works as before. Taking the job back, or giving it to a person, clears the link.
 
+## The contractor portal
+
+A person with the contractor role who is listed under a company (see People) sees **My jobs** in the menu (`/app/contractor-portal`). It shows only jobs that are with their company, in four lists: New (sent, not yet answered), Accepted (accepted, on the way or on site), Awaiting info (paused) and Completed. Each job shows its site and, when it is in a room or building, where in the site, with how to get in (the access notes of the site and of the place), any not-to-exceed limit and when a reply or fix is due.
+
+- **Accept** (`POST /api/contractor-portal/jobs/:id/accept`) takes a new job. **Decline** (`.../decline`, with a reason) hands a job that nobody has started back to the team: it returns to the queue, its emailed link stops working, and the people who can assign work are told. A started job can't be declined.
+- **Status** (`.../status`) moves an accepted job on (on my way, started, paused with a reason, complete), with the same checklist and SLA rules as the emailed link. Each change is written to the job's timeline and the audit log, marked as made through the portal.
+- Jobs still to do (new, accepted and awaiting info) are always all listed. Of the finished ones the 50 most recent are listed, and the Completed count is of every finished job, so a long history never hides work.
+- Required checklist steps still have to be answered before a job is started or completed, and the portal doesn't show or answer them yet: the contractor is told how many are outstanding and to answer them from the link in the job's email. A checklist step in the portal is a later part of P2A-03c.
+- A job that is with another company, or another organisation, doesn't exist for them (a 404). Someone without a company, such as a member of staff, is refused (403). The portal needs the contractors feature and the contractor's own `work_orders.read` and `work_orders.close`.
+- A notice appears when the company's latest insurance or accreditation is running out or has run out.
+- Not built yet: uploading a certificate, the performance tile, quotes and invoices, and switching between organisations (P2A-03c is still open).
+
 ## The demo
 
-The demo organisation has ten contractors: eight approved with their insurance and accreditations (Liftcare's public liability runs out in six days), Valley Plumbing suspended for expired insurance, and Northgate Lighting still onboarding. Cara Lloyd, the contractor persona, works for Sparks Electrical. Bank details aren't seeded, because they are kept encrypted by the API.
+The demo organisation has ten contractors: eight approved with their insurance and accreditations (Liftcare's public liability runs out in six days), Valley Plumbing suspended for expired insurance, and Northgate Lighting still onboarding. Cara Lloyd, the contractor persona, works for Sparks Electrical, and has three new jobs to answer and one on site in the portal. Bank details aren't seeded, because they are kept encrypted by the API.

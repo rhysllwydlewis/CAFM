@@ -67,13 +67,17 @@ register('notification.deliver', async (raw, ctx) => {
           fixDueAt: true,
         },
       });
-      // Send it only while it is still true: the job is unfinished, its clock is running and the target has not moved.
+      // A job declined by a contractor is a one-off notice, not an SLA alert: it is sent while the person can still see the
+      // job, whatever its clock is doing, and the checks above and here still apply.
+      // An SLA alert is sent only while it is still true: the job is unfinished, its clock is running and the target
+      // has not moved.
       const [, , target, level, dueMs] = notice.eventKey.split(':');
-      const current =
-        !!job &&
-        slaAlerts(job, new Date()).some(
-          (alert) => alert.target === target && alert.level === level && String(alert.due.getTime()) === dueMs,
-        );
+      const current = notice.eventKey.startsWith('work_order.declined:')
+        ? !!job
+        : !!job &&
+          slaAlerts(job, new Date()).some(
+            (alert) => alert.target === target && alert.level === level && String(alert.due.getTime()) === dueMs,
+          );
       if (!current) {
         await tx.notification.deleteMany({
           where: { id: notice.id, tenantId, readAt: null, emailSentAt: null, pushDeliveries: { none: {} } },
