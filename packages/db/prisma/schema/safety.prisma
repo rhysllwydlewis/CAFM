@@ -23,6 +23,7 @@ model Rams {
   contractor      Contractor?   @relation(fields: [tenantId, contractorId], references: [tenantId, id])
   location        Location?     @relation(fields: [tenantId, locationId], references: [tenantId, id])
   versions        RamsVersion[]
+  permits         Permit[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -63,4 +64,85 @@ model RamsVersion {
   @@unique([tenantId, id])
   @@unique([tenantId, ramsId, version])
   @@map("rams_version")
+}
+
+/// A permit to work: written permission to do one kind of dangerous work at one place for a limited time.
+model Permit {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  tenantId         String            @map("tenant_id") @db.Uuid
+  number           String
+  /// hot_works, working_at_height, confined_space, electrical_isolation or roof_access.
+  type             String
+  title            String
+  /// What will be done.
+  scope            String
+  locationId       String            @map("location_id") @db.Uuid
+  workOrderId      String?           @map("work_order_id") @db.Uuid
+  contractorId     String?           @map("contractor_id") @db.Uuid
+  /// The approved method statement the work follows.
+  ramsId           String?           @map("rams_id") @db.Uuid
+  /// Who does the work (a name, because a contractor's operative may not have a login).
+  receiverName     String            @map("receiver_name")
+  /// The controls that must be in place, one per entry.
+  controls         String[]
+  validFrom        DateTime          @map("valid_from") @db.Timestamptz(3)
+  validUntil       DateTime          @map("valid_until") @db.Timestamptz(3)
+  /// Hot works only: minutes of fire watch after the work is complete before the permit can close.
+  fireWatchMinutes Int?              @map("fire_watch_minutes")
+  /// requested, approved, issued, accepted, suspended, completed, closed or cancelled.
+  status           String            @default("requested")
+  requestedById    String?           @map("requested_by_id") @db.Uuid
+  approvedById     String?           @map("approved_by_id") @db.Uuid
+  approvedAt       DateTime?         @map("approved_at") @db.Timestamptz(3)
+  issuedById       String?           @map("issued_by_id") @db.Uuid
+  issuedAt         DateTime?         @map("issued_at") @db.Timestamptz(3)
+  acceptedById     String?           @map("accepted_by_id") @db.Uuid
+  acceptedAt       DateTime?         @map("accepted_at") @db.Timestamptz(3)
+  completedById    String?           @map("completed_by_id") @db.Uuid
+  completedAt      DateTime?         @map("completed_at") @db.Timestamptz(3)
+  closedById       String?           @map("closed_by_id") @db.Uuid
+  closedAt         DateTime?         @map("closed_at") @db.Timestamptz(3)
+  /// Why it was suspended or cancelled.
+  statusNote       String?           @map("status_note")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant           Tenant            @relation(fields: [tenantId], references: [id])
+  location         Location          @relation(fields: [tenantId, locationId], references: [tenantId, id])
+  workOrder        WorkOrder?        @relation(fields: [tenantId, workOrderId], references: [tenantId, id])
+  contractor       Contractor?       @relation(fields: [tenantId, contractorId], references: [tenantId, id])
+  rams             Rams?             @relation(fields: [tenantId, ramsId], references: [tenantId, id])
+  isolations       PermitIsolation[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([tenantId, locationId])
+  @@map("permit")
+}
+
+/// A lock-out/tag-out record on a permit: one energy source or service that is isolated while the work is done.
+model PermitIsolation {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  permitId     String    @map("permit_id") @db.Uuid
+  /// The isolation or lock reference, such as LOTO-118.
+  ref          String
+  /// What is isolated, such as "Gas valve GV-B1-02".
+  description  String
+  lockNumber   String?   @map("lock_number")
+  tagNumber    String?   @map("tag_number")
+  /// planned, isolated or restored.
+  state        String    @default("planned")
+  appliedById  String?   @map("applied_by_id") @db.Uuid
+  appliedAt    DateTime? @map("applied_at") @db.Timestamptz(3)
+  restoredById String?   @map("restored_by_id") @db.Uuid
+  restoredAt   DateTime? @map("restored_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant       Tenant    @relation(fields: [tenantId], references: [id])
+  permit       Permit    @relation(fields: [tenantId, permitId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, permitId, ref])
+  @@map("permit_isolation")
 }

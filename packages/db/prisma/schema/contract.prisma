@@ -1,8 +1,8 @@
 /// A contract the organisation holds: with a client (for a provider of facilities services) or with a supplier. It has
 /// a term, a value, the places it covers and the response and fix times it promises for each priority.
 model Contract {
-  id               String             @id @default(uuid(7)) @db.Uuid
-  tenantId         String             @map("tenant_id") @db.Uuid
+  id               String              @id @default(uuid(7)) @db.Uuid
+  tenantId         String              @map("tenant_id") @db.Uuid
   number           String
   name             String
   /// client or supplier. Jobs at the places a client contract covers are measured against its service levels.
@@ -11,36 +11,36 @@ model Contract {
   counterparty     String
   reference        String?
   /// draft, active or terminated. Whether the term has run out is worked out from the dates, never stored.
-  status           String             @default("draft")
-  startsOn         DateTime           @map("starts_on") @db.Date
-  endsOn           DateTime?          @map("ends_on") @db.Date
-  autoRenews       Boolean            @default(false) @map("auto_renews")
+  status           String              @default("draft")
+  startsOn         DateTime            @map("starts_on") @db.Date
+  endsOn           DateTime?           @map("ends_on") @db.Date
+  autoRenews       Boolean             @default(false) @map("auto_renews")
   /// Days of notice needed to end the contract or stop it renewing.
-  noticeDays       Int                @default(90) @map("notice_days")
-  breakOn          DateTime?          @map("break_on") @db.Date
+  noticeDays       Int                 @default(90) @map("notice_days")
+  breakOn          DateTime?           @map("break_on") @db.Date
   /// Whole pence (or the currency's minor unit) a year. A month's fee is a twelfth of it.
-  annualValueMinor Int?               @map("annual_value_minor")
-  currency         String             @default("GBP")
+  annualValueMinor Int?                @map("annual_value_minor")
+  currency         String              @default("GBP")
   scope            String?
-  ownerId          String?            @map("owner_id") @db.Uuid
+  ownerId          String?             @map("owner_id") @db.Uuid
   /// Who to call when a service level is missed: [{ name, role, email?, phone? }].
-  escalation       Json               @default("[]")
+  escalation       Json                @default("[]")
   /// The performance mechanism: the credit for each failed KPI as hundredths of a percent of a month's fee (null: no
   /// credits), the most credit in a month on the same scale, and how many working days a credit can be disputed for.
-  creditBps        Int?               @map("credit_bps")
-  capBps           Int                @default(1000) @map("cap_bps")
-  disputeDays      Int                @default(10) @map("dispute_days")
+  creditBps        Int?                @map("credit_bps")
+  capBps           Int                 @default(1000) @map("cap_bps")
+  disputeDays      Int                 @default(10) @map("dispute_days")
   /// What is left out of the measures, in words (such as force majeure), shown with the mechanism.
-  exclusionsNote   String?            @map("exclusions_note")
+  exclusionsNote   String?             @map("exclusions_note")
   /// The schedule of rates jobs under this contract are priced from, and the uplift (or discount, if negative) the
   /// contract agreed on it, in hundredths of a percent.
-  sorLibraryId     String?            @map("sor_library_id") @db.Uuid
-  sorAdjustmentBps Int                @default(0) @map("sor_adjustment_bps")
-  version          Int                @default(1)
-  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tenant           Tenant             @relation(fields: [tenantId], references: [id])
-  owner            Membership?        @relation("ContractOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict)
+  sorLibraryId     String?             @map("sor_library_id") @db.Uuid
+  sorAdjustmentBps Int                 @default(0) @map("sor_adjustment_bps")
+  version          Int                 @default(1)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant           Tenant              @relation(fields: [tenantId], references: [id])
+  owner            Membership?         @relation("ContractOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict)
   locations        ContractLocation[]
   slas             ContractSla[]
   dates            ContractDate[]
@@ -52,7 +52,7 @@ model Contract {
   scorecards       ContractScorecard[]
   deductions       ContractDeduction[]
   exclusions       ContractExclusion[]
-  sorLibrary       SorLibrary?        @relation(fields: [tenantId, sorLibraryId], references: [tenantId, id], onDelete: Restrict)
+  sorLibrary       SorLibrary?         @relation(fields: [tenantId, sorLibraryId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -114,30 +114,30 @@ model ContractDate {
 
 /// A measure a contract is held to: what is counted, the target, and whether missing it costs a credit.
 model ContractKpi {
-  id         String              @id @default(uuid(7)) @db.Uuid
-  tenantId   String              @map("tenant_id") @db.Uuid
-  contractId String              @map("contract_id") @db.Uuid
-  name       String
+  id            String              @id @default(uuid(7)) @db.Uuid
+  tenantId      String              @map("tenant_id") @db.Uuid
+  contractId    String              @map("contract_id") @db.Uuid
+  name          String
   /// sla_respond, sla_attend, sla_fix, ppm_on_time, csat or manual.
-  measure    String
+  measure       String
   /// Narrows the measure: { priorities?: number[], criticality?: string[], graceDays?: number }.
-  config     Json                @default("{}")
-  target     Decimal             @db.Decimal(10, 2)
+  config        Json                @default("{}")
+  target        Decimal             @db.Decimal(10, 2)
   /// at_least (a percentage or rating that must be reached) or at_most (a number that must not be exceeded).
-  comparison String              @default("at_least")
+  comparison    String              @default("at_least")
   /// percent, rating or number.
-  unit       String              @default("percent")
+  unit          String              @default("percent")
   /// A credit for this KPI, in place of the contract's own, as hundredths of a percent of a month's fee.
-  creditBps  Int?                @map("credit_bps")
+  creditBps     Int?                @map("credit_bps")
   /// Whether missing it can cost a credit at all.
-  deducts    Boolean             @default(true)
-  position   Int                 @default(0)
-  active     Boolean             @default(true)
-  createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tenant     Tenant              @relation(fields: [tenantId], references: [id])
-  contract   Contract            @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Cascade)
-  results    ContractKpiResult[]
+  deducts       Boolean             @default(true)
+  position      Int                 @default(0)
+  active        Boolean             @default(true)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant        Tenant              @relation(fields: [tenantId], references: [id])
+  contract      Contract            @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Cascade)
+  results       ContractKpiResult[]
   deductionRows ContractDeduction[]
 
   @@unique([tenantId, id])
@@ -178,20 +178,20 @@ model ContractKpiResult {
 
 /// A month that has been finalised: its results are kept and its credits proposed.
 model ContractScorecard {
-  id            String              @id @default(uuid(7)) @db.Uuid
-  tenantId      String              @map("tenant_id") @db.Uuid
-  contractId    String              @map("contract_id") @db.Uuid
-  period        DateTime            @db.Date
-  finalisedAt   DateTime            @default(now()) @map("finalised_at") @db.Timestamptz(3)
-  finalisedById String?             @map("finalised_by_id") @db.Uuid
+  id              String              @id @default(uuid(7)) @db.Uuid
+  tenantId        String              @map("tenant_id") @db.Uuid
+  contractId      String              @map("contract_id") @db.Uuid
+  period          DateTime            @db.Date
+  finalisedAt     DateTime            @default(now()) @map("finalised_at") @db.Timestamptz(3)
+  finalisedById   String?             @map("finalised_by_id") @db.Uuid
   /// The month's fee and the credit mechanism as they were, so a later change to the contract rewrites nothing.
-  monthlyFeeMinor Int?              @map("monthly_fee_minor")
+  monthlyFeeMinor Int?                @map("monthly_fee_minor")
   /// The most credit the month could carry, in minor units, as the mechanism stood.
-  capMinor      Int?                @map("cap_minor")
-  currency      String              @default("GBP")
-  tenant        Tenant              @relation(fields: [tenantId], references: [id])
-  contract      Contract            @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Cascade)
-  deductions    ContractDeduction[]
+  capMinor        Int?                @map("cap_minor")
+  currency        String              @default("GBP")
+  tenant          Tenant              @relation(fields: [tenantId], references: [id])
+  contract        Contract            @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Cascade)
+  deductions      ContractDeduction[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, contractId, period])
@@ -237,19 +237,19 @@ model ContractDeduction {
 /// Work left out of a contract's measures: one job (a delay the client caused), or every job raised in a run of days
 /// (force majeure). Always with the reason, so an exclusion can be defended.
 model ContractExclusion {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
-  contractId  String   @map("contract_id") @db.Uuid
-  workOrderId String?  @map("work_order_id") @db.Uuid
-  startsOn    DateTime? @map("starts_on") @db.Date
-  endsOn      DateTime? @map("ends_on") @db.Date
+  id          String     @id @default(uuid(7)) @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  contractId  String     @map("contract_id") @db.Uuid
+  workOrderId String?    @map("work_order_id") @db.Uuid
+  startsOn    DateTime?  @map("starts_on") @db.Date
+  endsOn      DateTime?  @map("ends_on") @db.Date
   /// client_delay, force_majeure or other.
   kind        String
   reason      String
-  createdById String?  @map("created_by_id") @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  tenant      Tenant   @relation(fields: [tenantId], references: [id])
-  contract    Contract @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Cascade)
+  createdById String?    @map("created_by_id") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant      Tenant     @relation(fields: [tenantId], references: [id])
+  contract    Contract   @relation(fields: [tenantId, contractId], references: [tenantId, id], onDelete: Cascade)
   workOrder   WorkOrder? @relation(fields: [tenantId, workOrderId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, id])
@@ -284,24 +284,24 @@ model SorLibrary {
 
 /// One priced piece of work, found by its code.
 model SorItem {
-  id          String     @id @default(uuid(7)) @db.Uuid
-  tenantId    String     @map("tenant_id") @db.Uuid
-  libraryId   String     @map("library_id") @db.Uuid
+  id          String          @id @default(uuid(7)) @db.Uuid
+  tenantId    String          @map("tenant_id") @db.Uuid
+  libraryId   String          @map("library_id") @db.Uuid
   code        String
   description String
   /// each, m, m2, hour and so on, as the schedule words it.
   unit        String
   /// The rate for one unit, in minor units.
-  rateMinor   Int        @map("rate_minor")
+  rateMinor   Int             @map("rate_minor")
   trade       String?
   category    String?
   /// How a job's cost entry for it is recorded: labour, parts or subcontract.
-  costKind    String     @default("subcontract") @map("cost_kind")
-  active      Boolean    @default(true)
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tenant      Tenant     @relation(fields: [tenantId], references: [id])
-  library     SorLibrary @relation(fields: [tenantId, libraryId], references: [tenantId, id], onDelete: Cascade)
+  costKind    String          @default("subcontract") @map("cost_kind")
+  active      Boolean         @default(true)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  library     SorLibrary      @relation(fields: [tenantId, libraryId], references: [tenantId, id], onDelete: Cascade)
   costs       WorkOrderCost[]
 
   @@unique([tenantId, id])

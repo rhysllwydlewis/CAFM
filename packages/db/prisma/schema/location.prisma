@@ -33,6 +33,7 @@ model Location {
   inspectionRounds       InspectionRound[]
   roundCheckpoints       RoundCheckpoint[]
   inspectionRoundRuns    InspectionRoundRun[]
+  permits                Permit[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
