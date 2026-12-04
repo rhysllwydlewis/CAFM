@@ -113,9 +113,7 @@ export default async function ContractorPortalPage({
                   <th scope="col">Site and access</th>
                   <th scope="col">Priority</th>
                   <th scope="col">{tab === 'new' ? 'Respond by' : 'Fix by'}</th>
-                  <th scope="col">
-                    <span className="sr-only">Actions</span>
-                  </th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
