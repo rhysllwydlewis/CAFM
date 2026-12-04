@@ -364,6 +364,8 @@ export class ContractPerformanceController {
       if (isAfter(periodRange(period).from, today())) {
         throw new UnprocessableEntityException('That month has not started.');
       }
+      // Serialise two finalisations of the same month, so the second gets the 409 below rather than a unique-key error.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${id}:${period}`}, 0))`;
       if (
         await tx.contractScorecard.findFirst({ where: { tenantId, contractId: id, period: asDate(`${period}-01`) } })
       ) {
@@ -642,9 +644,14 @@ export class ContractPerformanceController {
       const row = await tx.contractDeduction.findFirst({ where: { tenantId, contractId: id, id: deductionId } });
       if (!row) throw missingDeduction();
       const { data, action, changes } = await decide(tx, row, auth);
-      const next = await tx.contractDeduction.update({
-        where: { id: deductionId },
-        data,
+      // Guarded on the status the decision was made from, so two people acting at once can't both succeed.
+      const moved = await tx.contractDeduction.updateMany({
+        where: { id: deductionId, tenantId, status: row.status },
+        data: data as Prisma.ContractDeductionUpdateManyMutationInput,
+      });
+      if (moved.count === 0) throw new ConflictException('That credit has just been changed. Reload and try again.');
+      const next = await tx.contractDeduction.findFirstOrThrow({
+        where: { id: deductionId, tenantId },
         include: { kpi: { select: { name: true } } },
       });
       await audit(
