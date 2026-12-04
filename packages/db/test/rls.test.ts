@@ -602,6 +602,10 @@ it('isolates checklists, sign-offs and job photos and refuses answers the API ne
   await expect(
     file({ workOrderId: boilerJob, inspectionId: randomUUID(), inspectionItemKey: 'doors' }),
   ).rejects.toThrow(/record_attachment_parent_check/);
+  // A certificate's file can't also belong to another record.
+  await expect(
+    file({ complianceCertificateId: randomUUID(), assetId: seedId('asset:demo-estates:boiler-2') }),
+  ).rejects.toThrow(/record_attachment_parent_check/);
 });
 
 it('isolates planned maintenance and refuses schedules the API never produces', async () => {
