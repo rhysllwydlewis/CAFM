@@ -664,6 +664,28 @@ describe('finalising a month and its credits', () => {
     }
   });
 
+  it('lets only one of two simultaneous finalisations or decisions on a credit succeed', async () => {
+    const f = await fixture();
+    try {
+      const { url } = await failing(f, {});
+      const both = await Promise.all([
+        f.manager.post(`${url}/scorecards/${last}/finalise`).send({}),
+        f.manager.post(`${url}/scorecards/${last}/finalise`).send({}),
+      ]);
+      expect(both.map(({ status }) => status).sort()).toEqual([201, 409]);
+      const [credit] = (await f.manager.get(`${url}/deductions`).expect(200)).body as { id: string }[];
+      const decisions = await Promise.all([
+        f.manager.post(`${url}/deductions/${credit!.id}/agree`).send({}),
+        f.manager.post(`${url}/deductions/${credit!.id}/dispute`).send({ note: 'Not our fault' }),
+      ]);
+      // The loser is refused, either as a conflict or because the credit is no longer in the state it needs.
+      expect(decisions.filter(({ status }) => status === 201)).toHaveLength(1);
+      expect(decisions.filter(({ status }) => [409, 422].includes(status))).toHaveLength(1);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('uses a KPI’s own credit, and none for a KPI that cannot cost one', async () => {
     const f = await fixture();
     try {
