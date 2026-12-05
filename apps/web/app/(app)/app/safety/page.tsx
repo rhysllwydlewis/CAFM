@@ -45,6 +45,11 @@ export default async function SafetyPage({
           <h1 className="page-title">Health &amp; safety</h1>
           <p className="page-sub">Permits to work and risk assessments with method statements (RAMS).</p>
         </div>
+        {view === 'rams' && can(user, 'rams.manage') && (
+          <Link className="btn primary" href="/app/safety/rams/new">
+            Write a RAMS
+          </Link>
+        )}
         {view === 'permits' && can(user, 'permit.manage') && (
           <Link className="btn primary" href="/app/safety/permits/new">
             Request a permit
