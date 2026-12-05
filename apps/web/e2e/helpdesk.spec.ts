@@ -51,7 +51,9 @@ test('a QR report reaches Helpdesk, stays private and can be rated after complet
     await page.getByLabel('Location', { exact: true }).selectOption(cardiff);
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page.getByRole('link', { name: title })).toBeVisible();
-    await expect(page.getByText('P1 Emergency')).toBeVisible();
+    // contracts.spec.ts renames P1 for the whole organisation for a few seconds, and files run on two workers at
+    // once, so the queue may show the renamed label. Either one proves the water-near-electrics answer made it P1.
+    await expect(page.getByText(/P1 Emergency|Category A: 2 hour/)).toBeVisible();
     await checkAccessibility(page);
     await page.getByRole('link', { name: title }).click();
     await expect(page).toHaveURL('/app/helpdesk/' + id);
