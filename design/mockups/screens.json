@@ -424,6 +424,14 @@
     "file": "05-commercial.js"
   },
   {
+    "id": "contractors-07-siterules",
+    "group": "Contractors & contracts",
+    "title": "Site rules and inductions",
+    "viewport": "desktop",
+    "theme": "light",
+    "file": "05-commercial.js"
+  },
+  {
     "id": "contractors-04-rfq",
     "group": "Contractors & contracts",
     "title": "Request for quote: comparison",
