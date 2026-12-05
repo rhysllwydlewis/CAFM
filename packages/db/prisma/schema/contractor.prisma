@@ -1,51 +1,53 @@
 /// An outside company the organisation uses to do work: a contractor or supplier. It is approved before it is given
 /// jobs and can be suspended, by hand or (with its accreditations) when its insurance runs out.
 model Contractor {
-  id                  String                      @id @default(uuid(7)) @db.Uuid
-  tenantId            String                      @map("tenant_id") @db.Uuid
-  number              String
-  name                String
+  id                   String                      @id @default(uuid(7)) @db.Uuid
+  tenantId             String                      @map("tenant_id") @db.Uuid
+  number               String
+  name                 String
   /// onboarding, approved, suspended or inactive. Only an approved contractor is given new jobs.
-  status              String                      @default("onboarding")
+  status               String                      @default("onboarding")
   /// Why it is suspended: insurance (automatic), accreditation (automatic) or manual. Null unless suspended.
-  suspendedReason     String?                     @map("suspended_reason")
-  suspendedAt         DateTime?                   @map("suspended_at") @db.Timestamptz(3)
-  approvedAt          DateTime?                   @map("approved_at") @db.Timestamptz(3)
+  suspendedReason      String?                     @map("suspended_reason")
+  suspendedAt          DateTime?                   @map("suspended_at") @db.Timestamptz(3)
+  approvedAt           DateTime?                   @map("approved_at") @db.Timestamptz(3)
   /// What they do, in the organisation's own words (electrical, gas, lifts and so on).
-  trades              String[]
+  trades               String[]
   /// Where they work: regions or counties, in words.
-  coverage            String[]
-  contactName         String?                     @map("contact_name")
-  contactEmail        String?                     @map("contact_email")
-  contactPhone        String?                     @map("contact_phone")
-  address             String?
-  companyNumber       String?                     @map("company_number")
-  vatNumber           String?                     @map("vat_number")
+  coverage             String[]
+  contactName          String?                     @map("contact_name")
+  contactEmail         String?                     @map("contact_email")
+  contactPhone         String?                     @map("contact_phone")
+  address              String?
+  companyNumber        String?                     @map("company_number")
+  vatNumber            String?                     @map("vat_number")
   /// Hourly rates in whole minor units of the currency: ordinary hours and out of hours.
-  rateDayMinor        Int?                        @map("rate_day_minor")
-  rateOutOfHoursMinor Int?                        @map("rate_out_of_hours_minor")
-  currency            String                      @default("GBP")
-  paymentTermsDays    Int?                        @map("payment_terms_days")
+  rateDayMinor         Int?                        @map("rate_day_minor")
+  rateOutOfHoursMinor  Int?                        @map("rate_out_of_hours_minor")
+  currency             String                      @default("GBP")
+  paymentTermsDays     Int?                        @map("payment_terms_days")
   /// On the preferred supplier list.
-  preferred           Boolean                     @default(false)
+  preferred            Boolean                     @default(false)
   /// The kinds of document it must hold, current, to be approved and stay approved (insurances and accreditations).
-  requiredDocuments   String[]                    @default(["public_liability", "employers_liability"]) @map("required_documents")
-  notes               String?
-  version             Int                         @default(1)
-  createdAt           DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tenant              Tenant                      @relation(fields: [tenantId], references: [id])
-  banking             ContractorBanking?
-  users               ContractorUser[]
-  documents           ContractorDocument[]
-  documentRequests    ContractorDocumentRequest[]
-  workOrders          WorkOrder[]
-  rams                Rams[]
+  requiredDocuments    String[]                    @default(["public_liability", "employers_liability"]) @map("required_documents")
+  notes                String?
+  version              Int                         @default(1)
+  createdAt            DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant               Tenant                      @relation(fields: [tenantId], references: [id])
+  banking              ContractorBanking?
+  users                ContractorUser[]
+  documents            ContractorDocument[]
+  documentRequests     ContractorDocumentRequest[]
+  workOrders           WorkOrder[]
+  rams                 Rams[]
   ramsAcknowledgements RamsAcknowledgement[]
-  permits             Permit[]
-  rfqInvitations      RfqInvitation[]
-  rfqQuotes           RfqQuote[]
-  sends               WorkOrderContractor[]
+  siteInductions       SiteInduction[]
+  siteVisits           SiteVisit[]
+  permits              Permit[]
+  rfqInvitations       RfqInvitation[]
+  rfqQuotes            RfqQuote[]
+  sends                WorkOrderContractor[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])

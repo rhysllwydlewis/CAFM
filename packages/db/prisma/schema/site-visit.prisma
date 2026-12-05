@@ -1,0 +1,76 @@
+/// How a site checks contractors in: where its geo-fence is and whether an induction is needed. One per location.
+/// Coordinates are WGS84 degrees. With no rule a site takes sign-ins without a location check or an induction.
+model SiteAccessRule {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  tenantId           String   @map("tenant_id") @db.Uuid
+  locationId         String   @map("location_id") @db.Uuid
+  latitude           Float
+  longitude          Float
+  /// How far from the point a sign-in may be, in metres.
+  radiusMetres       Int      @default(200) @map("radius_metres")
+  inductionRequired  Boolean  @default(true) @map("induction_required")
+  /// How long an induction lasts, in days. Null means it doesn't run out.
+  inductionValidDays Int?     @map("induction_valid_days")
+  version            Int      @default(1)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant             Tenant   @relation(fields: [tenantId], references: [id])
+  location           Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, locationId])
+  @@map("site_access_rule")
+}
+
+/// A person from a contractor company who has done a site's induction.
+model SiteInduction {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  locationId   String     @map("location_id") @db.Uuid
+  contractorId String     @map("contractor_id") @db.Uuid
+  membershipId String     @map("membership_id") @db.Uuid
+  completedAt  DateTime   @map("completed_at") @db.Timestamptz(3)
+  /// Null when the induction doesn't run out.
+  expiresAt    DateTime?  @map("expires_at") @db.Timestamptz(3)
+  recordedById String?    @map("recorded_by_id") @db.Uuid
+  note         String?
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant       Tenant     @relation(fields: [tenantId], references: [id])
+  location     Location   @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Cascade)
+  contractor   Contractor @relation(fields: [tenantId, contractorId], references: [tenantId, id], onDelete: Cascade)
+  membership   Membership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, locationId, membershipId])
+  @@index([tenantId, contractorId])
+  @@map("site_induction")
+}
+
+/// One person's time on a site: signed in, then signed out. At most one open visit per person.
+model SiteVisit {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  locationId   String     @map("location_id") @db.Uuid
+  contractorId String     @map("contractor_id") @db.Uuid
+  membershipId String     @map("membership_id") @db.Uuid
+  signedInAt   DateTime   @default(now()) @map("signed_in_at") @db.Timestamptz(3)
+  signedOutAt  DateTime?  @map("signed_out_at") @db.Timestamptz(3)
+  /// Distance from the site's point in metres when the location was checked. Null when no check was made.
+  inDistanceM  Int?       @map("in_distance_m")
+  outDistanceM Int?       @map("out_distance_m")
+  /// Whether a location was sent with the sign-in, so a visit with none is told apart from one at distance zero.
+  inChecked    Boolean    @default(false) @map("in_checked")
+  outChecked   Boolean    @default(false) @map("out_checked")
+  note         String?
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant       Tenant     @relation(fields: [tenantId], references: [id])
+  location     Location   @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Cascade)
+  contractor   Contractor @relation(fields: [tenantId, contractorId], references: [tenantId, id], onDelete: Cascade)
+  membership   Membership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, locationId, signedInAt])
+  @@index([tenantId, contractorId])
+  @@index([tenantId, membershipId, signedOutAt])
+  @@map("site_visit")
+}

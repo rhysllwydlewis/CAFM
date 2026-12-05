@@ -75,8 +75,20 @@ Screens: **Contractors → Requests for quote** lists them (`/app/contractors/rf
 
 API: `GET/POST /api/rfqs`, `GET /api/rfqs/:id`, `POST /api/rfqs/:id/open|cancel|award`; for the company, `GET /api/contractor-portal/rfqs`, `GET .../:id`, `PUT .../:id/quote`, `POST .../:id/decline`. Plan-gated by `contractors`; the company's own routes need `quotes.submit`, which the Contractor role has.
 
+## Site sign-in
+
+Contractor people sign in to a site when they arrive and out when they leave, and staff see who is on site. This part is the data and the API; the screens come next.
+
+- **A site's rule** (`PUT /api/site-visits/rules/:locationId`, `contractors.manage`; read with `contractors.read`) sets the geo-fence (a point, and a radius of 10 to 5,000 metres, 200 by default), whether an induction is needed, and how many days an induction lasts (none means it doesn't run out). Only a location of kind site can have one. A site with no rule takes sign-ins with no location or induction check. `DELETE` on the same path removes the rule.
+- **Inductions** (`POST /api/site-visits/inductions`, `contractors.manage`) record that a person from a contractor company has done a site's induction, dated now or earlier. It runs out after the days the rule sets, counted from the date it was done. `GET /api/site-visits/inductions` lists them and `DELETE .../inductions/:id` removes one.
+- **Signing in** (`POST /api/contractor-portal/site-visits/sign-in`, needs `site_visits.record`, which the Contractor role has) takes the site and the phone's position. At a site with a rule it is refused when no position is sent, when the position is outside the fence (the answer says how far away it is), or when the person has no current induction. A company that isn't approved can't sign in. A person can be signed in to one site at a time.
+- **Signing out** (`.../sign-out`) is never refused for being away from the site. If a position is sent, the distance is kept. Staff with `contractors.manage` can sign someone out who left without doing it (`POST /api/site-visits/:id/sign-out`).
+- `GET /api/site-visits` lists visits, newest first, filtered by site, company or `open=true` (people on site now). `GET /api/contractor-portal/site-visits` gives a contractor where they are signed in now, the sites they can sign in to and their recent visits. The sites are those with a rule and those the company has jobs at.
+- Recording a rule, an induction, a sign-in or a sign-out is written to the audit log. The position itself isn't kept, only the distance from the site.
+- Not built yet: the screens (the portal's sign-in page and the staff list of who is on site), jobs at a building or room counting towards their site, and tying a sign-in to a permit to work.
+
 ## The demo
 
-The demo organisation has ten contractors: eight approved with their insurance and accreditations (Liftcare's public liability runs out in six days), Valley Plumbing suspended for expired insurance, and Northgate Lighting still onboarding. Cara Lloyd, the contractor persona, works for Sparks Electrical, and has three new jobs to answer and one on site in the portal. Bank details aren't seeded, because they are kept encrypted by the API.
+The demo organisation has ten contractors: eight approved with their insurance and accreditations (Liftcare's public liability runs out in six days), Valley Plumbing suspended for expired insurance, and Northgate Lighting still onboarding. Cardiff HQ checks contractors in (a 250 metre fence and a year-long induction). Cara Lloyd, the contractor persona, works for Sparks Electrical, has done that induction and has one finished visit, and has three new jobs to answer and one on site in the portal. Bank details aren't seeded, because they are kept encrypted by the API.
 
 The demo also has two requests for quotes: RFQ-0001 (open, with Sparks Electrical's quote in) and RFQ-0002 (awarded to Severn Gas).

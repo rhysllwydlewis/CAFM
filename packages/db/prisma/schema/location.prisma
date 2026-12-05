@@ -34,6 +34,9 @@ model Location {
   roundCheckpoints       RoundCheckpoint[]
   inspectionRoundRuns    InspectionRoundRun[]
   permits                Permit[]
+  siteAccessRule         SiteAccessRule?
+  siteInductions         SiteInduction[]
+  siteVisits             SiteVisit[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])

@@ -37,3 +37,4 @@ export * from './contract-performance';
 export * from './sor';
 export * from './contractor-portal';
 export * from './permits';
+export * from './site-visits';
