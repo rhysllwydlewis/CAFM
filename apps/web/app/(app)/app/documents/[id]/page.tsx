@@ -38,8 +38,8 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   const document = await documentDetail(id);
   if (!document) notFound();
   const manage = can(user, 'documents.manage');
-  const [folders, types] = manage ? await Promise.all([documentFolders(), documentTypes()]) : [[], []];
-  const folder = (await documentFolders()).find((item) => item.id === document.folderId);
+  const [folders, types] = await Promise.all([documentFolders(), manage ? documentTypes() : []]);
+  const folder = folders.find((item) => item.id === document.folderId);
   const current = document.versions[0];
   const mine = document.checkedOutById === user.membershipId;
   const open = document.status === 'active' && (!document.checkedOutById || mine);
