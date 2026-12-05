@@ -8,6 +8,10 @@ export const ramsInclude = {
   contractor: { select: { id: true, name: true } },
   location: { select: { id: true, name: true } },
   versions: { orderBy: { version: 'desc' } },
+  acknowledgements: {
+    orderBy: { acknowledgedAt: 'desc' },
+    include: { contractor: { select: { id: true, name: true } } },
+  },
 } satisfies Prisma.RamsInclude;
 export type RamsRow = Prisma.RamsGetPayload<{ include: typeof ramsInclude }>;
 type VersionRow = RamsRow['versions'][number];
@@ -45,7 +49,18 @@ export function toSummary(row: RamsRow): RamsSummary {
   };
 }
 
-export const toDetail = (row: RamsRow): RamsDetail => ({ ...toSummary(row), versions: row.versions.map(toVersion) });
+export const toDetail = (row: RamsRow): RamsDetail => ({
+  ...toSummary(row),
+  versions: row.versions.map(toVersion),
+  acknowledgements: row.acknowledgements
+    .filter((entry) => entry.version === row.approvedVersion)
+    .map((entry) => ({
+      version: entry.version,
+      contractor: entry.contractor,
+      personName: entry.personName,
+      acknowledgedAt: entry.acknowledgedAt.toISOString(),
+    })),
+});
 
 export async function loadRams(tx: Tx, tenantId: string, id: string): Promise<RamsRow> {
   const row = await tx.rams.findFirst({ where: { tenantId, id }, include: ramsInclude });

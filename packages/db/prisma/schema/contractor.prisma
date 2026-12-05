@@ -41,6 +41,7 @@ model Contractor {
   documentRequests    ContractorDocumentRequest[]
   workOrders          WorkOrder[]
   rams                Rams[]
+  ramsAcknowledgements RamsAcknowledgement[]
   permits             Permit[]
   rfqInvitations      RfqInvitation[]
   rfqQuotes           RfqQuote[]

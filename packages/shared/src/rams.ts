@@ -111,6 +111,37 @@ export interface RamsSummary {
   updatedAt: string;
 }
 
+/** One person's confirmation that they read an approved version. */
+export interface RamsAcknowledgementView {
+  version: number;
+  contractor: { id: string; name: string };
+  personName: string;
+  acknowledgedAt: string;
+}
+
 export interface RamsDetail extends RamsSummary {
   versions: RamsVersionView[];
+  /** Confirmations for the approved version only, newest first. */
+  acknowledgements: RamsAcknowledgementView[];
+}
+
+/** A RAMS as the contractor company sees it: its approved version, and whether the signed-in person has read it. */
+export interface PortalRams {
+  id: string;
+  number: string;
+  title: string;
+  location: { id: string; name: string } | null;
+  version: number;
+  activity: string;
+  hazards: Hazard[];
+  methodSteps: string[];
+  ppe: string[];
+  emergency: string | null;
+  validUntil: string | null;
+  /** True once the approval has run out, so it can't be acknowledged. */
+  expired: boolean;
+  acknowledged: boolean;
+  acknowledgedAt: string | null;
+  /** How many people at the company have acknowledged this version. */
+  acknowledgedCount: number;
 }
