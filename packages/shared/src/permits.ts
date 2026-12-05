@@ -119,6 +119,7 @@ export const listPermitsSchema = z.object({
   status: z.enum(PERMIT_STATUSES).optional(),
   type: z.enum(PERMIT_TYPES).optional(),
   locationId: uuid.optional(),
+  workOrderId: uuid.optional(),
   q: z.string().trim().max(100).optional(),
 });
 

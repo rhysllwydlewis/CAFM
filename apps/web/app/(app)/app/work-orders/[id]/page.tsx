@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { can, feature } from '@fmstead/shared';
 import { contractorList } from '@/lib/contractors';
+import { permitList } from '@/lib/safety';
 import { currentUser } from '@/lib/session';
 import { workOrderCosts, workOrderForms, workOrderRecord } from '@/lib/work-orders';
 import { WorkOrderDetail } from '../work-order-detail';
@@ -25,6 +26,10 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ id: 
           hasEmail: Boolean(contactEmail),
         }))
       : [];
+  const permits =
+    can(user, 'safety.read') && feature(user.entitlements, 'health_safety')
+      ? await permitList({ workOrderId: id }).catch(() => undefined)
+      : undefined;
   return (
     <WorkOrderDetail
       record={record}
@@ -39,6 +44,7 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ id: 
       forms={await workOrderForms(id, canEdit)}
       memberId={user.membershipId}
       companies={companies}
+      permits={permits}
     />
   );
 }
