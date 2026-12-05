@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Permit to work, fire watch and print: a hot works permit counts down the fire watch once the work is complete, and **Print permit** gives a clean one-page copy without the menus or buttons.
 - Contractor site sign-in (data and API): sites can set a geo-fence and an induction rule, staff record inductions, and contractor people can sign in and out with their location checked. The screens follow.
 - Requests for quotes: companies asked to quote now get an email when the request is sent, and every company that quoted is told the outcome when it is awarded. An award also leaves a private note on the linked work order.
 - Contractor portal: a Quotes page lists the requests for quotes your company was asked about. Open one to read the scope, send a quote line by line (quantity, price each, days to start, warranty, how long the price holds), change it while the request is open, or turn the request down with a reason. You only ever see your own company's quote.
