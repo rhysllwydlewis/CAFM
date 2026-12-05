@@ -3,7 +3,14 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@fmstead/ui';
-import { parseMoneyMinor, quoteTotalMinor, RFQ_MAX_LINES, RFQ_MAX_LINE_MINOR, contractMoney } from '@fmstead/shared';
+import {
+  parseMoneyMinor,
+  quoteTotalMinor,
+  RFQ_MAX_LINES,
+  RFQ_MAX_LINE_MINOR,
+  RFQ_MAX_TOTAL_MINOR,
+  contractMoney,
+} from '@fmstead/shared';
 import { send } from '../../contractors/send';
 import styles from '../../contracts/contracts.module.css';
 
@@ -57,7 +64,7 @@ export function QuoteForm({
 
   const parsed = rows.map((row) => ({
     description: row.description.trim(),
-    quantity: /^\d{1,6}$/.test(row.quantity.trim()) ? Number(row.quantity) : null,
+    quantity: /^\d{1,6}$/.test(row.quantity.trim()) && Number(row.quantity) <= 100_000 ? Number(row.quantity) : null,
     unitMinor: parseMoneyMinor(row.price, RFQ_MAX_LINE_MINOR),
   }));
   const complete = parsed.every((line) => line.description && line.quantity && line.unitMinor !== null);
@@ -70,7 +77,10 @@ export function QuoteForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem('');
-    if (!complete) return setProblem('Give every line a description, a whole quantity and a price, such as 48.90.');
+    if (!complete)
+      return setProblem('Give every line a description, a whole quantity (up to 100,000) and a price, such as 48.90.');
+    if (total !== null && total > RFQ_MAX_TOTAL_MINOR)
+      return setProblem(`A quote can’t come to more than ${contractMoney(RFQ_MAX_TOTAL_MINOR, currency)}.`);
     if (!/^\d{1,4}$/.test(lead.trim())) return setProblem('Say how many days you need to start, using whole days.');
     if (!/^\d{1,3}$/.test(warranty.trim())) return setProblem('Give the warranty in whole months, or 0 for none.');
     setBusy(true);
