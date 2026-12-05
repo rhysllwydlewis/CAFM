@@ -24,7 +24,10 @@ export function InductionForm({ locationId, people }: { locationId: string; peop
     const failed = await send('/site-visits/inductions', 'POST', {
       locationId,
       membershipId,
-      ...(doneOn ? { completedAt: new Date(`${doneOn}T09:00:00Z`).toISOString() } : {}),
+      // Today is left to the API (now), since 09:00 UTC may still be in the future.
+      ...(doneOn && doneOn !== new Date().toISOString().slice(0, 10)
+        ? { completedAt: new Date(`${doneOn}T09:00:00Z`).toISOString() }
+        : {}),
       note: note.trim() || null,
     });
     setBusy(false);
