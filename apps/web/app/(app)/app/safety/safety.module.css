@@ -46,3 +46,26 @@
   margin: 0;
   list-style: none;
 }
+
+.printSheet {
+  max-width: none;
+}
+
+@media print {
+  .screenOnly,
+  :global(body):has(.printSheet) :global(.app) > :not(:global(.main)),
+  :global(body):has(.printSheet) :global(.main) > :not(:global(.page)) {
+    display: none !important;
+  }
+  :global(body):has(.printSheet) :global(.app),
+  :global(body):has(.printSheet) :global(.main),
+  :global(body):has(.printSheet) :global(.page) {
+    display: block;
+    padding: 0;
+    margin: 0;
+  }
+  .printSheet :global(.card) {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+}
