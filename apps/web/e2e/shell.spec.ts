@@ -42,8 +42,10 @@ test.describe('app shell', () => {
     ).toBeVisible();
     await noAxeViolations(page);
     // A module the plan includes but that isn't built yet says when it arrives.
-    await page.goto('/app/documents');
-    await expect(page.getByRole('heading', { name: 'Coming in Phase 2A' })).toBeVisible();
+    await page.context().clearCookies();
+    await signInAs(page, 'manager');
+    await page.goto('/app/inventory');
+    await expect(page.getByRole('heading', { name: 'Coming in Phase 2B' })).toBeVisible();
   });
 
   test('a role without access to a module is told so', async ({ page }) => {

@@ -7,6 +7,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 ### Added
 
 - Contractor scorecard screens: each contractor's page shows its five figures against target and an overall score, the directory has rank, attendance, first-time fix and rating columns, and contractors see their own performance at the top of **My jobs**.
+- Document library screens: a **Documents** page with folders, search and filters, upload with the first file, a document page with its versions, new versions, and check out and check in, archive and restore.
 - Contractor scorecards (data and API): for each company, attendance against target, first-time fix, quote accuracy, requester rating and compliance over the last twelve months, an overall score, and a ranking of companies with preferred suppliers first among equals. Contractors can read their own scorecard. The screens follow.
 - My requests in the side menu now opens your own list of requests inside the app, with the menu still beside it, instead of the separate requester portal. Opening a request from the list stays in the app too. Reporting a fault still opens the portal form.
 - Document library (data and API): folders, document types that can require a reference, issuer, expiry date or review date, documents with numbered versions, check-out and check-in, and links to sites, assets, contracts, contractors, work orders and requests. Two new permissions, **See the document library** and **Add documents and versions**, are on the roles that handle compliance. The screens follow.
