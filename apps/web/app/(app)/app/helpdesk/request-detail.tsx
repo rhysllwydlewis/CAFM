@@ -22,6 +22,7 @@ import styles from './helpdesk.module.css';
 export async function RequestDetail({
   record,
   own,
+  inApp = false,
   canManage,
   duplicates,
   triageTypes,
@@ -32,16 +33,20 @@ export async function RequestDetail({
   workOrders?: { jobs: WorkOrderSummary[]; canConvert: boolean; canAssign: boolean };
   triageTypes?: RequestTypeChoice[];
   own: boolean;
+  /** The requester's own request opened from My requests inside the app menu, not from the portal. */
+  inApp?: boolean;
   canManage: boolean;
   duplicates?: { id: string; number: string; title: string; version: number }[];
 }) {
   const filePath = (own ? '/helpdesk/mine/' : '/helpdesk/requests/') + record.id + '/attachments';
   const files = await attachmentList(filePath);
   return (
-    <div className={(own ? styles.portalContent : 'page') + ' stack g4'}>
+    <div className={(own && !inApp ? styles.portalContent : 'page') + ' stack g4'}>
       <div className="page-head">
         <div className="stack g2">
-          <Link href={own ? '/portal#my-requests' : '/app/helpdesk'}>{own ? 'My requests' : 'Helpdesk queue'}</Link>
+          <Link href={own ? (inApp ? '/app/my-requests' : '/portal#my-requests') : '/app/helpdesk'}>
+            {own ? 'My requests' : 'Helpdesk queue'}
+          </Link>
           <div className="row wrap g2">
             <span className="ref">{record.number}</span>
             <RequestStatus item={record} />

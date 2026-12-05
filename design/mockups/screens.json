@@ -208,6 +208,14 @@
     "file": "02-helpdesk-work.js"
   },
   {
+    "id": "helpdesk-05-my-requests",
+    "group": "Helpdesk",
+    "title": "My requests (in the app)",
+    "viewport": "desktop",
+    "theme": "light",
+    "file": "02-helpdesk-work.js"
+  },
+  {
     "id": "helpdesk-03-requester-portal",
     "group": "Helpdesk",
     "title": "Requester self-service portal",

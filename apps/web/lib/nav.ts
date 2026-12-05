@@ -49,7 +49,7 @@ export const NAV: NavSection[] = [
         key: 'my-requests',
         label: 'My requests',
         icon: 'helpdesk',
-        href: '/portal',
+        href: '/app/my-requests',
         permission: 'requests.create',
         feature: 'helpdesk',
       },
