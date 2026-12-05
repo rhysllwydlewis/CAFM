@@ -84,3 +84,48 @@ test('keeps the library from people without permission', async ({ page }) => {
   const response = await page.goto('/app/documents/new');
   expect(response?.status()).toBe(404);
 });
+
+test('shares a document with an expiring link, opens it without signing in and withdraws it', async ({
+  page,
+  browser,
+}) => {
+  await signInAs(page, 'manager');
+  const title = 'E2E shared ' + randomUUID().slice(0, 8);
+  await page.goto('/app/documents/new');
+  await page.getByLabel('Title').fill(title);
+  await page.getByLabel('File').setInputFiles(pdf('shared'));
+  await page.getByRole('button', { name: 'Upload document' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+
+  const shares = page.getByRole('region', { name: 'Shared outside the organisation' });
+  await expect(shares.getByText('Not shared with anyone.')).toBeVisible();
+  await shares.getByLabel('Who is it for?').fill('Insurer');
+  await shares.getByLabel('Works for (days)').fill('3');
+  await shares.getByRole('button', { name: 'Make link' }).click();
+  const link = await shares.getByLabel('The new link').inputValue();
+  expect(link).toMatch(/\/shared\/[A-Za-z0-9_-]{40,}$/);
+  await expect(shares.getByRole('list', { name: 'Links' }).getByText('Insurer')).toBeVisible();
+  await assertAccessible(page);
+
+  // Someone with no account opens the link.
+  const outside = await browser.newContext();
+  const stranger = await outside.newPage();
+  await stranger.goto(link);
+  await expect(stranger.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  await expect(stranger.getByRole('link', { name: 'Download' })).toHaveAttribute('href', /\/file$/);
+  await assertAccessible(stranger);
+
+  await shares.getByRole('button', { name: 'Withdraw' }).click();
+  await expect(shares.getByText(/Withdrawn/)).toBeVisible();
+  await stranger.reload();
+  await expect(stranger.getByRole('heading', { level: 1, name: 'This link has expired' })).toBeVisible();
+  await outside.close();
+});
+
+test('does not offer sharing to someone who cannot share', async ({ page }) => {
+  await signInAs(page, 'helpdesk');
+  await page.goto('/app/documents');
+  await page.getByRole('link', { name: 'Boiler plant O&M manual' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Boiler plant O&M manual' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Shared outside the organisation' })).toHaveCount(0);
+});

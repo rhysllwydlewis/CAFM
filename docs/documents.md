@@ -15,6 +15,7 @@ The document library keeps the organisation's certificates, manuals, policies an
 
 - `documents.read` sees the library and downloads files. Given to Helpdesk, Planner, FM Manager, Compliance, Auditor, Administrator and Super User.
 - `documents.manage` adds and changes documents, types, folders and links, and adds versions. Given to FM Manager, Compliance, Administrator and Super User.
+- `documents.share` makes and withdraws external links. Given to FM Manager, Compliance, Administrator and Super User; reading the library is not enough.
 - The library is for people who can see every site, like contracts, because a document can be linked to a record at any site.
 - The `documents` feature must be on the plan (Starter and above).
 
@@ -28,10 +29,16 @@ The document library keeps the organisation's certificates, manuals, policies an
 
 All under `/api/documents`. `GET /` lists (filters `folderId`, `typeId`, `status`, `q`, `due=1`), `GET /for/:recordType/:recordId` lists the documents linked to a record, `GET /:id` is the detail, `POST /` and `PUT /:id` add and change, `PUT /:id/versions` uploads a file as a new version, `GET /:id/versions/:versionId/file` downloads it, `GET /:id/versions/:versionId/preview` shows an image or PDF in place (415 for other types), `POST /:id/check-out` and `/check-in`, `POST /:id/links` and `DELETE /:id/links/:linkId`, plus `/folders` and `/types`.
 
+## External sharing
+
+**Shared outside the organisation** on the document page makes a link for someone with no account. Give it a recipient (a note for the record, nothing is emailed) and a number of days (1 to 90, 7 by default). The link is shown once; only a hash of it is stored. Anyone holding it can open `/shared/<token>` and download the document's current file, so a new version is what they get next time. A document can have 20 live links. Withdrawing a link, its expiry, archiving the document, or the organisation being suspended or losing the Documents feature all stop it at once. Making and withdrawing links are audited; each download is counted on the link. Archived documents and documents with no file cannot be shared.
+
+Endpoints: `GET`, `POST` and `DELETE /api/documents/:id/shares[/:shareId]` (staff), and the open `GET /api/shared-documents/:token` and `/:token/file`.
+
 ## Reminders
 
 Each morning (06:55 UK time) the worker tells people whose role has `documents.manage` when an active document expires or falls due for review in 30, 14 or 7 days, and once it has. One notice per person, date and stage; changing a date starts the reminders again. Archived documents are left out.
 
 ## Still to come
 
-Adding and removing links from the document page (the API supports it; the screens show existing links only), preview of Office files (needs a file converter, so it waits on an infrastructure decision), asking a contractor for a certificate is done from the contractor's page and tracked on **Contractors → Requests for documents** (see [contractors](contractors.md)), and expiring external links (P2A-05e).
+Adding and removing links from the document page (the API supports it; the screens show existing links only), preview of Office files (needs a file converter, so it waits on an infrastructure decision), asking a contractor for a certificate is done from the contractor's page and tracked on **Contractors → Requests for documents** (see [contractors](contractors.md)).
