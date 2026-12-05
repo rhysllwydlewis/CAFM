@@ -78,6 +78,9 @@ model Tenant {
   rfqQuoteLines              RfqQuoteLine[]
   contractorBanking          ContractorBanking[]
   contractorUsers            ContractorUser[]
+  siteInductions             SiteInduction[]
+  siteVisits                 SiteVisit[]
+  siteAccessRules            SiteAccessRule[]
   contractorDocuments        ContractorDocument[]
   contractorDocumentRequests ContractorDocumentRequest[]
   contractLocations          ContractLocation[]
@@ -170,6 +173,8 @@ model Membership {
   complianceCertificates ComplianceCertificate[]
   ownedContracts         Contract[]               @relation("ContractOwner")
   contractorUser         ContractorUser?
+  siteInductions         SiteInduction[]
+  siteVisits             SiteVisit[]
   checklistItemAnswers   WorkOrderChecklistItem[]
   workOrderSignatures    WorkOrderSignature[]
   mobileMutations        MobileMutation[]

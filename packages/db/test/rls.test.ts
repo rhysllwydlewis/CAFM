@@ -2405,3 +2405,99 @@ it('isolates RAMS acknowledgements, and refuses rows the API never produces', as
   // Deleting the RAMS takes its confirmations with it.
   expect(await withTenant(db, demo, (tx) => tx.ramsAcknowledgement.count({ where: { ramsId: made.id } }))).toBe(0);
 });
+
+it('isolates site rules, inductions and visits, and refuses rows the API never produces', async () => {
+  expect(await db.siteAccessRule.count()).toBe(0);
+  const base = await withTenant(db, demo, async (tx) => ({
+    site: await tx.location.findFirstOrThrow({ where: { kind: 'site', siteAccessRule: null }, select: { id: true } }),
+    link: await tx.contractorUser.findFirstOrThrow({ select: { contractorId: true, membershipId: true } }),
+  }));
+  const ruleOf = (data: object = {}, tenantId = demo) =>
+    withTenant(db, tenantId, (tx) =>
+      tx.siteAccessRule.create({
+        data: { tenantId, locationId: base.site.id, latitude: 51.5, longitude: -3.2, ...data } as never,
+      }),
+    );
+  const visitOf = (data: object = {}, tenantId = demo) =>
+    withTenant(db, tenantId, (tx) =>
+      tx.siteVisit.create({
+        data: {
+          tenantId,
+          locationId: base.site.id,
+          contractorId: base.link.contractorId,
+          membershipId: base.link.membershipId,
+          ...data,
+        } as never,
+      }),
+    );
+  const rule = await ruleOf();
+  const visit = await visitOf();
+  const induction = await withTenant(db, demo, (tx) =>
+    tx.siteInduction.create({
+      data: {
+        tenantId: demo,
+        locationId: base.site.id,
+        contractorId: base.link.contractorId,
+        membershipId: base.link.membershipId,
+        completedAt: new Date('2027-01-01T09:00:00Z'),
+      },
+    }),
+  );
+  try {
+    // Another organisation sees none of it and can change none of it.
+    expect(
+      await withTenant(db, starter, async (tx) => [
+        await tx.siteAccessRule.count(),
+        await tx.siteInduction.count(),
+        await tx.siteVisit.count(),
+      ]),
+    ).toEqual([0, 0, 0]);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.siteAccessRule.updateMany({ where: { id: rule.id }, data: { radiusMetres: 50 } }),
+      ),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.siteVisit.deleteMany({ where: { id: visit.id } }))).toEqual({
+      count: 0,
+    });
+    expect(await withTenant(db, starter, (tx) => tx.siteInduction.deleteMany({ where: { id: induction.id } }))).toEqual(
+      {
+        count: 0,
+      },
+    );
+    await expect(ruleOf({ tenantId: demo }, starter)).rejects.toThrow();
+    await expect(visitOf({ tenantId: starter }, starter)).rejects.toThrow();
+    // The database refuses what the API never produces.
+    await expect(ruleOf()).rejects.toThrow();
+    await expect(
+      withTenant(db, demo, (tx) => tx.siteAccessRule.update({ where: { id: rule.id }, data: { radiusMetres: 1 } })),
+    ).rejects.toThrow(/site_access_rule_valid/);
+    await expect(
+      withTenant(db, demo, (tx) => tx.siteAccessRule.update({ where: { id: rule.id }, data: { latitude: 120 } })),
+    ).rejects.toThrow(/site_access_rule_valid/);
+    // One open visit per person, and a visit can't end before it begins.
+    await expect(visitOf()).rejects.toThrow();
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.siteVisit.update({
+          where: { id: visit.id },
+          data: { signedOutAt: new Date(visit.signedInAt.getTime() - 1000) },
+        }),
+      ),
+    ).rejects.toThrow(/site_visit_window_valid/);
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.siteInduction.update({
+          where: { id: induction.id },
+          data: { expiresAt: new Date('2026-01-01T00:00:00Z') },
+        }),
+      ),
+    ).rejects.toThrow(/site_induction_window_valid/);
+  } finally {
+    await withTenant(db, demo, async (tx) => {
+      await tx.siteVisit.deleteMany({ where: { id: visit.id } });
+      await tx.siteInduction.deleteMany({ where: { id: induction.id } });
+      await tx.siteAccessRule.deleteMany({ where: { id: rule.id } });
+    });
+  }
+});

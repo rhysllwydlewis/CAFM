@@ -49,6 +49,7 @@ export const PERMISSIONS = {
   'contractors.manage': { module: 'contractors', label: 'Manage contractor companies, approvals and suspensions' },
   'rfq.manage': { module: 'contractors', label: 'Ask contractors to quote, compare quotes and award the work' },
   'quotes.submit': { module: 'contractors', label: 'Answer requests for quotes for your own company' },
+  'site_visits.record': { module: 'contractors', label: 'Sign your own company’s people in and out of sites' },
   'contractors.banking': { module: 'contractors', label: 'See and change contractors’ bank details', admin: true },
   'safety.read': { module: 'safety', label: 'See risk assessments, method statements and permits to work' },
   'rams.manage': { module: 'safety', label: 'Write and submit risk assessments and method statements' },
@@ -204,7 +205,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
     key: 'contractor',
     name: 'Contractor',
     description: "Jobs assigned to the contractor's company",
-    permissions: ['work_orders.read', 'work_orders.close', 'quotes.submit', 'rams.acknowledge'],
+    permissions: ['work_orders.read', 'work_orders.close', 'quotes.submit', 'rams.acknowledge', 'site_visits.record'],
     scope: 'own',
   },
   {
