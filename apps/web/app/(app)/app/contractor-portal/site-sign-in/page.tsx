@@ -78,9 +78,21 @@ export default async function SiteSignInPage() {
                       return (
                         <tr key={site.locationId}>
                           <td className="medium">{site.name}</td>
-                          <td>{site.geoChecked ? 'Location checked' : 'None'}</td>
                           <td>
-                            {!site.inductionRequired ? 'Not needed' : site.inducted ? 'Current' : 'Needed, not done'}
+                            {site.geoChecked ? (
+                              <span className="badge outline">Location checked</span>
+                            ) : (
+                              <span className="muted">None</span>
+                            )}
+                          </td>
+                          <td>
+                            {!site.inductionRequired ? (
+                              <span className="muted">Not needed</span>
+                            ) : site.inducted ? (
+                              <span className="badge success">Current</span>
+                            ) : (
+                              <span className="badge warning">Needed, not done</span>
+                            )}
                           </td>
                           <td>
                             {here ? (
