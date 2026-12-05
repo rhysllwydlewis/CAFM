@@ -26,16 +26,18 @@ export function DocumentActions({ document, mine }: { document: DocumentDetail; 
   return (
     <div className="stack g2">
       <div className="row wrap g2">
-        {!archived &&
-          (document.checkedOutById ? (
-            <Button disabled={busy} onClick={() => void run(`/documents/${document.id}/check-in`, 'POST')}>
-              {mine ? 'Check in' : `Release (held by ${document.checkedOutByName ?? 'someone'})`}
-            </Button>
-          ) : (
+        {/* A held document can be released even when archived, or nobody else could restore it. */}
+        {document.checkedOutById ? (
+          <Button disabled={busy} onClick={() => void run(`/documents/${document.id}/check-in`, 'POST')}>
+            {mine ? 'Check in' : `Release (held by ${document.checkedOutByName ?? 'someone'})`}
+          </Button>
+        ) : (
+          !archived && (
             <Button disabled={busy} onClick={() => void run(`/documents/${document.id}/check-out`, 'POST')}>
               Check out
             </Button>
-          ))}
+          )
+        )}
         <Button
           disabled={busy}
           onClick={() =>

@@ -22,7 +22,7 @@ const LINK_LABELS: Record<DocumentLinkType, string> = {
 };
 const LINK_HREFS: Record<DocumentLinkType, string> = {
   asset: '/app/assets/',
-  location: '/app/locations/',
+  location: '/app/locations?id=',
   contract: '/app/contracts/',
   contractor: '/app/contractors/',
   work_order: '/app/work-orders/',
@@ -180,7 +180,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
           <div className="card-h">
             <h2 className="h3">Change details</h2>
           </div>
-          <DocumentForm folders={folders} types={types} existing={document} />
+          <DocumentForm key={document.version} folders={folders} types={types} existing={document} />
         </section>
       )}
     </div>

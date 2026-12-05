@@ -50,6 +50,8 @@ export default async function DocumentsPage({
   const soon = everything.filter((item) =>
     ['due_soon', 'overdue'].includes(documentDateState(item.expiresOn, today)),
   ).length;
+  // The API lists at most 200 documents, so past that the totals are lower bounds.
+  const capped = everything.length >= 200;
   const manage = can(user, 'documents.manage');
   const unfiled = everything.filter((item) => !item.folderId).length;
   const folderName = new Map(folders.map((folder) => [folder.id, folder.name]));
@@ -62,8 +64,9 @@ export default async function DocumentsPage({
         <div>
           <h1 className="page-title">Documents</h1>
           <p className="page-sub">
-            {everything.length} {everything.length === 1 ? 'document' : 'documents'} · {soon} expired or expiring in 30
-            days
+            {everything.length}
+            {capped ? '+' : ''} {everything.length === 1 ? 'document' : 'documents'} · {soon}
+            {capped ? '+' : ''} expired or expiring in 30 days
           </p>
         </div>
         {manage && (
