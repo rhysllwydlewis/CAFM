@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Contractor site sign-in screens: a **Site sign-in** page in the contractor portal (sign in on arrival and out on leaving, with your phone's position checked at sites with a fence) and an **On site now** page for staff under Contractors, where people with the manage permission can sign someone out who left without doing it. The browser is now allowed to ask for a phone's location on this site, and only for sign-in.
 - Permits on the phone: people who can see permits get a **Permits** tab in the phone app. It lists permits in use and opens one to show its controls, isolations and fire watch, with the next step (accept, suspend, resume, complete, close) for those allowed to take it. Steps need signal and are never saved to send later.
 - Permit to work, fire watch and print: a hot works permit counts down the fire watch once the work is complete, and **Print permit** gives a clean one-page copy without the menus or buttons.
 - Contractor site sign-in (data and API): sites can set a geo-fence and an induction rule, staff record inductions, and contractor people can sign in and out with their location checked. The screens follow.
