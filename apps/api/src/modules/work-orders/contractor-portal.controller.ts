@@ -49,6 +49,7 @@ import { type Upload, uploadOptions } from '../attachments/attachment-file';
 import { AttachmentsService } from '../attachments/attachments.service';
 import { parse } from '../../core/validation';
 import type { AuthContext } from '../../core/session';
+import { scorecards } from '../contractors/contractor-scorecard';
 import { syncRequest } from './request-sync';
 import { assertChecklistsAllow } from './work-order-checklists';
 import { statusChange, statusEntryBody } from './work-order-records';
@@ -154,6 +155,19 @@ export class ContractorPortalController {
     private readonly db: PrismaService,
     private readonly files: AttachmentsService,
   ) {}
+
+  /** The company's own scorecard for the last twelve months. Only the company's own jobs are counted. */
+  @Get('performance')
+  @RequirePermission('work_orders.read')
+  performance(@Req() req: Request) {
+    const auth = req.auth!;
+    assertAccess(auth.access, 'work_orders');
+    const { tenantId } = auth.membership!;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const company = await myCompany(tx, auth);
+      return (await scorecards(tx, tenantId, [company.id], {})).get(company.id)!;
+    });
+  }
 
   @Get()
   @RequirePermission('work_orders.read')
