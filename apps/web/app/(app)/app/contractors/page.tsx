@@ -89,7 +89,7 @@ export default async function ContractorsPage({
 
   return (
     <div className="page stack g4">
-      <div className="page-head">
+      <div className={`page-head ${styles.headWrap}`}>
         <div>
           <h1 className="page-title">Contractors</h1>
           <p className="page-sub">

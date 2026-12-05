@@ -14,6 +14,8 @@
 
 .tableWrap {
   overflow-x: auto;
+  /* Contains the visually hidden text inside the table, which would otherwise widen the page. */
+  position: relative;
 }
 
 .tableWrap table {
@@ -162,4 +164,10 @@
 
 .tableWrap.wide table {
   min-width: 960px;
+}
+
+/* Header buttons wrap on a narrow screen instead of widening the page. */
+.headWrap,
+.headWrap > :global(.page-actions) {
+  flex-wrap: wrap;
 }
