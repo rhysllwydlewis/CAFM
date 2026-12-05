@@ -61,6 +61,13 @@ export default async function PortalQuotePage({ params }: { params: Promise<{ id
               {day(sent.submittedAt)}
             </span>
           </p>
+          <ul className="stack g1 sm">
+            {sent.lines.map((line) => (
+              <li key={line.id}>
+                {line.quantity} × {line.description} at {contractMoney(line.unitMinor, rfq.currency)}
+              </li>
+            ))}
+          </ul>
           {sent.status === 'awarded' && <p role="status">{user.tenant.name} chose your quote.</p>}
           {sent.status === 'not_awarded' && <p role="status">{user.tenant.name} chose another company.</p>}
         </section>
