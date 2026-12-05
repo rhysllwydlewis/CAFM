@@ -77,7 +77,7 @@ API: `GET/POST /api/rfqs`, `GET /api/rfqs/:id`, `POST /api/rfqs/:id/open|cancel|
 
 ## Site sign-in
 
-Contractor people sign in to a site when they arrive and out when they leave, and staff see who is on site. This part is the data and the API; the screens come next.
+Contractor people sign in to a site when they arrive and out when they leave, and staff see who is on site.
 
 - **A site's rule** (`PUT /api/site-visits/rules/:locationId`, `contractors.manage`; read with `contractors.read`) sets the geo-fence (a point, and a radius of 10 to 5,000 metres, 200 by default), whether an induction is needed, and how many days an induction lasts (none means it doesn't run out). Only a location of kind site can have one. A site with no rule takes sign-ins with no location or induction check. `DELETE` on the same path removes the rule.
 - **Inductions** (`POST /api/site-visits/inductions`, `contractors.manage`) record that a person from a contractor company has done a site's induction, dated now or earlier. It runs out after the days the rule sets, counted from the date it was done. `GET /api/site-visits/inductions` lists them and `DELETE .../inductions/:id` removes one.
@@ -85,7 +85,8 @@ Contractor people sign in to a site when they arrive and out when they leave, an
 - **Signing out** (`.../sign-out`) is never refused for being away from the site. If a position is sent, the distance is kept. Staff with `contractors.manage` can sign someone out who left without doing it (`POST /api/site-visits/:id/sign-out`).
 - `GET /api/site-visits` lists visits, newest first, filtered by site, company or `open=true` (people on site now). `GET /api/contractor-portal/site-visits` gives a contractor where they are signed in now, the sites they can sign in to and their recent visits. The sites are those with a rule and those the company has jobs at.
 - Recording a rule, an induction, a sign-in or a sign-out is written to the audit log. The position itself isn't kept, only the distance from the site.
-- Not built yet: the screens (the portal's sign-in page and the staff list of who is on site), jobs at a building or room counting towards their site, and tying a sign-in to a permit to work.
+- **Screens.** Contractors use **Site sign-in** in the portal menu (`/app/contractor-portal/site-sign-in`): it shows where you are signed in, the sites you can sign in to (those with a rule and those you have jobs at) and your recent visits. The button asks your device for its position once and sends it with the request; if you say no, a site with a fence refuses the sign-in and says why. Staff open **On site now** from the Contractors page (`/app/contractors/on-site`, `contractors.read`): who is signed in, and recent visits. Staff with `contractors.manage` can sign someone out. Setting a site's rule and recording inductions are done through the API for now.
+- Not built yet: setting rules and recording inductions from the screens, jobs at a building or room counting towards their site, and tying a sign-in to a permit to work.
 
 ## The demo
 

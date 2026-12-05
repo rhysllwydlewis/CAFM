@@ -93,6 +93,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               },
             ]
           : []),
+        ...(can(user, 'site_visits.record')
+          ? [
+              {
+                key: 'contractor-site-sign-in',
+                label: 'Site sign-in',
+                icon: 'location',
+                href: '/app/contractor-portal/site-sign-in',
+                locked: false,
+              },
+            ]
+          : []),
         ...(feature(user.entitlements, 'health_safety') && can(user, 'rams.acknowledge')
           ? [
               {
