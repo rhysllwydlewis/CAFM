@@ -71,11 +71,17 @@ export default async function ContractorsPage({
             {counts.suspended ? ` · ${counts.suspended} suspended` : ''}
           </p>
         </div>
-        {can(user, 'contractors.manage') && (
+        {(can(user, 'contractors.manage') || can(user, 'contractors.read')) && (
           <div className="page-actions">
-            <Link className="btn primary" href="/app/contractors/new">
-              Add a contractor
+            <Link className="btn" href="/app/contractors/rfqs">
+              Requests for quote
             </Link>
+
+            {can(user, 'contractors.manage') && (
+              <Link className="btn primary" href="/app/contractors/new">
+                Add a contractor
+              </Link>
+            )}
           </div>
         )}
       </div>

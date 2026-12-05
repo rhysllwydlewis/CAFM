@@ -67,7 +67,9 @@ Ask several approved contractors to price a piece of work, compare what comes ba
 
 A company quotes by line (description, quantity, price in minor units) with a lead time in days, a warranty in months and how long the price holds. The total is worked out from the lines. It can send the quote again to replace it while the request is open, or turn the request down with a note. It sees only its own quote, never the other companies or their prices.
 
-Staff compare the quotes side by side: the lowest total, the shortest lead time and the longest warranty are marked. **Award** one and the others are marked not awarded. A company that has been suspended since can't be awarded the work. Raising, opening, quoting, declining and awarding are all audited. Nothing is emailed yet, and the screens come next.
+Staff compare the quotes side by side: the lowest total, the shortest lead time and the longest warranty are marked. **Award** one and the others are marked not awarded. A company that has been suspended since can't be awarded the work. Raising, opening, quoting, declining and awarding are all audited. Nothing is emailed yet.
+
+Screens: **Contractors → Requests for quote** lists them (`/app/contractors/rfqs`, filter by status). A draft is made at `/app/contractors/rfqs/new`. A request's page shows the scope, one card per company (price, lead time, warranty, lowest, fastest, longest warranty, or awaiting or declined) and a line-by-line table. Managers send, cancel or award from it; the award button names the lowest quote, and asks for an optional reason first. Turning an award into a work order or purchase order, and the portal quote form, come next.
 
 API: `GET/POST /api/rfqs`, `GET /api/rfqs/:id`, `POST /api/rfqs/:id/open|cancel|award`; for the company, `GET /api/contractor-portal/rfqs`, `GET .../:id`, `PUT .../:id/quote`, `POST .../:id/decline`. Plan-gated by `contractors`; the company's own routes need `quotes.submit`, which the Contractor role has.
 
