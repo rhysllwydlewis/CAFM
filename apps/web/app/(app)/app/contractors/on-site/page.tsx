@@ -24,8 +24,8 @@ export default async function OnSitePage() {
   if (!feature(user.entitlements, 'contractors') || !can(user, 'contractors.read')) {
     return ModulePage({ params: Promise.resolve({ module: 'contractors' }) });
   }
-  const visits = await siteVisitList(false);
-  const now = visits.filter((visit) => visit.signedOutAt === null);
+  // Ask for the open visits on their own: the full list is capped at the newest 200, so a long-open visit could fall off it.
+  const [now, visits] = await Promise.all([siteVisitList(true), siteVisitList(false)]);
   const past = visits.filter((visit) => visit.signedOutAt !== null).slice(0, 25);
   const manage = can(user, 'contractors.manage');
 
