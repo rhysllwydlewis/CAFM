@@ -103,6 +103,43 @@ test('staff who aren’t contractors are told the portal isn’t for them', asyn
   await expect(page.getByRole('link', { name: 'My jobs' })).toHaveCount(0);
 });
 
+test('a contractor sees the requests for quotes their company was asked about and replaces a quote, accessibly', async ({
+  page,
+  isMobile,
+}) => {
+  await signInAs(page, 'contractor');
+  await page.goto('/app');
+  if (isMobile) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('link', { name: 'Quotes' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /Requests for quotes from Demo Estates Ltd/ }),
+  ).toBeVisible();
+  const requests = page.getByRole('region', { name: 'Requests', exact: true });
+  const row = requests.getByRole('row', { name: /Replace corridor lighting with LED/ });
+  await expect(row.getByText('Quote sent')).toBeVisible();
+  await assertAccessible(page);
+
+  await row.getByRole('link', { name: 'Replace corridor lighting with LED' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Change your quote' })).toBeVisible();
+  const first = page.getByRole('group', { name: 'Line 1' });
+  await first.getByLabel('Price each').fill('70.00');
+  await expect(page.getByText(/Total:/)).toContainText('£');
+  await assertAccessible(page);
+  await page.getByRole('button', { name: 'Replace my quote' }).click();
+  await expect(page.getByRole('region', { name: 'Your quote' }).getByText(/£\d/).first()).toBeVisible();
+
+  // A price that isn't money is refused before anything is sent.
+  await page.getByRole('group', { name: 'Line 1' }).getByLabel('Price each').fill('lots');
+  await page.getByRole('button', { name: 'Replace my quote' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'price' })).toBeVisible();
+});
+
+test('a requester can’t open the contractor quotes page', async ({ page }) => {
+  await signInAs(page, 'requester');
+  const response = await page.goto('/app/contractor-portal/quotes');
+  expect(response?.status()).toBe(404);
+});
+
 test('a contractor reads and confirms a method statement, and staff see who did', async ({ page, isMobile }) => {
   await signInAs(page, 'contractor');
   await page.goto('/app');
