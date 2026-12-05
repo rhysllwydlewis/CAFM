@@ -202,7 +202,7 @@ test('lists requests for documents with the overdue first, and chases one', asyn
   // The demo data persists between runs, so the first press may already be refused; the second always is.
   const chase = page.getByRole('button', { name: /Chase Valley Plumbing/ });
   await chase.click();
-  await expect(page.getByText(/^Chased |chased in the last 24 hours/)).toBeVisible();
+  await expect(page.getByText(/^(Chased |This request was chased in the last 24 hours)/)).toBeVisible();
   await chase.click();
   await expect(page.getByText('This request was chased in the last 24 hours.')).toBeVisible();
 });
