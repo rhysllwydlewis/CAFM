@@ -17,6 +17,7 @@ import { seedContractors } from './seed-contractors';
 import { seedRams } from './seed-rams';
 import { seedPermits } from './seed-permits';
 import { seedRfq } from './seed-rfq';
+import { seedSiteVisits } from './seed-site-visits';
 import { seedContracts } from './seed-contracts';
 import { seedPpm } from './seed-ppm';
 import { seedWorkOrders } from './seed-workorders';
@@ -122,6 +123,7 @@ export async function seed(db: PrismaClient): Promise<void> {
   await seedRams(db);
   await seedPermits(db);
   await seedRfq(db);
+  await seedSiteVisits(db);
   await seedTeams(db);
 }
 

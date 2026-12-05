@@ -5,6 +5,8 @@ import { ContractorFilesController } from './contractor-files.controller';
 import { ContractorsController } from './contractors.controller';
 import { RfqController } from './rfq.controller';
 import { RfqPortalController } from './rfq-portal.controller';
+import { SiteVisitsController } from './site-visits.controller';
+import { SiteVisitsPortalController } from './site-visits-portal.controller';
 
 @Module({
   imports: [AttachmentsModule],
@@ -14,6 +16,8 @@ import { RfqPortalController } from './rfq-portal.controller';
     ContractorFilesController,
     RfqController,
     RfqPortalController,
+    SiteVisitsController,
+    SiteVisitsPortalController,
   ],
 })
 export class ContractorsModule {}
