@@ -180,3 +180,28 @@ test('a requester cannot see contractor scorecards', async ({ page }) => {
   await page.goto('/app/contractors');
   await expect(page.getByRole('columnheader', { name: 'Rank' })).toHaveCount(0);
 });
+
+test('lists requests for documents with the overdue first, and chases one', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/contractors');
+  await page.getByRole('link', { name: 'Requests for documents' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Requests for documents' })).toBeVisible();
+  const table = page.getByRole('region', { name: 'Requests for documents', exact: true });
+  await expect(
+    table.getByRole('row', { name: /Valley Plumbing.*Public liability insurance.*Overdue by \d+ days/ }),
+  ).toBeVisible();
+  await expect(table.getByRole('row', { name: /Liftcare UK.*CHAS.*Open/ })).toBeVisible();
+  await assertAccessible(page);
+
+  await page.getByRole('link', { name: 'Overdue', exact: true }).click();
+  await expect(page).toHaveURL(/state=overdue/);
+  await expect(page.getByRole('region', { name: 'Requests for documents', exact: true }).getByRole('row')).toHaveCount(
+    2,
+  );
+
+  await page.getByRole('button', { name: /Chase Valley Plumbing/ }).click();
+  await expect(page.getByText(/^Chased /)).toBeVisible();
+  // It can't be chased again on the same day, and the API says why.
+  await page.getByRole('button', { name: /Chase Valley Plumbing/ }).click();
+  await expect(page.getByRole('alert')).toContainText('chased in the last 24 hours');
+});

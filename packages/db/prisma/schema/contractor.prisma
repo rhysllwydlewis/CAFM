@@ -125,18 +125,20 @@ model ContractorDocument {
 
 /// A request to a contractor for a document, kept until a document of that kind is added.
 model ContractorDocumentRequest {
-  id            String     @id @default(uuid(7)) @db.Uuid
-  tenantId      String     @map("tenant_id") @db.Uuid
-  contractorId  String     @map("contractor_id") @db.Uuid
-  typeKey       String     @map("type_key")
-  label         String
-  note          String?
-  dueOn         DateTime?  @map("due_on") @db.Date
-  requestedById String?    @map("requested_by_id") @db.Uuid
-  requestedAt   DateTime   @default(now()) @map("requested_at") @db.Timestamptz(3)
-  fulfilledAt   DateTime?  @map("fulfilled_at") @db.Timestamptz(3)
-  tenant        Tenant     @relation(fields: [tenantId], references: [id])
-  contractor    Contractor @relation(fields: [tenantId, contractorId], references: [tenantId, id], onDelete: Cascade)
+  id             String     @id @default(uuid(7)) @db.Uuid
+  tenantId       String     @map("tenant_id") @db.Uuid
+  contractorId   String     @map("contractor_id") @db.Uuid
+  typeKey        String     @map("type_key")
+  label          String
+  note           String?
+  dueOn          DateTime?  @map("due_on") @db.Date
+  requestedById  String?    @map("requested_by_id") @db.Uuid
+  requestedAt    DateTime   @default(now()) @map("requested_at") @db.Timestamptz(3)
+  fulfilledAt    DateTime?  @map("fulfilled_at") @db.Timestamptz(3)
+  /// When staff last chased it, so a request isn't chased more than once a day.
+  lastRemindedAt DateTime?  @map("last_reminded_at") @db.Timestamptz(3)
+  tenant         Tenant     @relation(fields: [tenantId], references: [id])
+  contractor     Contractor @relation(fields: [tenantId, contractorId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, id])
   @@index([tenantId, contractorId, requestedAt])

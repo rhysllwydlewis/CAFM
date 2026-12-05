@@ -102,6 +102,9 @@ export default async function ContractorsPage({
             <Link className="btn" href="/app/contractors/rfqs">
               Requests for quote
             </Link>
+            <Link className="btn" href="/app/contractors/document-requests">
+              Requests for documents
+            </Link>
             <Link className="btn" href="/app/contractors/on-site">
               On site now
             </Link>

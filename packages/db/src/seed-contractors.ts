@@ -192,6 +192,31 @@ export async function seedContractors(db: PrismaClient): Promise<void> {
       await tx.contractorDocument.upsert({ where: { id }, create: document, update: rest });
     }
 
+    // Two requests for documents: Valley Plumbing's replacement insurance is overdue, and Liftcare was asked for its
+    // CHAS certificate, so the requests page has something to show and chase.
+    const asked = [
+      {
+        key: 'valley-plumbing',
+        typeKey: 'public_liability',
+        due: addDays(today, -5),
+        note: 'Please send the new certificate.',
+      },
+      { key: 'liftcare', typeKey: 'chas', due: addDays(today, 12), note: null },
+    ] as const;
+    for (const request of asked) {
+      const id = seedId(`contractor-document-request:${slug}:${request.key}:${request.typeKey}`);
+      const data = {
+        tenantId,
+        contractorId: seedId(`contractor:${slug}:${request.key}`),
+        typeKey: request.typeKey,
+        label: CONTRACTOR_DOCUMENT_TYPES[request.typeKey as ContractorDocumentType].label,
+        note: request.note,
+        dueOn: date(request.due),
+        requestedAt: new Date(Date.now() - 10 * 86_400_000),
+      };
+      await tx.contractorDocumentRequest.upsert({ where: { id }, create: { id, ...data }, update: data });
+    }
+
     // The contractor persona works for Sparks Electrical.
     const membershipId = seedId(`membership:${slug}:contractor`);
     const contractorId = seedId(`contractor:${slug}:sparks`);
