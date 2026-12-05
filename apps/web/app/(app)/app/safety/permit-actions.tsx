@@ -7,10 +7,10 @@ import { Button } from '@fmstead/ui';
 import { send } from './send';
 import styles from './safety.module.css';
 
-type Step = { label: string; path: string; primary?: boolean; needsNote?: boolean };
+export type Step = { label: string; path: string; primary?: boolean; needsNote?: boolean };
 
 /** What each status allows next, in the order the permit moves. */
-function stepsFor(permit: PermitDetail, canManage: boolean, canApprove: boolean): Step[] {
+export function stepsFor(permit: PermitDetail, canManage: boolean, canApprove: boolean): Step[] {
   const steps: Step[] = [];
   const s = permit.status;
   if (s === 'requested' && canApprove) steps.push({ label: 'Approve', path: 'approve', primary: true });
