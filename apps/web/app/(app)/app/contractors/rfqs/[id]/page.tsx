@@ -21,7 +21,10 @@ export default async function RfqPage({ params }: { params: Promise<{ id: string
   if (!rfq) notFound();
   const manage = can(user, 'rfq.manage');
   const { quotes } = rfq;
-  const lowest = quotes.find((quote) => quote.lowest) ?? null;
+  const lowest = quotes.reduce<(typeof quotes)[number] | null>(
+    (best, quote) => (best === null || quote.totalMinor < best.totalMinor ? quote : best),
+    null,
+  );
   const waiting = rfq.invitations.filter((entry) => entry.status !== 'quoted');
   const lineKeys = Array.from(new Set(quotes.flatMap((quote) => quote.lines.map((line) => line.description))));
   const money = (minor: number) => contractMoney(minor, rfq.currency);
@@ -135,10 +138,10 @@ export default async function RfqPage({ params }: { params: Promise<{ id: string
                   <tr key={key}>
                     <th scope="row">{key}</th>
                     {quotes.map((quote) => {
-                      const line = quote.lines.find((entry) => entry.description === key);
+                      const matching = quote.lines.filter((entry) => entry.description === key);
                       return (
                         <td key={quote.id} style={{ textAlign: 'right' }}>
-                          {line ? money(line.lineMinor) : '—'}
+                          {matching.length ? money(matching.reduce((sum, entry) => sum + entry.lineMinor, 0)) : '—'}
                         </td>
                       );
                     })}
