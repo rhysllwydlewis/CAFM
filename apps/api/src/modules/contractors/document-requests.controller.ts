@@ -117,7 +117,22 @@ export class DocumentRequestsController {
       }
       const label = request.label.toLowerCase();
       const dueOn = request.dueOn ? request.dueOn.toISOString().slice(0, 10) : null;
-      await tx.contractorDocumentRequest.update({ where: { id: request.id }, data: { lastRemindedAt: now } });
+      // Claim the chase atomically, so two presses at once send one email, not two.
+      const claimed = await tx.contractorDocumentRequest.updateMany({
+        where: {
+          tenantId,
+          id: request.id,
+          fulfilledAt: null,
+          OR: [{ lastRemindedAt: null }, { lastRemindedAt: { lt: new Date(now.getTime() - DAY_MS) } }],
+        },
+        data: { lastRemindedAt: now },
+      });
+      if (claimed.count === 0) {
+        throw new ConflictException({
+          code: 'request_recently_chased',
+          message: 'This request was chased in the last 24 hours.',
+        });
+      }
       await queueTenantEmail(tx, tenantId, {
         to: contractor.contactEmail,
         subject: `Reminder: ${auth.membership!.tenant.name} still needs your ${label}`,
