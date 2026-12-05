@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { RamsDetail } from '@fmstead/shared';
 import { Button } from '@fmstead/ui';
@@ -42,6 +43,11 @@ export function RamsActions({
   return (
     <div className="stack g2">
       <div className={styles.actions} role="group" aria-label="RAMS actions">
+        {canManage && latest.status === 'draft' && (
+          <Link className="btn" href={`/app/safety/rams/${rams.id}/edit`}>
+            Edit draft
+          </Link>
+        )}
         {canManage && latest.status === 'draft' && (
           <Button variant="primary" disabled={busy} onClick={() => void call('submit')}>
             Submit for review
