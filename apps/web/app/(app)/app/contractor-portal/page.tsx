@@ -10,12 +10,14 @@ import {
 } from '@fmstead/shared';
 import { Icon } from '@fmstead/ui';
 import { contractorPortal } from '@/lib/contractor-portal';
+import { portalPerformance } from '@/lib/contractor-scorecard';
 import { priorityNames } from '@/lib/terms';
 import { currentUser } from '@/lib/session';
 import ModulePage from '../[module]/page';
 import styles from '../contracts/contracts.module.css';
 import { CertificateForm } from './certificate-form';
 import { JobActions } from './job-actions';
+import { ScorecardTiles } from '../contractors/scorecard-tiles';
 
 export const metadata: Metadata = { title: 'My jobs' };
 
@@ -53,7 +55,7 @@ export default async function ContractorPortalPage({
   }
   const input = await searchParams;
   const tab: PortalJobTab = PORTAL_JOB_TABS.find((key) => key === one(input.tab)) ?? 'new';
-  const names = await priorityNames();
+  const [names, performance] = await Promise.all([priorityNames(), portalPerformance()]);
   const now = Date.now();
   const jobs = portal.jobs.filter((job) => job.tab === tab);
   const cards = [
@@ -83,6 +85,8 @@ export default async function ContractorPortalPage({
           </section>
         ))}
       </div>
+
+      {performance && <ScorecardTiles card={performance} title="Your performance, last 12 months" />}
 
       <section className="card">
         <form className="card-b row g2 wrap" role="search" aria-label="Job lists">
