@@ -43,6 +43,8 @@ export async function resetDemo(
     db.pushSubscription.deleteMany({ where }),
     db.notificationTemplate.deleteMany({ where }),
     db.labourRate.deleteMany({ where }),
+    // Requests for quotes first: they point at work orders and contractors. Their invitations and quotes cascade.
+    db.rfq.deleteMany({ where }),
     db.workOrder.deleteMany({ where }),
     db.checklistTemplate.deleteMany({ where }),
     db.savedView.deleteMany({ where }),
