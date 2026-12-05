@@ -19,7 +19,7 @@ import {
   UK_TIME_ZONE,
   type DocumentRequestRow,
 } from '@fmstead/shared';
-import { withTenant } from '@fmstead/db';
+import { withTenant, type Prisma } from '@fmstead/db';
 import { audit } from '../../core/audit';
 import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import { queueTenantEmail } from '../../core/mail';
@@ -43,50 +43,54 @@ export class DocumentRequestsController {
     const input = parse(listDocumentRequestsSchema, query);
     const { tenantId } = req.auth!.membership!;
     const day = today();
+    const dueDay = new Date(`${day}T00:00:00Z`);
+    const where: Record<'overdue' | 'open' | 'answered', Prisma.ContractorDocumentRequestWhereInput> = {
+      overdue: { tenantId, fulfilledAt: null, dueOn: { lt: dueDay } },
+      open: { tenantId, fulfilledAt: null, OR: [{ dueOn: null }, { dueOn: { gte: dueDay } }] },
+      answered: { tenantId, fulfilledAt: { not: null } },
+    };
+    const order = {
+      overdue: [{ dueOn: 'asc' }, { id: 'asc' }],
+      open: [{ dueOn: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
+      answered: [{ fulfilledAt: 'desc' }, { id: 'asc' }],
+    } as const;
+    const states = input.state ? [input.state] : (['overdue', 'open', 'answered'] as const);
     return withTenant(this.db, tenantId, async (tx) => {
-      const rows = await tx.contractorDocumentRequest.findMany({
-        where: { tenantId },
-        include: { contractor: { select: { name: true, number: true } } },
-        // Open requests first, oldest due date first, then the answered ones, newest first.
-        orderBy: [{ requestedAt: 'desc' }, { id: 'asc' }],
-        take: 500,
-      });
-      const items: DocumentRequestRow[] = rows.map((row) => {
-        const dueOn = row.dueOn ? row.dueOn.toISOString().slice(0, 10) : null;
-        const overdue = !row.fulfilledAt && dueOn !== null && dueOn < day;
-        return {
-          id: row.id,
-          typeKey: row.typeKey,
-          label: row.label,
-          note: row.note,
-          dueOn,
-          requestedAt: row.requestedAt.toISOString(),
-          fulfilledAt: row.fulfilledAt?.toISOString() ?? null,
-          contractorId: row.contractorId,
-          contractorName: row.contractor.name,
-          contractorNumber: row.contractor.number,
-          state: row.fulfilledAt ? 'answered' : overdue ? 'overdue' : 'open',
-          daysOverdue: overdue && dueOn ? daysBetween(dueOn, day) : null,
-          lastRemindedAt: row.lastRemindedAt?.toISOString() ?? null,
-        };
-      });
-      const rank = { overdue: 0, open: 1, answered: 2 } as const;
-      const shown = items
-        .filter((item) => !input.state || item.state === input.state)
-        .sort(
-          (a, b) =>
-            rank[a.state] - rank[b.state] ||
-            (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') ||
-            b.requestedAt.localeCompare(a.requestedAt),
-        );
-      return {
-        items: shown,
-        counts: {
-          open: items.filter((item) => item.state === 'open').length,
-          overdue: items.filter((item) => item.state === 'overdue').length,
-          answered: items.filter((item) => item.state === 'answered').length,
-        },
-      };
+      // Each state is filtered and ordered in the database before its cap, so a request is never pushed out of view
+      // by newer ones, and the counts cover everything.
+      const [overdue, open, answered] = await Promise.all([
+        tx.contractorDocumentRequest.count({ where: where.overdue }),
+        tx.contractorDocumentRequest.count({ where: where.open }),
+        tx.contractorDocumentRequest.count({ where: where.answered }),
+      ]);
+      const items: DocumentRequestRow[] = [];
+      for (const state of states) {
+        const rows = await tx.contractorDocumentRequest.findMany({
+          where: where[state],
+          orderBy: [...order[state]],
+          include: { contractor: { select: { name: true, number: true } } },
+          take: 200,
+        });
+        for (const row of rows) {
+          const dueOn = row.dueOn ? row.dueOn.toISOString().slice(0, 10) : null;
+          items.push({
+            id: row.id,
+            typeKey: row.typeKey,
+            label: row.label,
+            note: row.note,
+            dueOn,
+            requestedAt: row.requestedAt.toISOString(),
+            fulfilledAt: row.fulfilledAt?.toISOString() ?? null,
+            contractorId: row.contractorId,
+            contractorName: row.contractor.name,
+            contractorNumber: row.contractor.number,
+            state,
+            daysOverdue: state === 'overdue' && dueOn ? daysBetween(dueOn, day) : null,
+            lastRemindedAt: row.lastRemindedAt?.toISOString() ?? null,
+          });
+        }
+      }
+      return { items, counts: { open, overdue, answered } };
     });
   }
 
