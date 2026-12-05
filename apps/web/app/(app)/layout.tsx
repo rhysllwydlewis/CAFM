@@ -82,6 +82,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           href: '/app/contractor-portal',
           locked: false,
         },
+        ...(can(user, 'quotes.submit')
+          ? [
+              {
+                key: 'contractor-quotes',
+                label: 'Quotes',
+                icon: 'quote',
+                href: '/app/contractor-portal/quotes',
+                locked: false,
+              },
+            ]
+          : []),
       ],
     });
   }
