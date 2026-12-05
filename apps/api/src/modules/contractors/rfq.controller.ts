@@ -26,7 +26,7 @@ import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, Tenan
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
 import { withContractorWrite } from './contractor-scope';
-import { loadRfq, staleRfq, toDetail, toSummary, rfqInclude } from './rfq-records';
+import { detailFor, loadRfq, rfqInclude, staleRfq, summariesFor } from './rfq-records';
 
 /** Requests for quotes: ask several contractor companies to price a piece of work, compare, and award. */
 @Controller('rfqs')
@@ -47,7 +47,7 @@ export class RfqController {
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         take: 200,
       });
-      return rows.map(toSummary);
+      return summariesFor(tx, req.auth!, rows);
     });
   }
 
@@ -55,7 +55,7 @@ export class RfqController {
   @RequirePermission('contractors.read')
   detail(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string): Promise<RfqDetail> {
     const { tenantId } = req.auth!.membership!;
-    return withTenant(this.db, tenantId, async (tx) => toDetail(await loadRfq(tx, tenantId, id)));
+    return withTenant(this.db, tenantId, async (tx) => detailFor(tx, req.auth!, await loadRfq(tx, tenantId, id)));
   }
 
   /** Starts a request as a draft and lists the companies to ask. Only approved companies can be asked. */
@@ -108,7 +108,7 @@ export class RfqController {
         },
         req.ip,
       );
-      return toDetail(await loadRfq(tx, tenantId, row.id));
+      return detailFor(tx, auth, await loadRfq(tx, tenantId, row.id));
     });
   }
 
@@ -136,7 +136,7 @@ export class RfqController {
       if (unfit) throw new UnprocessableEntityException('A company asked to quote is no longer approved.');
       await tx.rfq.update({ where: { id }, data: { status: 'open', version: { increment: 1 } } });
       await audit(tx, auth, { action: 'rfq.open', entityType: 'rfq', entityId: id }, req.ip);
-      return toDetail(await loadRfq(tx, tenantId, id));
+      return detailFor(tx, auth, await loadRfq(tx, tenantId, id));
     });
   }
 
@@ -153,7 +153,7 @@ export class RfqController {
       }
       await tx.rfq.update({ where: { id }, data: { status: 'cancelled', version: { increment: 1 } } });
       await audit(tx, auth, { action: 'rfq.cancel', entityType: 'rfq', entityId: id }, req.ip);
-      return toDetail(await loadRfq(tx, tenantId, id));
+      return detailFor(tx, auth, await loadRfq(tx, tenantId, id));
     });
   }
 
@@ -202,7 +202,7 @@ export class RfqController {
         },
         req.ip,
       );
-      return toDetail(await loadRfq(tx, tenantId, id));
+      return detailFor(tx, auth, await loadRfq(tx, tenantId, id));
     });
   }
 }

@@ -91,9 +91,36 @@ describe('demo reset', () => {
         },
       });
 
+      // A request for quotes with a company asked and a quote sent: the reset must clear these before the company.
+      const company = await db.contractor.create({
+        data: { tenantId: tenant.id, number: 'CON-0001', name: 'Reset Co', trades: [] },
+      });
+      const request = await db.rfq.create({
+        data: { tenantId: tenant.id, number: 'RFQ-0001', title: 'Quote', scope: 'Scope', status: 'open' },
+      });
+      await db.rfqInvitation.create({ data: { tenantId: tenant.id, rfqId: request.id, contractorId: company.id } });
+      const quote = await db.rfqQuote.create({
+        data: { tenantId: tenant.id, rfqId: request.id, contractorId: company.id, leadTimeDays: 1, totalMinor: 100 },
+      });
+      await db.rfqQuoteLine.createMany({
+        data: [
+          {
+            tenantId: tenant.id,
+            quoteId: quote.id,
+            position: 0,
+            description: 'Work',
+            quantity: 1,
+            unitMinor: 100,
+            lineMinor: 100,
+          },
+        ],
+      });
+
       const result = await resetDemo(db, { tenantIds: [tenant.id], reseed: false });
 
       expect(result).toEqual({ tenants: 1, removedAccounts: 1 });
+      expect(await db.rfq.count({ where: { tenantId: tenant.id } })).toBe(0);
+      expect(await db.rfqQuoteLine.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.account.findUnique({ where: { id: visitor.id } })).toBeNull();
       expect(await db.role.count({ where: { tenantId: tenant.id, builtin: false } })).toBe(0);
       expect(

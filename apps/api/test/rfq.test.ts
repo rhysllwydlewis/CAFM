@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type request from 'supertest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -30,10 +31,13 @@ async function fixture() {
     gas: await createTestAccount(db, [mine.tenant.id], undefined, 'contractor'),
     loose: await createTestAccount(db, [mine.tenant.id], undefined, 'contractor'),
     outsider: await createTestAccount(db, [other.tenant.id], undefined, 'fm_manager'),
+    executive: await createTestAccount(db, [mine.tenant.id], undefined, 'executive'),
   };
   const logIn = async ({ email, password }: { email: string; password: string }) =>
     (await signIn(app, email, password)).agent as Agent;
-  const [manager, helpdesk, sparks, gas, loose, outsider] = await Promise.all(Object.values(accounts).map(logIn));
+  const [manager, helpdesk, sparks, gas, loose, outsider, executive] = await Promise.all(
+    Object.values(accounts).map(logIn),
+  );
   const company = async (name: string, membership?: string, approve = true) => {
     const made = (
       await manager!
@@ -77,6 +81,7 @@ async function fixture() {
     other,
     manager: manager!,
     helpdesk: helpdesk!,
+    executive: executive!,
     sparks: sparks!,
     gas: gas!,
     loose: loose!,
@@ -286,6 +291,31 @@ describe('requests for quotes', () => {
       .send({ leadTimeDays: 1, lines: f.lines(1) })
       .expect(422);
     expect(quoted.quote.id).toBeTruthy();
+  });
+
+  it('hides a linked work order from someone who may not see work orders', async () => {
+    const f = await fixture();
+    const site = (
+      await f.manager.post('/api/locations').send({ code: 'MAIN', name: 'Main site', kind: 'site' }).expect(201)
+    ).body;
+    const job = (
+      await f.manager
+        .post('/api/work-orders')
+        .send({
+          submissionId: randomUUID(),
+          title: 'Replace boiler',
+          description: 'The boiler has failed.',
+          locationId: site.id,
+          impact: 1,
+          urgency: 1,
+        })
+        .expect(201)
+    ).body;
+    const made = await f.rfq(undefined, { workOrderId: job.id });
+    expect((await f.manager.get(`/api/rfqs/${made.id}`).expect(200)).body.workOrder).toMatchObject({ id: job.id });
+    expect((await f.executive.get(`/api/rfqs/${made.id}`).expect(200)).body.workOrder).toBeNull();
+    const listed = (await f.executive.get('/api/rfqs').expect(200)).body;
+    expect(listed.find((row: { id: string }) => row.id === made.id).workOrder).toBeNull();
   });
 
   it('refuses another organisation on every route', async () => {

@@ -1,5 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Prisma, Tx } from '@fmstead/db';
+import type { AuthContext } from '../../core/session';
+import { visibleJobs } from './contractor-records';
 import type {
   PortalRfq,
   RfqDetail,
@@ -139,4 +141,29 @@ export function toPortal(row: RfqRow, contractorId: string): PortalRfq | null {
       lines: view.lines,
     },
   };
+}
+
+/** The linked jobs this person may see, by their work order permission and sites. The rest show as no link. */
+async function visibleJobIds(tx: Tx, auth: AuthContext, rows: RfqRow[]): Promise<Set<string>> {
+  const ids = [...new Set(rows.flatMap((row) => (row.workOrder ? [row.workOrder.id] : [])))];
+  const scope = visibleJobs(auth);
+  if (ids.length === 0 || !scope) return new Set();
+  const found = await tx.workOrder.findMany({
+    where: { AND: [scope, { tenantId: auth.membership!.tenantId, id: { in: ids } }] },
+    select: { id: true },
+  });
+  return new Set(found.map((job) => job.id));
+}
+
+export async function summariesFor(tx: Tx, auth: AuthContext, rows: RfqRow[]): Promise<RfqSummary[]> {
+  const seen = await visibleJobIds(tx, auth, rows);
+  return rows.map((row) => ({
+    ...toSummary(row),
+    workOrder: row.workOrder && seen.has(row.workOrder.id) ? row.workOrder : null,
+  }));
+}
+
+export async function detailFor(tx: Tx, auth: AuthContext, row: RfqRow): Promise<RfqDetail> {
+  const seen = await visibleJobIds(tx, auth, [row]);
+  return { ...toDetail(row), workOrder: row.workOrder && seen.has(row.workOrder.id) ? row.workOrder : null };
 }
