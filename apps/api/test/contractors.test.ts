@@ -694,6 +694,52 @@ describe('insurance and accreditation', () => {
     }
   });
 
+  it('lists every request for a document, and chases an open one once a day', async () => {
+    const f = await fixture();
+    try {
+      const made = await make(f);
+      const late = (
+        await f.manager
+          .post(`${url}/${made.id}/requests`)
+          .send({ typeKey: 'chas', dueOn: addDays(today, -3) })
+          .expect(201)
+      ).body.requests[0];
+      await f.manager
+        .post(`${url}/${made.id}/requests`)
+        .send({ typeKey: 'public_liability', dueOn: addDays(today, 10) })
+        .expect(201);
+      const all = (await f.auditor.get('/api/document-requests').expect(200)).body;
+      expect(all.counts).toEqual({ open: 1, overdue: 1, answered: 0 });
+      expect(all.items[0]).toMatchObject({ id: late.id, state: 'overdue', daysOverdue: 3, contractorName: made.name });
+      expect(
+        (await f.auditor.get('/api/document-requests').query({ state: 'open' }).expect(200)).body.items,
+      ).toHaveLength(1);
+      await f.auditor.get('/api/document-requests').query({ state: 'nope' }).expect(400);
+      // Chasing emails the contact again, is audited, and can't be repeated within a day.
+      await f.manager.post(`/api/document-requests/${late.id}/remind`).send({}).expect(201);
+      const mail = await owner.outboxMessage.findMany({ where: { tenantId: f.tenant.id, topic: 'email.send' } });
+      expect(JSON.stringify(mail)).toContain('Reminder');
+      expect(
+        await owner.auditEvent.count({
+          where: { tenantId: f.tenant.id, action: 'contractor.document_request_remind' },
+        }),
+      ).toBe(1);
+      await f.manager.post(`/api/document-requests/${late.id}/remind`).send({}).expect(409);
+      // A person who can only read can't chase, and nobody from another organisation sees or chases anything.
+      await f.auditor.post(`/api/document-requests/${late.id}/remind`).send({}).expect(403);
+      expect((await f.outsider.get('/api/document-requests').expect(200)).body.items).toEqual([]);
+      await f.outsider.post(`/api/document-requests/${late.id}/remind`).send({}).expect(404);
+      // An answered request can't be chased.
+      await addDoc(f, made.id);
+      const answered = (await f.auditor.get('/api/document-requests').expect(200)).body;
+      expect(answered.counts.answered).toBeGreaterThan(0);
+      const done = answered.items.find(({ state }: { state: string }) => state === 'answered');
+      await f.manager.post(`/api/document-requests/${done.id}/remind`).send({}).expect(409);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('asks for a document by email, and is answered when one is added', async () => {
     const f = await fixture();
     try {

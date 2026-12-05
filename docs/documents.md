@@ -34,4 +34,4 @@ Each morning (06:55 UK time) the worker tells people whose role has `documents.m
 
 ## Still to come
 
-Adding and removing links from the document page (the API supports it; the screens show existing links only), preview of Office files (needs a file converter, so it waits on an infrastructure decision), document requests to contractors (P2A-05d) and expiring external links (P2A-05e).
+Adding and removing links from the document page (the API supports it; the screens show existing links only), preview of Office files (needs a file converter, so it waits on an infrastructure decision), asking a contractor for a certificate is done from the contractor's page and tracked on **Contractors → Requests for documents** (see [contractors](contractors.md)), and expiring external links (P2A-05e).

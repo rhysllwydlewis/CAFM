@@ -38,6 +38,7 @@ Each contractor has a list of the kinds of document it **must hold**, in date. I
 - The latest document of a kind counts, so an old expired certificate doesn't matter once a renewal is on file.
 - The people who manage contractors are told when a contractor is suspended or reinstated (whether by a document change or by the daily check), and when a required document will run out in 30, 14 and 7 days, and once it has. One notice per person, document and stage.
 - A **request for a document** (`POST /api/contractors/:id/requests`) emails the contractor's contact and stays open until a document of that kind is added. It needs a contact email.
+- **Requests for documents** (`/app/contractors/document-requests`, `GET /api/document-requests`, `contractors.read`) lists every request across the contractors: overdue first, then open, then answered, with filters. **Chase** (`POST /api/document-requests/:id/remind`, `contractors.manage`) emails the contact again and is audited as `contractor.document_request_remind`; a request can be chased once in 24 hours, and an answered one can't be chased.
 
 ## People
 

@@ -351,3 +351,18 @@ export interface BankingView {
   accountNumber: string;
   updatedAt: string;
 }
+
+/** One request for a document, with the company it was sent to, as listed across all contractors. */
+export interface DocumentRequestRow extends DocumentRequestView {
+  contractorId: string;
+  contractorName: string;
+  contractorNumber: string;
+  /** open, overdue (open and past its date) or answered. */
+  state: 'open' | 'overdue' | 'answered';
+  daysOverdue: number | null;
+  lastRemindedAt: string | null;
+}
+
+export const listDocumentRequestsSchema = z
+  .object({ state: z.enum(['open', 'overdue', 'answered']).optional() })
+  .strict();
