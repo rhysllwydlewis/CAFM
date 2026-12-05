@@ -1,5 +1,5 @@
 import type { Queue } from 'bullmq';
-import { withTenant, type PrismaClient, type Tx } from '@fmstead/db';
+import { hasAllLocationAccess, withTenant, type PrismaClient, type Tx } from '@fmstead/db';
 import { daysBetween, localDate, resolveEntitlements, UK_TIME_ZONE } from '@fmstead/shared';
 import { register } from '../handlers';
 import type { JobData } from '../index';
@@ -26,12 +26,15 @@ const stageOf = (daysLeft: number): string | null => {
 async function scanOne(tx: Tx, tenantId: string, today: string) {
   const roles = await tx.role.findMany({
     where: { tenantId, permissions: { has: 'documents.manage' } },
-    select: { key: true },
+    select: { key: true, scope: true },
   });
-  const managers = await tx.membership.findMany({
-    where: { tenantId, status: 'active', role: { in: roles.map(({ key }) => key) } },
-    select: { id: true, account: { select: { email: true } } },
+  const scopes = new Map(roles.map(({ key, scope }) => [key, scope]));
+  const candidates = await tx.membership.findMany({
+    where: { tenantId, status: 'active', role: { in: [...scopes.keys()] } },
+    select: { id: true, tenantId: true, role: true, locationScoped: true, account: { select: { email: true } } },
   });
+  // The library is for people who can see every site (the API refuses everyone else), so only they are told.
+  const managers = candidates.filter((member) => hasAllLocationAccess(member, scopes.get(member.role)));
   if (!managers.length) return;
 
   const horizon = new Date(`${today}T00:00:00Z`);

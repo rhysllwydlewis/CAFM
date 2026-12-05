@@ -31,14 +31,21 @@ async function organisation(plan = 'professional') {
     data: { ...where, key: 'helpdesk', name: 'Helpdesk', permissions: ['documents.read'], scope: 'all' },
   });
   const accounts = await Promise.all(
-    ['first', 'reader'].map((name) =>
+    ['first', 'reader', 'restricted'].map((name) =>
       owner.account.create({ data: { name, email: randomUUID() + '@test.example', passwordHash: 'fixture' } }),
     ),
   );
   await Promise.all(
     accounts.map((account, index) =>
       owner.membership.create({
-        data: { ...where, accountId: account.id, role: index === 0 ? 'fm_manager' : 'helpdesk', licence: 'full' },
+        data: {
+          ...where,
+          accountId: account.id,
+          role: index === 1 ? 'helpdesk' : 'fm_manager',
+          licence: 'full',
+          // The third manager is limited to some sites, so can't open the library and isn't told about it.
+          locationScoped: index === 2,
+        },
       }),
     ),
   );
@@ -65,7 +72,7 @@ it('tells document managers as a document runs out or falls due for review, once
     await o.document({ title: 'Archived', status: 'archived', expiresOn: date(addDays(today(), 3)) });
     expect(await scanDocuments(db, o.tenant.id)).toEqual({ scanned: true });
     const first = await o.notices();
-    // One document and one manager; the reader without documents.manage hears nothing.
+    // One document and one manager; the reader without documents.manage and the manager limited to some sites hear nothing.
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ title: 'Document running out' });
     expect(first[0]!.body).toContain('Gas safety certificate runs out in 25 days');
