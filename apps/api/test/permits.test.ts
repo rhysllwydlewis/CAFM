@@ -344,6 +344,19 @@ describe('permits to work', () => {
     }
   });
 
+  it('lists only the permits linked to a work order when asked', async () => {
+    const f = await fixture();
+    try {
+      await f.admin.post(url).send(permit(f)).expect(201);
+      const none = '00000000-0000-4000-8000-000000000000';
+      expect((await f.admin.get(`${url}?workOrderId=${none}`).expect(200)).body.items).toEqual([]);
+      expect((await f.admin.get(url).expect(200)).body.items).toHaveLength(1);
+      await f.admin.get(`${url}?workOrderId=not-an-id`).expect(400);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('is limited by permission and plan, and each organisation sees only its own', async () => {
     const f = await fixture();
     const starter = await fixture('starter');
