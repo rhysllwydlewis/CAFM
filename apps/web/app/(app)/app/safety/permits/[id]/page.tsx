@@ -5,7 +5,9 @@ import { can, feature, ISOLATION_STATE_LABELS, PERMIT_STATUS_LABELS, PERMIT_TYPE
 import { permitRecord } from '@/lib/safety';
 import { currentUser } from '@/lib/session';
 import { permitBadge, when } from '../../format';
+import { FireWatch } from '../../fire-watch';
 import { IsolationTools, PermitActions } from '../../permit-actions';
+import { PrintButton } from '../../print-button';
 import styles from '../../safety.module.css';
 
 export const metadata: Metadata = { title: 'Permit to work' };
@@ -26,7 +28,7 @@ export default async function PermitPage({ params }: { params: Promise<{ id: str
   ];
 
   return (
-    <div className="page stack g4">
+    <div className={`page stack g4 ${styles.printSheet}`}>
       <div className="page-head">
         <div>
           <p className="sm muted">
@@ -46,7 +48,10 @@ export default async function PermitPage({ params }: { params: Promise<{ id: str
             )}
           </p>
         </div>
-        <PermitActions permit={permit} canManage={canManage} canApprove={can(user, 'permit.approve')} />
+        <div className={`stack g2 ${styles.screenOnly}`}>
+          <PrintButton />
+          <PermitActions permit={permit} canManage={canManage} canApprove={can(user, 'permit.approve')} />
+        </div>
       </div>
       {permit.statusNote && (
         <p className="card card-b" role="status">
@@ -120,10 +125,7 @@ export default async function PermitPage({ params }: { params: Promise<{ id: str
       {permit.fireWatchMinutes != null && (
         <section className="card card-b stack g2" aria-label="Fire watch">
           <h2 className="h3">Fire watch</h2>
-          <p>
-            {permit.fireWatchMinutes} minutes after the work is complete.
-            {permit.fireWatchEndsAt && ` Ends ${when(permit.fireWatchEndsAt)}.`}
-          </p>
+          <FireWatch minutes={permit.fireWatchMinutes} endsAt={permit.fireWatchEndsAt} />
         </section>
       )}
 
@@ -171,7 +173,9 @@ export default async function PermitPage({ params }: { params: Promise<{ id: str
             </table>
           </div>
         )}
-        <IsolationTools permit={permit} canManage={canManage} />
+        <div className={styles.screenOnly}>
+          <IsolationTools permit={permit} canManage={canManage} />
+        </div>
       </section>
     </div>
   );

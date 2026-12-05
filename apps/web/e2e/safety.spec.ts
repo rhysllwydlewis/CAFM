@@ -35,6 +35,21 @@ test.describe('health and safety screens', () => {
     await assertAccessible(page);
   });
 
+  test('a hot works permit shows its fire watch and can be printed', async ({ page }) => {
+    await signInAs(page, 'compliance');
+    await page.goto('/app/safety');
+    const row = page.getByRole('table', { name: 'Permits to work' }).getByRole('row').filter({ hasText: 'Hot works' });
+    await row.first().getByRole('link').first().click();
+    await expect(page.getByRole('heading', { name: 'Fire watch' })).toBeVisible();
+    await expect(page.getByText('60 minutes after the work is complete.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Print permit' })).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.getByRole('button', { name: 'Print permit' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Scope and controls' })).toBeVisible();
+    await page.emulateMedia({ media: 'screen' });
+    await assertAccessible(page);
+  });
+
   test('a compliance officer writes a RAMS, edits the draft and submits it', async ({ page }) => {
     await signInAs(page, 'compliance');
     await page.goto('/app/safety?view=rams');
