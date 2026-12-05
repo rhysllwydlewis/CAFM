@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Requests for quotes: companies asked to quote now get an email when the request is sent, and every company that quoted is told the outcome when it is awarded. An award also leaves a private note on the linked work order.
 - Contractor portal: a Quotes page lists the requests for quotes your company was asked about. Open one to read the scope, send a quote line by line (quantity, price each, days to start, warranty, how long the price holds), change it while the request is open, or turn the request down with a reason. You only ever see your own company's quote.
 - Contractors confirm method statements: a **Method statements** page in the contractor portal shows the approved RAMS written for the company, with its hazards, method and protective equipment, and each person confirms they have read it. A RAMS page shows who at the contractor has confirmed the approved version. A lapsed approval can't be confirmed.
 - Write a RAMS from the screen: **Write a RAMS** on the RAMS tab opens a form for the activity, hazards with their risk and controls, method steps (each its own entry), protective equipment and emergency arrangements, and a draft can be edited with **Edit draft** before it is submitted for review.

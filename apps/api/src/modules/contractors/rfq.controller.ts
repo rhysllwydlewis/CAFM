@@ -24,6 +24,7 @@ import { audit } from '../../core/audit';
 import { nextNumber } from '../../core/config';
 import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import { PrismaService } from '../../core/prisma.service';
+import { appUrl, queueTenantEmail } from '../../core/mail';
 import { parse } from '../../core/validation';
 import { withContractorWrite } from './contractor-scope';
 import { detailFor, loadRfq, rfqInclude, staleRfq, summariesFor } from './rfq-records';
@@ -135,7 +136,38 @@ export class RfqController {
       });
       if (unfit) throw new UnprocessableEntityException('A company asked to quote is no longer approved.');
       await tx.rfq.update({ where: { id }, data: { status: 'open', version: { increment: 1 } } });
-      await audit(tx, auth, { action: 'rfq.open', entityType: 'rfq', entityId: id }, req.ip);
+      const demo = auth.membership!.tenant.demo;
+      const organisation = auth.membership!.tenant.name;
+      const asked = await tx.contractor.findMany({
+        where: { tenantId, id: { in: before.invitations.map((entry) => entry.contractorId) } },
+        select: { name: true, contactEmail: true },
+      });
+      for (const company of asked) {
+        if (!company.contactEmail) continue;
+        await queueTenantEmail(tx, tenantId, {
+          to: company.contactEmail,
+          subject: `Request for quote ${before.number}: ${before.title}`,
+          text: [
+            `${organisation} has asked ${company.name} to quote.`,
+            '',
+            `${before.number} · ${before.title}`,
+            before.closesAt ? `Quote by: ${before.closesAt.toISOString().slice(0, 16).replace('T', ' ')} UTC` : '',
+            '',
+            before.scope,
+            '',
+            `Send your quote in the contractor portal: ${appUrl()}/app/contractor-portal/quotes/${id}`,
+          ]
+            .filter((line, index, all) => line !== '' || all[index - 1] !== '')
+            .join('\n'),
+          capture: demo,
+        });
+      }
+      await audit(
+        tx,
+        auth,
+        { action: 'rfq.open', entityType: 'rfq', entityId: id, changes: { emailed: asked.length } },
+        req.ip,
+      );
       return detailFor(tx, auth, await loadRfq(tx, tenantId, id));
     });
   }
@@ -191,6 +223,44 @@ export class RfqController {
           version: { increment: 1 },
         },
       });
+      // Tell every company that quoted how it went, and leave a note on the linked work order.
+      const quoted = await tx.contractor.findMany({
+        where: { tenantId, id: { in: before.quotes.map((quote) => quote.contractorId) } },
+        select: { id: true, name: true, contactEmail: true },
+      });
+      for (const company of quoted) {
+        if (!company.contactEmail) continue;
+        const won = company.id === chosen.contractorId;
+        await queueTenantEmail(tx, tenantId, {
+          to: company.contactEmail,
+          subject: `${before.number}: ${won ? 'your quote was accepted' : 'your quote was not taken up'}`,
+          text: won
+            ? [
+                `${auth.membership!.tenant.name} has accepted your quote for ${before.number} · ${before.title}.`,
+                '',
+                'They will be in touch to arrange the work.',
+                `See the request: ${appUrl()}/app/contractor-portal/quotes/${id}`,
+              ].join('\n')
+            : [
+                `${auth.membership!.tenant.name} has awarded ${before.number} · ${before.title} to another company.`,
+                '',
+                'Thank you for taking the time to quote.',
+              ].join('\n'),
+          capture: auth.membership!.tenant.demo,
+        });
+      }
+      if (before.workOrderId) {
+        await tx.workOrderEntry.create({
+          data: {
+            tenantId,
+            workOrderId: before.workOrderId,
+            authorId: auth.membership!.id,
+            kind: 'system',
+            body: `${before.number} awarded to ${chosen.contractor.name}.`,
+            internal: true,
+          },
+        });
+      }
       await audit(
         tx,
         auth,

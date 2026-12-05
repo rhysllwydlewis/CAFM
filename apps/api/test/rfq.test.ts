@@ -318,6 +318,51 @@ describe('requests for quotes', () => {
     expect(listed.find((row: { id: string }) => row.id === made.id).workOrder).toBeNull();
   });
 
+  it('emails the companies when a request opens and when it is awarded, and notes the work order', async () => {
+    const f = await fixture();
+    const site = (
+      await f.manager.post('/api/locations').send({ code: 'MAIN', name: 'Main site', kind: 'site' }).expect(201)
+    ).body;
+    const job = (
+      await f.manager
+        .post('/api/work-orders')
+        .send({
+          submissionId: randomUUID(),
+          title: 'Replace boiler',
+          description: 'The boiler has failed.',
+          locationId: site.id,
+          impact: 1,
+          urgency: 1,
+        })
+        .expect(201)
+    ).body;
+    const draft = await f.rfq(undefined, { workOrderId: job.id });
+    const mailFor = async (subject: string) =>
+      (await owner.outboxMessage.findMany({ where: { tenantId: f.mine.tenant.id, topic: 'email.send' } })).filter(
+        (message) => JSON.stringify(message.payload).includes(subject),
+      );
+    // Nothing is sent while it is a draft.
+    expect(await mailFor(draft.number)).toHaveLength(0);
+    const opened = await f.open(draft);
+    expect(await mailFor(`Request for quote ${draft.number}`)).toHaveLength(2);
+    for (const co of [f.sparks, f.gas]) {
+      await co
+        .put(`${portal}/${draft.id}/quote`)
+        .send({ leadTimeDays: 7, lines: f.lines(1000) })
+        .expect(200);
+    }
+    const seen = (await f.manager.get(`/api/rfqs/${draft.id}`).expect(200)).body;
+    await f.manager
+      .post(`/api/rfqs/${draft.id}/award`)
+      .send({ version: seen.version, quoteId: seen.quotes[0].id })
+      .expect(201);
+    expect(await mailFor('your quote was accepted')).toHaveLength(1);
+    expect(await mailFor('your quote was not taken up')).toHaveLength(1);
+    const notes = await owner.workOrderEntry.findMany({ where: { workOrderId: job.id, kind: 'system' } });
+    expect(notes.map((entry) => entry.body)).toEqual([expect.stringContaining(`${draft.number} awarded to`)]);
+    expect(opened.status).toBe('open');
+  });
+
   it('refuses another organisation on every route', async () => {
     const f = await fixture();
     const made = await f.open(await f.rfq());
