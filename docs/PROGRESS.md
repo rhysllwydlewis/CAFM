@@ -214,7 +214,8 @@ Done in PRs #3–#8, #22 and #23. Each item notes where it lives.
     - [x] Data model, RLS and API: requests, invitations, quotes by line, compare, award, and the company's own routes. ([guide](contractors.md#requests-for-quotes))
     - [x] Staff screens: request list, new request and comparison page with send, cancel and award (`contractors-04-rfq`). ([guide](contractors.md#requests-for-quotes))
     - [x] The portal quote form: a Quotes page and a form to send, replace or turn down a request. ([guide](contractors.md#requests-for-quotes))
-    - [ ] Emails to the companies, and turning an awarded quote into a work order or purchase order.
+    - [x] Emails to the companies on send and on award, and a note on the linked work order. ([guide](contractors.md#requests-for-quotes))
+    - [ ] Turning an awarded quote into a purchase order (needs purchase orders, P2B-04); assigning the awarded company to the work order is done with the existing send-to-contractor action.
   - [ ] **P2A-03e** Contractor site sign-in and sign-out, geo-fenced, with an induction check.
   - [ ] **P2A-03f** Performance scorecards (SLA %, first-time fix, quote accuracy, CSAT, compliance) and ranking for auto-allocation.
   - [x] **P2A-03g** Screens: contractor directory and profile with scorecard (`contractors-01-directory`, `contractors-02-profile`). ([guide](contractors.md))
