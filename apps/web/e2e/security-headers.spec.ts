@@ -13,5 +13,5 @@ test('pages are served with the security headers, and the camera is allowed for 
   const policy = headers['permissions-policy'] ?? '';
   expect(policy).toContain('camera=(self)');
   expect(policy).toContain('microphone=()');
-  expect(policy).toContain('geolocation=()');
+  expect(policy).toContain('geolocation=(self)');
 });

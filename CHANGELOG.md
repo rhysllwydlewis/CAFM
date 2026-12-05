@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Contractor site sign-in screens: a **Site sign-in** page in the contractor portal (sign in on arrival and out on leaving, with your phone's position checked at sites with a fence) and an **On site now** page for staff under Contractors, where people with the manage permission can sign someone out who left without doing it. The browser is now allowed to ask for a phone's location on this site, and only for sign-in.
 - Permit to work, fire watch and print: a hot works permit counts down the fire watch once the work is complete, and **Print permit** gives a clean one-page copy without the menus or buttons.
 - Contractor site sign-in (data and API): sites can set a geo-fence and an induction rule, staff record inductions, and contractor people can sign in and out with their location checked. The screens follow.
 - Requests for quotes: companies asked to quote now get an email when the request is sent, and every company that quoted is told the outcome when it is awarded. An award also leaves a private note on the linked work order.

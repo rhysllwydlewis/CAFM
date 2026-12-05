@@ -408,6 +408,22 @@
     "file": "05-commercial.js"
   },
   {
+    "id": "contractors-05-signin",
+    "group": "Contractors & contracts",
+    "title": "Contractor site sign-in",
+    "viewport": "desktop",
+    "theme": "light",
+    "file": "05-commercial.js"
+  },
+  {
+    "id": "contractors-06-onsite",
+    "group": "Contractors & contracts",
+    "title": "Contractors on site",
+    "viewport": "desktop",
+    "theme": "light",
+    "file": "05-commercial.js"
+  },
+  {
     "id": "contractors-04-rfq",
     "group": "Contractors & contracts",
     "title": "Request for quote: comparison",
