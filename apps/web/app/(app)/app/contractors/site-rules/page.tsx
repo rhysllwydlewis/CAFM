@@ -18,7 +18,7 @@ const day = (iso: string) =>
 /** Each site's fence and induction rule, and who has been inducted (P2A-03e, `contractors-07-siterules`). */
 export default async function SiteRulesPage({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   const user = await currentUser();
-  if (!feature(user.entitlements, 'contractors') || !can(user, 'contractors.read')) {
+  if (!feature(user.entitlements, 'contractors') || !can(user, 'contractors.read') || !can(user, 'locations.read')) {
     return ModulePage({ params: Promise.resolve({ module: 'contractors' }) });
   }
   const manage = can(user, 'contractors.manage');

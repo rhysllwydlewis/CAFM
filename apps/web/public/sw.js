@@ -29,7 +29,8 @@ const isShellAsset = (url) =>
 const isApp = (url) => url.pathname === '/m' || url.pathname.startsWith('/m/');
 // These pages carry an organisation's records in their own text, and signing out cannot reach this cache, so they are
 // never kept: they need a connection to open.
-const isRecordPage = (url) => url.pathname === '/m/rounds' || url.pathname.startsWith('/m/rounds/');
+const isRecordPage = (url) =>
+  ['/m/rounds', '/m/permits'].some((base) => url.pathname === base || url.pathname.startsWith(base + '/'));
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;

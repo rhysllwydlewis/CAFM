@@ -79,9 +79,11 @@ export default async function ContractorsPage({
             <Link className="btn" href="/app/contractors/on-site">
               On site now
             </Link>
-            <Link className="btn" href="/app/contractors/site-rules">
-              Site rules
-            </Link>
+            {can(user, 'locations.read') && (
+              <Link className="btn" href="/app/contractors/site-rules">
+                Site rules
+              </Link>
+            )}
 
             {can(user, 'contractors.manage') && (
               <Link className="btn primary" href="/app/contractors/new">

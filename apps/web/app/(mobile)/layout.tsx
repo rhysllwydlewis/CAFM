@@ -29,6 +29,7 @@ export default async function MobileLayout({ children }: { children: ReactNode }
     <MobileShell
       membershipId={user.membershipId}
       rounds={feature(user.entitlements, 'compliance') && can(user, 'inspections.read')}
+      permits={feature(user.entitlements, 'health_safety') && can(user, 'safety.read')}
     >
       {user.impersonation && <ImpersonationBanner viewing={user.name} {...user.impersonation} />}
       <PriorityNamesProvider display={display}>{children}</PriorityNamesProvider>
