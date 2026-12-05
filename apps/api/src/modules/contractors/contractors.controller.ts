@@ -34,7 +34,15 @@ import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, Tenan
 import { PrismaService } from '../../core/prisma.service';
 import { decryptSecret, encryptSecret } from '../../core/totp';
 import { parse } from '../../core/validation';
-import { contractorInclude, loadContractor, openJobCounts, toDetail, toSummary } from './contractor-records';
+import {
+  contractorInclude,
+  loadContractor,
+  openJobCounts,
+  toDetail,
+  toSummary,
+  visibleJobs,
+} from './contractor-records';
+import { ranking, scorecards } from './contractor-scorecard';
 import { staleContractor, withContractorWrite } from './contractor-scope';
 
 const today = () => localDate(new Date(), UK_TIME_ZONE);
@@ -104,6 +112,18 @@ export class ContractorsController {
     });
   }
 
+  /** Every company's scorecard for the last twelve months, best first: the ranking used to pick who to send work to. */
+  @Get('scorecards')
+  @RequirePermission('contractors.read')
+  async ranking(@Req() req: Request, @Query('status') status?: string) {
+    const { tenantId } = req.auth!.membership!;
+    const known: readonly string[] = ['onboarding', 'approved', 'suspended', 'inactive'];
+    if (status !== undefined && !known.includes(status))
+      throw new UnprocessableEntityException({ code: 'invalid_status', message: 'Unknown status.' });
+    const items = await withTenant(this.db, tenantId, (tx) => ranking(tx, tenantId, visibleJobs(req.auth!), status));
+    return { items };
+  }
+
   /** People who could be given to a contractor: active members with the contractor role not yet with a company. */
   @Get('user-options')
   @RequirePermission('contractors.manage')
@@ -127,6 +147,16 @@ export class ContractorsController {
     return withTenant(this.db, tenantId, async (tx) =>
       toDetail(tx, await loadContractor(tx, tenantId, id), today(), req.auth!),
     );
+  }
+
+  @Get(':id/scorecard')
+  @RequirePermission('contractors.read')
+  scorecard(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
+    const { tenantId } = req.auth!.membership!;
+    return withTenant(this.db, tenantId, async (tx) => {
+      await loadContractor(tx, tenantId, id);
+      return (await scorecards(tx, tenantId, [id], visibleJobs(req.auth!))).get(id)!;
+    });
   }
 
   @Post()

@@ -39,3 +39,4 @@ export * from './contractor-portal';
 export * from './permits';
 export * from './site-visits';
 export * from './documents';
+export * from './contractor-scorecard';

@@ -75,6 +75,22 @@ Screens: **Contractors → Requests for quote** lists them (`/app/contractors/rf
 
 API: `GET/POST /api/rfqs`, `GET /api/rfqs/:id`, `POST /api/rfqs/:id/open|cancel|award`; for the company, `GET /api/contractor-portal/rfqs`, `GET .../:id`, `PUT .../:id/quote`, `POST .../:id/decline`. Plan-gated by `contractors`; the company's own routes need `quotes.submit`, which the Contractor role has.
 
+## Scorecards
+
+A scorecard measures a company over the last twelve months and is worked out from the records each time it is asked for. Nothing is stored. Five figures, each shown only once there is something to measure:
+
+- **Attendance:** jobs with an attend target that was met (arrived in time). A job whose target has passed and nobody has attended counts as missed; one not yet due is left out.
+- **First-time fix:** finished jobs with no later job for the same asset with the same company within 14 days. A job with no asset counts as fixed first time.
+- **Quote accuracy:** for finished jobs with an awarded quote, how close the costs recorded on the job came to the quote (100% when they match, 0% when the gap equals the quote), averaged. Jobs in a different currency to the quote, or with no costs yet, are left out.
+- **Requester CSAT:** the mean of the 1 to 5 ratings requesters gave the jobs.
+- **Compliance:** the share of the company's required documents that are current.
+
+The score is the mean of the figures that exist (a rating counts as a fifth of 100 per point). Targets are the same for every organisation for now: attendance 95%, first-time fix 85%, quote accuracy 90%, CSAT 4 out of 5. Cancelled jobs are never counted, and a person sees only the jobs their sites allow.
+
+- `GET /api/contractors/:id/scorecard` for one company (needs **See contractors**).
+- `GET /api/contractors/scorecards?status=approved` for the ranking, best first, then preferred suppliers, then name. Companies with no score yet are last and have no rank. This is the order automatic allocation will use when it is built (P2A-06).
+- `GET /api/contractor-portal/performance` is the contractor's own scorecard.
+
 ## Site sign-in
 
 Contractor people sign in to a site when they arrive and out when they leave, and staff see who is on site.
