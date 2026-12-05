@@ -1,6 +1,6 @@
 # Contractors
 
-The directory of outside companies an organisation uses to do work, their insurance and accreditations, and the checks that keep a contractor who is out of date from being given jobs. This guide covers contractor companies, their documents, approval and suspension, and sending a job to a company from the directory. The contractor portal's jobs page is built. Certificate upload from the portal, quotes, site sign-in and scorecards are separate parts of P2A-03 and aren't built yet.
+The directory of outside companies an organisation uses to do work, their insurance and accreditations, and the checks that keep a contractor who is out of date from being given jobs. This guide covers contractor companies, their documents, approval and suspension, and sending a job to a company from the directory. The contractor portal's jobs page is built. Certificate upload from the portal, quotes, site sign-in and scorecards are covered below.
 
 ## Who can see them
 
@@ -90,6 +90,8 @@ The score is the mean of the figures that exist (a rating counts as a fifth of 1
 - `GET /api/contractors/:id/scorecard` for one company (needs **See contractors**).
 - `GET /api/contractors/scorecards?status=approved` for the ranking, best first, then preferred suppliers, then name. Companies with no score yet are last and have no rank. This is the order automatic allocation will use when it is built (P2A-06).
 - `GET /api/contractor-portal/performance` is the contractor's own scorecard.
+
+On screen, the scorecard shows at the top of each contractor's page and of the contractor portal's **My jobs** page, with each figure's target, how it compares in words (on target, close to target, below target) and how many jobs or ratings it rests on. The directory adds rank, attendance, first-time fix and rating columns. There is no trend chart or spend column yet: scorecards are worked out fresh and keep no monthly history, and spend needs purchase orders (P2B-04).
 
 ## Site sign-in
 

@@ -160,3 +160,25 @@ test('a requester cannot open the requests for quote', async ({ page }) => {
   const response = await page.goto('/app/contractors/rfqs/new');
   expect(response?.status()).toBe(404);
 });
+
+test('shows each contractor’s scorecard and rank, accessibly', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/contractors');
+  const table = page.getByRole('region', { name: 'Contractors', exact: true });
+  await expect(table.getByRole('columnheader', { name: 'Rank' })).toBeVisible();
+  await expect(table.getByRole('columnheader', { name: 'Attendance' })).toBeVisible();
+  // Open the page by its address: on a phone the wide table scrolls and a click can land on a neighbouring row.
+  const href = await table.getByRole('link', { name: 'Sparks Electrical Ltd' }).getAttribute('href');
+  await page.goto(href!);
+  const card = page.getByRole('region', { name: 'Scorecard, last 12 months' });
+  await expect(card.getByText('Overall score')).toBeVisible();
+  await expect(card.getByText('First-time fix')).toBeVisible();
+  await expect(card.getByText('Requester rating')).toBeVisible();
+  await assertAccessible(page);
+});
+
+test('a requester cannot see contractor scorecards', async ({ page }) => {
+  await signInAs(page, 'requester');
+  await page.goto('/app/contractors');
+  await expect(page.getByRole('columnheader', { name: 'Rank' })).toHaveCount(0);
+});

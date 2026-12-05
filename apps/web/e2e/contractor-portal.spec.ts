@@ -173,3 +173,12 @@ test('people who aren’t contractors can’t open the method statements page', 
   const response = await page.goto('/app/contractor-portal/rams');
   expect(response?.status()).toBe(404);
 });
+
+test('a contractor sees their own performance, accessibly', async ({ page }) => {
+  await signInAs(page, 'contractor');
+  await page.goto('/app/contractor-portal');
+  const card = page.getByRole('region', { name: 'Your performance, last 12 months' });
+  await expect(card.getByText('Overall score')).toBeVisible();
+  await expect(card.getByText('Attendance')).toBeVisible();
+  await assertAccessible(page);
+});

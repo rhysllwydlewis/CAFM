@@ -183,7 +183,7 @@ export default async function ContractorsPage({
         {found.items.length === 0 ? (
           <p className="card-b muted">No contractors match.</p>
         ) : (
-          <div className={styles.tableWrap} role="region" aria-label="Contractors" tabIndex={0}>
+          <div className={styles.tableWrap + ' ' + styles.wide} role="region" aria-label="Contractors" tabIndex={0}>
             <table className="tbl">
               <caption className="sr-only">Contractors</caption>
               <thead>
