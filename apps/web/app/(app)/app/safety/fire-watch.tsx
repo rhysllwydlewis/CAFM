@@ -3,12 +3,11 @@
 import { useEffect, useState } from 'react';
 import { when } from './format';
 
-/** Whole minutes and seconds left, as "12 min 05 s". */
+/** Time left as "00:42:18" (hours, minutes, seconds), as in the permit mockup. */
 function left(ms: number) {
   const total = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(total / 60);
-  const seconds = String(total % 60).padStart(2, '0');
-  return `${minutes} min ${seconds} s`;
+  const part = (n: number) => String(n).padStart(2, '0');
+  return `${part(Math.floor(total / 3600))}:${part(Math.floor((total % 3600) / 60))}:${part(total % 60)}`;
 }
 
 /**
@@ -26,17 +25,33 @@ export function FireWatch({ minutes, endsAt }: { minutes: number; endsAt: string
   }, [endsAt]);
 
   if (!endsAt) return <p>{minutes} minutes after the work is complete.</p>;
+  const totalMs = minutes * 60000;
   const remaining = now == null ? null : new Date(endsAt).getTime() - now;
+  const percent =
+    remaining == null ? 0 : Math.min(100, Math.max(0, Math.round(((totalMs - remaining) / totalMs) * 100)));
   return (
     <>
-      <p>
-        {minutes} minutes after the work is complete. Ends {when(endsAt)}.
-      </p>
       {remaining != null && (
-        <p role="timer" aria-live="off" data-testid="fire-watch-countdown">
-          <strong>{remaining > 0 ? `${left(remaining)} left` : 'Fire watch is over'}</strong>
-        </p>
+        <div className="row g4">
+          <div className="h1 num" role="timer" aria-live="off" data-testid="fire-watch-countdown">
+            {remaining > 0 ? left(remaining) : 'Over'}
+          </div>
+          <div
+            className="grow bar"
+            role="progressbar"
+            aria-label="Fire watch elapsed"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+          >
+            <i style={{ width: `${percent}%` }} />
+          </div>
+        </div>
       )}
+      <p className="sm muted">
+        {minutes} minutes after the work is complete. Ends {when(endsAt)}.
+        {remaining != null && remaining <= 0 && ' The fire watch is over.'}
+      </p>
     </>
   );
 }
