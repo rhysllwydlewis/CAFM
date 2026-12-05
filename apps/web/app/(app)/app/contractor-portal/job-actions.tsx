@@ -60,7 +60,11 @@ export function JobActions({
 
   async function decline(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setProblem('');
     const failed = await send(`/contractor-portal/jobs/${id}/decline`, 'POST', { reason: reason.trim() });
+    setBusy(false);
     if (failed) return setProblem(failed);
     router.refresh();
   }
