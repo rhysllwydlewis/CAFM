@@ -156,4 +156,26 @@ describe('external document sharing', () => {
         .expect(201);
     await f.manager.post(base).send({ recipient: 'One too many' }).expect(422);
   });
+
+  it('keeps live links listed however much withdrawn history there is', async () => {
+    const f = await fixture();
+    await f.manager.put(`/api/documents/${f.made.id}/versions`).attach('file', pdf('x'), 'x.pdf').expect(200);
+    const base = `/api/documents/${f.made.id}/shares`;
+    const live = (await f.manager.post(base).send({ recipient: 'Still live' }).expect(201)).body;
+    const past = new Date(Date.now() - 86_400_000);
+    await owner.documentShare.createMany({
+      data: Array.from({ length: 105 }, (_, i) => ({
+        tenantId: f.mine.tenant.id,
+        documentId: f.made.id,
+        recipient: `Old ${i}`,
+        tokenHash: `old-${f.made.id}-${i}`,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        revokedAt: past,
+        createdAt: new Date(Date.now() + 1_000 + i),
+      })),
+    });
+    const listed = (await f.manager.get(base).expect(200)).body;
+    expect(listed.map((share: { id: string }) => share.id)).toContain(live.share.id);
+    expect(listed).toHaveLength(101);
+  });
 });

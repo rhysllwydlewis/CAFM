@@ -36,11 +36,21 @@ const stateOf = (row: { expiresAt: Date; revokedAt: Date | null }): DocumentShar
   row.revokedAt ? 'revoked' : row.expiresAt <= new Date() ? 'expired' : 'active';
 
 async function listShares(tx: Tx, tenantId: string, documentId: string): Promise<DocumentShareItem[]> {
-  const rows = await tx.documentShare.findMany({
-    where: { tenantId, documentId },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: 100,
-  });
+  // Live links are never cut off by the history cap, so staff can always find and withdraw them.
+  const [live, history] = await Promise.all([
+    tx.documentShare.findMany({
+      where: { tenantId, documentId, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    }),
+    tx.documentShare.findMany({
+      where: { tenantId, documentId, OR: [{ revokedAt: { not: null } }, { expiresAt: { lte: new Date() } }] },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 100,
+    }),
+  ]);
+  const rows = [...live, ...history].sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1),
+  );
   const names = await namesOf(
     tx,
     tenantId,

@@ -56,3 +56,9 @@ LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
 $$;
 REVOKE ALL ON FUNCTION find_document_share(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION find_document_share(text) TO cafm_app;
+
+-- Existing organisations keep their stored role permissions, so give the built-in roles the new one.
+UPDATE "role"
+SET permissions = array_append(permissions, 'documents.share'), updated_at = CURRENT_TIMESTAMP
+WHERE builtin AND key IN ('super_user', 'administrator', 'fm_manager', 'compliance')
+  AND NOT 'documents.share' = ANY(permissions);
