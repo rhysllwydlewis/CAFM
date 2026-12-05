@@ -1,8 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { can, CONTRACTOR_STATUSES, CONTRACTOR_STATUS_LABELS, feature, type ContractorStatus } from '@fmstead/shared';
+import {
+  can,
+  CONTRACTOR_STATUSES,
+  CONTRACTOR_STATUS_LABELS,
+  feature,
+  type ContractorRanking,
+  type ContractorStatus,
+} from '@fmstead/shared';
 import { Icon } from '@fmstead/ui';
 import { contractorList } from '@/lib/contractors';
+import { contractorRanking } from '@/lib/contractor-scorecard';
+import { figureText, figureTone } from '@/lib/contractor-scorecard-format';
 import { contractorBadge, contractorStatusText } from '@/lib/contractors-format';
 import { daysText } from '@/lib/contracts-format';
 import { currentUser } from '@/lib/session';
@@ -10,6 +19,21 @@ import ModulePage from '../[module]/page';
 import styles from '../contracts/contracts.module.css';
 
 export const metadata: Metadata = { title: 'Contractors' };
+
+function FigureCell({ measure, card }: { measure: 'attendance' | 'firstTimeFix' | 'csat'; card?: ContractorRanking }) {
+  const figure = card?.[measure];
+  if (!figure || figure.value === null) return <td>—</td>;
+  const tone = figureTone(figure);
+  const className = tone === 'good' ? styles.onTarget : tone === 'near' ? styles.dueSoon : styles.past;
+  return (
+    <td>
+      <span className={className}>{figureText(measure, figure)}</span>
+      <span className="sr-only">
+        {tone === 'good' ? ', on target' : tone === 'near' ? ', close to target' : ', below target'}
+      </span>
+    </td>
+  );
+}
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) || undefined;
 
@@ -31,10 +55,12 @@ export default async function ContractorsPage({
   const preferred = one(input.preferred) === '1';
   const seesJobs = can(user, 'work_orders.read');
 
-  const [everything, found] = await Promise.all([
+  const [everything, found, ranked] = await Promise.all([
     contractorList(),
     contractorList({ q, status, trade, area, preferred }),
+    contractorRanking(),
   ]);
+  const scores = new Map(ranked.map((item) => [item.contractorId, item]));
   const { counts } = everything;
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const watching = everything.items.filter((item) => item.status === 'approved' && item.watch);
@@ -63,7 +89,7 @@ export default async function ContractorsPage({
 
   return (
     <div className="page stack g4">
-      <div className="page-head">
+      <div className={`page-head ${styles.headWrap}`}>
         <div>
           <h1 className="page-title">Contractors</h1>
           <p className="page-sub">
@@ -157,7 +183,7 @@ export default async function ContractorsPage({
         {found.items.length === 0 ? (
           <p className="card-b muted">No contractors match.</p>
         ) : (
-          <div className={styles.tableWrap} role="region" aria-label="Contractors" tabIndex={0}>
+          <div className={styles.tableWrap + ' ' + styles.wide} role="region" aria-label="Contractors" tabIndex={0}>
             <table className="tbl">
               <caption className="sr-only">Contractors</caption>
               <thead>
@@ -166,6 +192,10 @@ export default async function ContractorsPage({
                   <th scope="col">Trades</th>
                   <th scope="col">Accreditations</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Rank</th>
+                  <th scope="col">Attendance</th>
+                  <th scope="col">First-time fix</th>
+                  <th scope="col">Rating</th>
                   <th scope="col">Open jobs</th>
                 </tr>
               </thead>
@@ -202,6 +232,10 @@ export default async function ContractorsPage({
                         </div>
                       )}
                     </td>
+                    <td>{scores.get(item.id)?.rank ?? '—'}</td>
+                    <FigureCell measure="attendance" card={scores.get(item.id)} />
+                    <FigureCell measure="firstTimeFix" card={scores.get(item.id)} />
+                    <FigureCell measure="csat" card={scores.get(item.id)} />
                     <td>{seesJobs ? item.openJobs : '—'}</td>
                   </tr>
                 ))}

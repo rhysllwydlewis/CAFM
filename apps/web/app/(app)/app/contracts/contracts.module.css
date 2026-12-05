@@ -14,6 +14,8 @@
 
 .tableWrap {
   overflow-x: auto;
+  /* Contains the visually hidden text inside the table, which would otherwise widen the page. */
+  position: relative;
 }
 
 .tableWrap table {
@@ -147,4 +149,25 @@
 /* A link inside a sentence is underlined, so it is not told apart from the words by colour alone. */
 .inlineLink {
   text-decoration: underline;
+}
+
+.onTarget {
+  color: var(--success-text);
+  font-weight: 500;
+}
+
+.scoreGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+}
+
+.tableWrap.wide table {
+  min-width: 960px;
+}
+
+/* Header buttons wrap on a narrow screen instead of widening the page. */
+.headWrap,
+.headWrap > :global(.page-actions) {
+  flex-wrap: wrap;
 }

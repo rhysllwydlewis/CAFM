@@ -14,6 +14,7 @@ import {
 } from '@fmstead/shared';
 import { Icon } from '@fmstead/ui';
 import { contractorDetail, contractorUserOptions } from '@/lib/contractors';
+import { contractorScorecard } from '@/lib/contractor-scorecard';
 import { contractorBadge, documentBadge, documentStatusText } from '@/lib/contractors-format';
 import { daysText } from '@/lib/contracts-format';
 import { longDay } from '@/lib/ppm-format';
@@ -22,6 +23,7 @@ import { BankingPanel } from '../banking-panel';
 import { DocumentForm } from '../document-form';
 import { RequestForm } from '../request-form';
 import { StatusActions } from '../status-actions';
+import { ScorecardTiles } from '../scorecard-tiles';
 import { UsersEditor } from '../users-editor';
 import styles from '../../contracts/contracts.module.css';
 
@@ -37,7 +39,10 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
   const manage = can(user, 'contractors.manage');
   // Jobs are shown only to people who may see jobs, and only the ones at the sites they may see.
   const seesJobs = can(user, 'work_orders.read');
-  const options = manage ? await contractorUserOptions() : [];
+  const [options, scorecard] = await Promise.all([
+    manage ? contractorUserOptions() : Promise.resolve([]),
+    contractorScorecard(id),
+  ]);
   const required = new Set(contractor.requiredDocuments);
   const missing = contractor.problems.filter((problem) => problem.problem === 'missing');
 
@@ -116,6 +121,8 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
           />
         </section>
       )}
+
+      {scorecard && <ScorecardTiles card={scorecard} title="Scorecard, last 12 months" />}
 
       <div className={styles.split}>
         {seesJobs && (
