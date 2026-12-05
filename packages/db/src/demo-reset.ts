@@ -59,6 +59,12 @@ export async function resetDemo(
     db.ppmTaskTemplate.deleteMany({ where }),
     db.serviceRequest.deleteMany({ where }),
     db.contract.deleteMany({ where }),
+    // The library: documents take their versions, links and files with them. Folders point at their parents, so the
+    // parent links go first.
+    db.document.deleteMany({ where }),
+    db.documentFolder.updateMany({ where, data: { parentId: null } }),
+    db.documentFolder.deleteMany({ where }),
+    db.documentType.deleteMany({ where }),
     db.sorLibrary.deleteMany({ where }),
     db.rams.deleteMany({ where }),
     db.contractor.deleteMany({ where }),

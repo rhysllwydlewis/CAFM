@@ -100,6 +100,15 @@ describe('document library', () => {
       const detail = (await f.helpdesk.get(`/api/documents/${made.id}`).expect(200)).body;
       expect(detail.checkedOutByName).toBeTruthy();
       await f.manager.put(`/api/documents/${made.id}/versions`).attach('file', pdf('three'), 'cp12-v3.pdf').expect(200);
+      // Uploading an earlier revision again makes it current again, and uploading the current one again is a replay.
+      const restored = (
+        await f.manager.put(`/api/documents/${made.id}/versions`).attach('file', pdf('one'), 'cp12.pdf').expect(200)
+      ).body;
+      expect(restored.versions.map((v: { number: number }) => v.number)).toEqual([4, 3, 2, 1]);
+      const replayed = (
+        await f.manager.put(`/api/documents/${made.id}/versions`).attach('file', pdf('one'), 'cp12.pdf').expect(200)
+      ).body;
+      expect(replayed.versions).toHaveLength(4);
       await f.second.post(`/api/documents/${made.id}/check-in`).send({}).expect(201);
       const released = (await f.manager.get(`/api/documents/${made.id}`).expect(200)).body;
       expect(released.checkedOutById).toBeNull();
@@ -172,6 +181,15 @@ describe('document library', () => {
       expect(archived.status).toBe('archived');
       expect((await f.manager.get('/api/documents').expect(200)).body).toEqual([]);
       expect((await f.manager.get('/api/documents?status=archived').expect(200)).body).toHaveLength(1);
+
+      // Searching and "due soon" together narrow the list rather than replacing each other.
+      const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+      await f.manager
+        .post('/api/documents')
+        .send({ title: 'Fire alarm certificate', typeId: type.id, reference: 'FA-1', expiresOn: tomorrow })
+        .expect(201);
+      expect((await f.manager.get('/api/documents?q=boiler&due=1').expect(200)).body).toEqual([]);
+      expect((await f.manager.get('/api/documents?q=fire&due=1').expect(200)).body).toHaveLength(1);
       await f.manager.put(`/api/documents/${made.id}/versions`).attach('file', pdf('four'), 'x.pdf').expect(422);
 
       const audit = await db.auditEvent

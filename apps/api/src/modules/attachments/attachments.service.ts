@@ -224,9 +224,19 @@ export class AttachmentsService {
     const checksum = digest(buffer);
     async function existing(tx: Tx, current: AuthContext) {
       await checkParent(tx, current, parent, true);
+      // A document's file that was an earlier version is not a replay: uploading it again makes it current again.
+      const latest =
+        parent.type === 'document'
+          ? await tx.documentVersion.findFirst({
+              where: { tenantId, documentId: parent.id },
+              orderBy: { number: 'desc' },
+              select: { attachmentId: true },
+            })
+          : null;
       const match = await tx.recordAttachment.findFirst({
         where: {
           ...where,
+          ...(parent.type === 'document' ? { id: latest?.attachmentId ?? '00000000-0000-0000-0000-000000000000' } : {}),
           checksum,
           filename: file.filename,
           phase: extras.phase ?? null,

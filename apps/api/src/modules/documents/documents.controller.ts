@@ -266,15 +266,19 @@ export class DocumentsController {
         status: status === 'archived' ? 'archived' : 'active',
         ...(folderId === 'none' ? { folderId: null } : uuid(folderId) ? { folderId } : {}),
         ...(uuid(typeId) ? { typeId } : {}),
-        ...(q?.trim()
-          ? {
-              OR: [
-                { title: { contains: q.trim().slice(0, 100), mode: 'insensitive' } },
-                { reference: { contains: q.trim().slice(0, 100), mode: 'insensitive' } },
-              ],
-            }
-          : {}),
-        ...(due === '1' ? { OR: [{ expiresOn: { lte: soon } }, { reviewOn: { lte: soon } }] } : {}),
+        AND: [
+          ...(q?.trim()
+            ? [
+                {
+                  OR: [
+                    { title: { contains: q.trim().slice(0, 100), mode: 'insensitive' as const } },
+                    { reference: { contains: q.trim().slice(0, 100), mode: 'insensitive' as const } },
+                  ],
+                },
+              ]
+            : []),
+          ...(due === '1' ? [{ OR: [{ expiresOn: { lte: soon } }, { reviewOn: { lte: soon } }] }] : []),
+        ],
       };
       const rows = await tx.document.findMany({
         where,
