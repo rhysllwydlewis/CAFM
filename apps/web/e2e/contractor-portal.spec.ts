@@ -102,3 +102,37 @@ test('staff who aren’t contractors are told the portal isn’t for them', asyn
   await expect(page.getByText('Your account isn’t linked to a contractor company yet.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'My jobs' })).toHaveCount(0);
 });
+
+test('a contractor reads and confirms a method statement, and staff see who did', async ({ page, isMobile }) => {
+  await signInAs(page, 'contractor');
+  await page.goto('/app');
+  if (isMobile) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('link', { name: 'Method statements' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Method statements' })).toBeVisible();
+  const card = page.getByRole('region', { name: /RAMS-0001/ });
+  await expect(card.getByRole('heading', { name: /Changing lamps at height/ })).toBeVisible();
+  await expect(card.getByRole('table', { name: /Hazards/ })).toBeVisible();
+  // Another company's, draft and unapproved method statements never appear.
+  await expect(page.getByRole('region', { name: /RAMS-0002|RAMS-0003/ })).toHaveCount(0);
+  await assertAccessible(page);
+  // Confirming twice is harmless, so a repeated run on the same data still passes.
+  const confirm = card.getByRole('button', { name: 'I have read RAMS-0001' });
+  if (await confirm.count()) await confirm.click();
+  await expect(card.getByText('You confirmed on')).toBeVisible();
+  await assertAccessible(page);
+
+  await signInAs(page, 'compliance');
+  await page.goto('/app/safety?view=rams');
+  await page
+    .getByRole('link', { name: /RAMS-0001/ })
+    .first()
+    .click();
+  const read = page.getByRole('region', { name: 'Read by the contractor' });
+  await expect(read.getByText(/Cara Lloyd/)).toBeVisible();
+});
+
+test('people who aren’t contractors can’t open the method statements page', async ({ page }) => {
+  await signInAs(page, 'requester');
+  const response = await page.goto('/app/contractor-portal/rams');
+  expect(response?.status()).toBe(404);
+});
