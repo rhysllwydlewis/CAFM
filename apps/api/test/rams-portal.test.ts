@@ -116,15 +116,15 @@ describe('contractor portal RAMS', () => {
       });
       expect(before[0].methodSteps).toEqual(['Isolate the circuit', 'Replace the lamp']);
 
-      const done = (await f.sparks.post(`${portal}/${mine}/acknowledge`).send({}).expect(201)).body;
+      const done = (await f.sparks.post(`${portal}/${mine}/acknowledge`).send({ version: 1 }).expect(201)).body;
       expect(done).toMatchObject({ id: mine, acknowledged: true, acknowledgedCount: 1 });
       // Doing it again changes nothing, and a colleague's confirmation is counted separately.
-      await f.sparks.post(`${portal}/${mine}/acknowledge`).send({}).expect(201);
+      await f.sparks.post(`${portal}/${mine}/acknowledge`).send({ version: 1 }).expect(201);
       expect((await f.sparks2.get(portal).expect(200)).body.items[0]).toMatchObject({
         acknowledged: false,
         acknowledgedCount: 1,
       });
-      await f.sparks2.post(`${portal}/${mine}/acknowledge`).send({}).expect(201);
+      await f.sparks2.post(`${portal}/${mine}/acknowledge`).send({ version: 1 }).expect(201);
 
       // The organisation sees who confirmed, and the audit trail says so once per person.
       const detail = (await f.manager.get(`/api/rams/${mine}`).expect(200)).body;
@@ -148,19 +148,22 @@ describe('contractor portal RAMS', () => {
       await owner.ramsVersion.updateMany({ where: { ramsId: lapsed }, data: { validUntil: new Date('2020-01-01') } });
 
       expect((await f.gas.get(portal).expect(200)).body.items).toEqual([]);
-      await f.gas.post(`${portal}/${mine}/acknowledge`).send({}).expect(404);
-      await f.sparks.post(`${portal}/${draft}/acknowledge`).send({}).expect(404);
+      await f.gas.post(`${portal}/${mine}/acknowledge`).send({ version: 1 }).expect(404);
+      await f.sparks.post(`${portal}/${draft}/acknowledge`).send({ version: 1 }).expect(404);
       expect(
         (await f.sparks.get(portal).expect(200)).body.items.find((item: { id: string }) => item.id === lapsed),
       ).toMatchObject({ expired: true });
-      await f.sparks.post(`${portal}/${lapsed}/acknowledge`).send({}).expect(422);
-      await f.sparks.post(`${portal}/not-an-id/acknowledge`).send({}).expect(400);
+      await f.sparks.post(`${portal}/${lapsed}/acknowledge`).send({ version: 1 }).expect(422);
+      await f.sparks.post(`${portal}/not-an-id/acknowledge`).send({ version: 1 }).expect(400);
+      // The confirmation names the version read: none, or a different one, is refused.
+      await f.sparks.post(`${portal}/${mine}/acknowledge`).send({}).expect(400);
+      await f.sparks.post(`${portal}/${mine}/acknowledge`).send({ version: 2 }).expect(409);
 
       // A contractor not tied to a company, and staff who aren't contractors, are refused.
       await f.loose.get(portal).expect(403);
-      await f.loose.post(`${portal}/${mine}/acknowledge`).send({}).expect(403);
+      await f.loose.post(`${portal}/${mine}/acknowledge`).send({ version: 1 }).expect(403);
       await f.manager.get(portal).expect(403);
-      await f.manager.post(`${portal}/${mine}/acknowledge`).send({}).expect(403);
+      await f.manager.post(`${portal}/${mine}/acknowledge`).send({ version: 1 }).expect(403);
       await request(app.getHttpServer()).get(portal).expect(401);
       expect(await owner.ramsAcknowledgement.count({ where: { tenantId: f.tenantId } })).toBe(0);
     } finally {
@@ -173,11 +176,11 @@ describe('contractor portal RAMS', () => {
     try {
       const mine = await f.rams(f.sparksCo);
       await f.outsider.get(portal).expect(403);
-      await f.outsider.post(`${portal}/${mine}/acknowledge`).send({}).expect(403);
+      await f.outsider.post(`${portal}/${mine}/acknowledge`).send({ version: 1 }).expect(403);
       // Dropping to a plan without health and safety closes the portal page.
       await owner.tenant.update({ where: { id: f.tenantId }, data: { plan: 'starter' } });
       await f.sparks.get(portal).expect(403);
-      await f.sparks.post(`${portal}/${mine}/acknowledge`).send({}).expect(403);
+      await f.sparks.post(`${portal}/${mine}/acknowledge`).send({ version: 1 }).expect(403);
     } finally {
       await f.cleanup();
     }

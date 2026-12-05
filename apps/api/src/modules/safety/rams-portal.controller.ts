@@ -1,5 +1,8 @@
 import {
+  Body,
+  ConflictException,
   Controller,
+  BadRequestException,
   ForbiddenException,
   Get,
   NotFoundException,
@@ -107,7 +110,15 @@ export class RamsPortalController {
   /** Confirms the signed-in person has read the approved version. Doing it twice changes nothing. */
   @Post(':id/acknowledge')
   @RequirePermission('rams.acknowledge')
-  acknowledge(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string): Promise<PortalRams> {
+  acknowledge(
+    @Req() req: Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { version?: unknown },
+  ): Promise<PortalRams> {
+    const version = body?.version;
+    if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+      throw new BadRequestException({ code: 'version_required', message: 'Say which version you have read.' });
+    }
     return withSafetyWrite(this.db, req.auth!, 'rams.acknowledge', async (tx, auth) => {
       const { tenantId, id: membershipId } = auth.membership!;
       const contractorId = await myCompanyId(tx, auth);
@@ -115,6 +126,12 @@ export class RamsPortalController {
       const [row] = await companyRams(tx, tenantId, contractorId, id);
       const current = row ? toPortal(row, membershipId, today) : null;
       if (!row || !current) throw new NotFoundException({ code: 'rams_not_found', message: 'RAMS not found.' });
+      if (current.version !== version) {
+        throw new ConflictException({
+          code: 'rams_version_changed',
+          message: 'A newer version has been approved. Reload the page and read it before you confirm.',
+        });
+      }
       if (current.expired) {
         throw new UnprocessableEntityException('This RAMS’s approval has run out. Ask the organisation to renew it.');
       }

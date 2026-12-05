@@ -79,6 +79,12 @@ export default async function PortalRamsPage() {
           </div>
           {item.ppe.length > 0 && <p>Protective equipment: {item.ppe.join(', ')}.</p>}
           {item.emergency && <p>Emergency arrangements: {item.emergency}</p>}
+          {item.acknowledged && item.expired && (
+            <p>
+              <span className="badge outline">Out of date</span> The approval has run out. Ask {user.tenant.name} to
+              renew it before you start.
+            </p>
+          )}
           {item.acknowledged && item.acknowledgedAt ? (
             <p>
               <span className="badge success">Read</span> You confirmed on {dateTime(item.acknowledgedAt)}.{' '}
@@ -91,7 +97,7 @@ export default async function PortalRamsPage() {
               renew it before you start.
             </p>
           ) : (
-            <AcknowledgeButton id={item.id} number={item.number} />
+            <AcknowledgeButton id={item.id} number={item.number} version={item.version} />
           )}
         </section>
       ))}
