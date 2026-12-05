@@ -126,7 +126,7 @@ test('a contractor sees the requests for quotes their company was asked about an
   await expect(page.getByText(/Total:/)).toContainText('£');
   await assertAccessible(page);
   await page.getByRole('button', { name: 'Replace my quote' }).click();
-  await expect(page.getByRole('region', { name: 'Your quote' }).getByText(/£\d/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Your quote' }).getByText(/£\d/).first()).toBeVisible();
 
   // A price that isn't money is refused before anything is sent.
   await page.getByRole('group', { name: 'Line 1' }).getByLabel('Price each').fill('lots');
