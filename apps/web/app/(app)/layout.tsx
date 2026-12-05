@@ -93,6 +93,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               },
             ]
           : []),
+        ...(feature(user.entitlements, 'health_safety') && can(user, 'rams.acknowledge')
+          ? [
+              {
+                key: 'contractor-portal-rams',
+                label: 'Method statements',
+                icon: 'health-safety',
+                href: '/app/contractor-portal/rams',
+                locked: false,
+              },
+            ]
+          : []),
       ],
     });
   }

@@ -12,10 +12,17 @@ A version moves one way: **draft**, **submitted** (to review), then **approved**
 - Sending back needs a reason.
 - A retired RAMS can no longer be changed.
 
+### Contractors read and confirm
+
+A contractor's people open **Method statements** in the portal (`/app/contractor-portal/rams`). It lists the approved RAMS written for their own company (not drafts, retired ones or another company's). Each person reads it and presses **I have read**, which records who and when for that version. Confirming twice changes nothing. A new approved version needs fresh confirmations, and a version whose approval date has passed can't be confirmed. The RAMS page shows who has confirmed the approved version. Confirmation is recorded but does not yet block a permit or job.
+
+API: `GET /api/contractor-portal/rams` and `POST /api/contractor-portal/rams/:id/acknowledge` (permission `rams.acknowledge`, held by the Contractor role, plus the Health, safety and permits plan feature). Audit event `rams.acknowledge`.
+
 ### Permissions
 
 | Permission | Who has it by default | What it allows |
 |---|---|---|
+| `rams.acknowledge` | Contractor | Confirm an approved RAMS for their own company has been read |
 | `safety.read` | Super User, Administrator, FM Manager, Compliance / H&S Officer, Auditor | See RAMS (and permits) |
 | `rams.manage` | Super User, Administrator, FM Manager, Compliance / H&S Officer | Write, edit a draft, start a version, submit |
 | `rams.approve` | Super User, Administrator, FM Manager, Compliance / H&S Officer | Approve, send back and retire |

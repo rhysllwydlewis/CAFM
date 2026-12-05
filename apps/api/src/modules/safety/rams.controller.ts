@@ -26,7 +26,7 @@ import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, Tenan
 import { nextNumber } from '../../core/config';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
-import { loadRams, ramsInclude, toDetail, toSummary } from './rams-records';
+import { loadRams, ramsListInclude, toDetail, toSummary } from './rams-records';
 import { ramsConflict, withSafetyWrite } from './safety-scope';
 
 const asDate = (value: string | null | undefined) => (value ? new Date(`${value}T00:00:00Z`) : null);
@@ -83,7 +83,7 @@ export class RamsController {
               }
             : {}),
         },
-        include: ramsInclude,
+        include: ramsListInclude,
         orderBy: { number: 'asc' },
         take: 500,
       });
