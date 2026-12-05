@@ -2255,3 +2255,106 @@ it('isolates permits and their isolations, and refuses rows the API never produc
   // Deleting the permit takes its isolations with it.
   expect(await withTenant(db, demo, (tx) => tx.permitIsolation.count({ where: { permitId: made.id } }))).toBe(0);
 });
+
+it('isolates requests for quotes, their invitations, quotes and lines, and refuses rows the API never produces', async () => {
+  expect(await db.rfq.count()).toBe(0);
+  const company = await withTenant(db, demo, (tx) => tx.contractor.findFirst({ select: { id: true } }));
+  const rfqOf = (data: object = {}, tenantId = demo) =>
+    withTenant(db, tenantId, async (tx) => {
+      const rfq = await tx.rfq.create({
+        data: { tenantId, number: 'RFQ-' + randomUUID(), title: 'Boiler', scope: 'Fit a boiler', ...data } as never,
+      });
+      return rfq;
+    });
+  const quoteOf = (rfqId: string, data: object = {}, tenantId = demo) =>
+    withTenant(db, tenantId, (tx) =>
+      tx.rfqQuote.create({
+        data: { tenantId, rfqId, contractorId: company!.id, leadTimeDays: 7, totalMinor: 100, ...data } as never,
+      }),
+    );
+  const made = await rfqOf();
+  let madeQuote = '';
+  try {
+    const invitation = await withTenant(db, demo, (tx) =>
+      tx.rfqInvitation.create({ data: { tenantId: demo, rfqId: made.id, contractorId: company!.id } }),
+    );
+    const quote = await quoteOf(made.id);
+    madeQuote = quote.id;
+    await withTenant(db, demo, (tx) =>
+      tx.rfqQuoteLine.create({
+        data: {
+          tenantId: demo,
+          quoteId: quote.id,
+          position: 0,
+          description: 'Boiler',
+          quantity: 1,
+          unitMinor: 100,
+          lineMinor: 100,
+        },
+      }),
+    );
+    // Another organisation sees none of it and can change none of it.
+    expect(
+      await withTenant(db, starter, async (tx) => [
+        await tx.rfq.count(),
+        await tx.rfqInvitation.count(),
+        await tx.rfqQuote.count(),
+        await tx.rfqQuoteLine.count(),
+      ]),
+    ).toEqual([0, 0, 0, 0]);
+    expect(
+      await withTenant(db, starter, (tx) => tx.rfq.updateMany({ where: { id: made.id }, data: { title: 'x' } })),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.rfq.deleteMany({ where: { id: made.id } }))).toEqual({ count: 0 });
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.rfqQuote.updateMany({ where: { id: quote.id }, data: { totalMinor: 1 } }),
+      ),
+    ).toEqual({ count: 0 });
+    expect(
+      await withTenant(db, starter, (tx) => tx.rfqInvitation.deleteMany({ where: { id: invitation.id } })),
+    ).toEqual({
+      count: 0,
+    });
+    // It can't write a row for the demo estate, or hang a quote on the demo estate's request.
+    await expect(rfqOf({ tenantId: demo }, starter)).rejects.toThrow();
+    await expect(quoteOf(made.id, { tenantId: starter }, starter)).rejects.toThrow();
+    // The database refuses what the API never produces.
+    await expect(rfqOf({ status: 'lost' })).rejects.toThrow(/rfq_status_valid/);
+    await expect(rfqOf({ number: made.number })).rejects.toThrow();
+    await expect(quoteOf(made.id)).rejects.toThrow();
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.rfqInvitation.update({ where: { id: invitation.id }, data: { status: 'maybe' } }),
+      ),
+    ).rejects.toThrow(/rfq_invitation_status_valid/);
+    await expect(
+      withTenant(db, demo, (tx) => tx.rfqQuote.update({ where: { id: quote.id }, data: { totalMinor: -1 } })),
+    ).rejects.toThrow(/rfq_quote_amounts_valid/);
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.rfqQuoteLine.create({
+          data: {
+            tenantId: demo,
+            quoteId: quote.id,
+            position: 1,
+            description: 'x',
+            quantity: 0,
+            unitMinor: 1,
+            lineMinor: 0,
+          },
+        }),
+      ),
+    ).rejects.toThrow(/rfq_quote_line_amounts_valid/);
+  } finally {
+    await withTenant(db, demo, (tx) => tx.rfq.deleteMany({ where: { id: made.id } }));
+  }
+  // Deleting the request takes everything under it.
+  expect(
+    await withTenant(db, demo, async (tx) => [
+      await tx.rfqInvitation.count({ where: { rfqId: made.id } }),
+      await tx.rfqQuote.count({ where: { rfqId: made.id } }),
+      await tx.rfqQuoteLine.count({ where: { quoteId: madeQuote } }),
+    ]),
+  ).toEqual([0, 0, 0]);
+});

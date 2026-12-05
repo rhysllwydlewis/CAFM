@@ -1,0 +1,101 @@
+/// A request for quotes: the organisation asks one or several contractor companies to price a piece of work, compares
+/// what comes back and awards it to one. It can be raised from a work order.
+model Rfq {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  tenantId       String       @map("tenant_id") @db.Uuid
+  number         String
+  title          String
+  /// What is being asked for, in words.
+  scope          String
+  /// The work order it was raised from, if any. Awarding does not change the job.
+  workOrderId    String?      @map("work_order_id") @db.Uuid
+  /// draft, open, awarded or cancelled.
+  status         String       @default("draft")
+  /// Quotes are accepted until this moment. Null means until the request is awarded or cancelled.
+  closesAt       DateTime?    @map("closes_at") @db.Timestamptz(3)
+  currency       String       @default("GBP")
+  awardedQuoteId String?      @map("awarded_quote_id") @db.Uuid
+  awardedById    String?      @map("awarded_by_id") @db.Uuid
+  awardedAt      DateTime?    @map("awarded_at") @db.Timestamptz(3)
+  awardNote      String?      @map("award_note")
+  createdById    String?      @map("created_by_id") @db.Uuid
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant         Tenant       @relation(fields: [tenantId], references: [id])
+  workOrder      WorkOrder?   @relation(fields: [tenantId, workOrderId], references: [tenantId, id])
+  invitations    RfqInvitation[]
+  quotes         RfqQuote[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([tenantId, workOrderId])
+  @@map("rfq")
+}
+
+/// A contractor company asked to quote. One per company per request.
+model RfqInvitation {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  rfqId        String     @map("rfq_id") @db.Uuid
+  contractorId String     @map("contractor_id") @db.Uuid
+  /// invited, declined or quoted.
+  status       String     @default("invited")
+  declineNote  String?    @map("decline_note")
+  invitedAt    DateTime   @default(now()) @map("invited_at") @db.Timestamptz(3)
+  respondedAt  DateTime?  @map("responded_at") @db.Timestamptz(3)
+  tenant       Tenant     @relation(fields: [tenantId], references: [id])
+  rfq          Rfq        @relation(fields: [tenantId, rfqId], references: [tenantId, id], onDelete: Cascade)
+  contractor   Contractor @relation(fields: [tenantId, contractorId], references: [tenantId, id])
+
+  @@unique([tenantId, rfqId, contractorId])
+  @@index([tenantId, contractorId])
+  @@map("rfq_invitation")
+}
+
+/// A company's quote for a request: priced by line, with how long it will take and how long it is guaranteed.
+/// The total is worked out from the lines, never typed. A company has one quote per request, replaced while it is open.
+model RfqQuote {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  rfqId          String         @map("rfq_id") @db.Uuid
+  contractorId   String         @map("contractor_id") @db.Uuid
+  /// submitted, awarded or not_awarded.
+  status         String         @default("submitted")
+  /// Days from the order to the start of the work.
+  leadTimeDays   Int            @map("lead_time_days")
+  warrantyMonths Int            @default(0) @map("warranty_months")
+  /// The price holds until this date.
+  validUntil     DateTime?      @map("valid_until") @db.Date
+  note           String?
+  /// The sum of the lines, in minor units of the request's currency.
+  totalMinor     Int            @map("total_minor")
+  submittedAt    DateTime       @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant         Tenant         @relation(fields: [tenantId], references: [id])
+  rfq            Rfq            @relation(fields: [tenantId, rfqId], references: [tenantId, id], onDelete: Cascade)
+  contractor     Contractor     @relation(fields: [tenantId, contractorId], references: [tenantId, id])
+  lines          RfqQuoteLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, rfqId, contractorId])
+  @@map("rfq_quote")
+}
+
+/// One priced line of a quote. Quantity is in whole units, the price in minor units.
+model RfqQuoteLine {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  quoteId     String   @map("quote_id") @db.Uuid
+  position    Int
+  description String
+  quantity    Int
+  unitMinor   Int      @map("unit_minor")
+  lineMinor   Int      @map("line_minor")
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  quote       RfqQuote @relation(fields: [tenantId, quoteId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, quoteId])
+  @@map("rfq_quote_line")
+}

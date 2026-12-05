@@ -31,6 +31,7 @@ export * from './imports';
 export * from './compliance-library';
 export * from './contracts';
 export * from './contractors';
+export * from './rfq';
 export * from './rams';
 export * from './contract-performance';
 export * from './sor';

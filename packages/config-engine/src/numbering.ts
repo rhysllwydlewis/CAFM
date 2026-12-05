@@ -56,4 +56,5 @@ export const DEFAULT_SEQUENCES: Record<string, string> = {
   inspection: 'INS-{0000}',
   contract: 'CON-{0000}',
   contractor: 'CTR-{0000}',
+  rfq: 'RFQ-{0000}',
 };

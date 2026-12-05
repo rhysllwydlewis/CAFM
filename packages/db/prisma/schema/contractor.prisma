@@ -42,6 +42,8 @@ model Contractor {
   workOrders          WorkOrder[]
   rams                Rams[]
   permits             Permit[]
+  rfqInvitations      RfqInvitation[]
+  rfqQuotes           RfqQuote[]
   sends               WorkOrderContractor[]
 
   @@unique([tenantId, id])

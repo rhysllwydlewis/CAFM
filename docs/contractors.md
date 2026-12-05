@@ -61,6 +61,18 @@ A person with the contractor role who is listed under a company (see People) see
 - A certificate sent this way is marked **sent by the contractor, to check**. It doesn't count towards the documents the company must hold, doesn't stop an expiry notice and can't lift a suspension, because the contractor typed its dates. Staff with `contractors.manage` are told, open it on the contractor's page, check the scan and dates, and accept it (`POST /api/contractors/:id/documents/:documentId/accept`), which answers any open request for that kind of document and rechecks the company. To refuse one, remove it. Until it is accepted, only the company's own people can add scans to it.
 - Not built yet: the performance tile, quotes and invoices, and switching between organisations (P2A-03c is still open).
 
+## Requests for quotes
+
+Ask several approved contractors to price a piece of work, compare what comes back and award it to one. Managers (`rfq.manage`) raise a request: a title, what is wanted, an optional work order and closing time, and the companies to ask (up to 10; only approved companies). A request starts as a draft. **Open** it and the companies see it in their portal.
+
+A company quotes by line (description, quantity, price in minor units) with a lead time in days, a warranty in months and how long the price holds. The total is worked out from the lines. It can send the quote again to replace it while the request is open, or turn the request down with a note. It sees only its own quote, never the other companies or their prices.
+
+Staff compare the quotes side by side: the lowest total, the shortest lead time and the longest warranty are marked. **Award** one and the others are marked not awarded. A company that has been suspended since can't be awarded the work. Raising, opening, quoting, declining and awarding are all audited. Nothing is emailed yet, and the screens come next.
+
+API: `GET/POST /api/rfqs`, `GET /api/rfqs/:id`, `POST /api/rfqs/:id/open|cancel|award`; for the company, `GET /api/contractor-portal/rfqs`, `GET .../:id`, `PUT .../:id/quote`, `POST .../:id/decline`. Plan-gated by `contractors`; the company's own routes need `quotes.submit`, which the Contractor role has.
+
 ## The demo
 
 The demo organisation has ten contractors: eight approved with their insurance and accreditations (Liftcare's public liability runs out in six days), Valley Plumbing suspended for expired insurance, and Northgate Lighting still onboarding. Cara Lloyd, the contractor persona, works for Sparks Electrical, and has three new jobs to answer and one on site in the portal. Bank details aren't seeded, because they are kept encrypted by the API.
+
+The demo also has two requests for quotes: RFQ-0001 (open, with Sparks Electrical's quote in) and RFQ-0002 (awarded to Severn Gas).
