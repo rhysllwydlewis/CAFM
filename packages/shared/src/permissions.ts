@@ -67,6 +67,11 @@ export const PERMISSIONS = {
     label: 'Request, issue, suspend and close permits to work, and record isolations',
   },
   'permit.approve': { module: 'safety', label: 'Approve permits to work', admin: true },
+  'documents.read': { module: 'documents', label: 'See the document library' },
+  'documents.manage': {
+    module: 'documents',
+    label: 'Add documents and versions, set document types and link documents to records',
+  },
   'time.record': { module: 'work_orders', label: 'Record time on work orders' },
   'reports.read': { module: 'reports', label: 'See reports and dashboards' },
   'views.share': { module: 'views', label: 'Share saved list views with everyone' },
@@ -108,6 +113,7 @@ const OPERATIONS: Permission[] = [
   'ppm.read',
   'inspections.read',
   'compliance.read',
+  'documents.read',
   'reports.read',
 ];
 
@@ -156,6 +162,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
       'rams.approve',
       'permit.manage',
       'permit.approve',
+      'documents.manage',
       'costs.read',
       'views.share',
       ...OPERATIONS,
@@ -229,6 +236,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
       'rams.approve',
       'permit.manage',
       'permit.approve',
+      'documents.manage',
       ...OPERATIONS,
     ],
     scope: 'all',
@@ -283,6 +291,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
       'contracts.read',
       'contractors.read',
       'safety.read',
+      'documents.read',
       'reports.read',
     ],
     scope: 'all',

@@ -16,6 +16,7 @@ import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
 import { MobileModule } from './modules/mobile/mobile.module';
 import { ComplianceModule } from './modules/compliance/compliance.module';
 import { ContractorsModule } from './modules/contractors/contractors.module';
+import { DocumentsModule } from './modules/documents/documents.module';
 import { SafetyModule } from './modules/safety/safety.module';
 import { ContractsModule } from './modules/contracts/contracts.module';
 import { PpmModule } from './modules/ppm/ppm.module';
@@ -44,6 +45,7 @@ import { InspectionsModule } from './modules/inspections/inspections.module';
     PpmModule,
     ComplianceModule,
     ContractorsModule,
+    DocumentsModule,
     SafetyModule,
     ContractsModule,
     ViewsModule,

@@ -2501,3 +2501,77 @@ it('isolates site rules, inductions and visits, and refuses rows the API never p
     });
   }
 });
+
+it('isolates the document library, and refuses rows the API never produces', async () => {
+  expect(await db.document.count()).toBe(0);
+  const type = await withTenant(db, demo, (tx) =>
+    tx.documentType.create({
+      data: { tenantId: demo, key: 'rls_test', name: 'RLS test', requiredFields: ['reference'] },
+    }),
+  );
+  const folder = await withTenant(db, demo, (tx) =>
+    tx.documentFolder.create({ data: { tenantId: demo, name: 'RLS folder' } }),
+  );
+  const document = await withTenant(db, demo, (tx) =>
+    tx.document.create({ data: { tenantId: demo, title: 'RLS document', folderId: folder.id, typeId: type.id } }),
+  );
+  const link = await withTenant(db, demo, (tx) =>
+    tx.documentLink.create({
+      data: { tenantId: demo, documentId: document.id, recordType: 'location', recordId: folder.id },
+    }),
+  );
+  try {
+    // Another organisation sees none of it and can change none of it.
+    expect(
+      await withTenant(db, starter, async (tx) => [
+        await tx.documentFolder.count(),
+        await tx.documentType.count(),
+        await tx.document.count(),
+        await tx.documentVersion.count(),
+        await tx.documentLink.count(),
+      ]),
+    ).toEqual([0, 0, 0, 0, 0]);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.document.updateMany({ where: { id: document.id }, data: { title: 'x' } }),
+      ),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.documentLink.deleteMany({ where: { id: link.id } }))).toEqual({
+      count: 0,
+    });
+    await expect(
+      withTenant(db, starter, (tx) => tx.document.create({ data: { tenantId: demo, title: 'Planted' } })),
+    ).rejects.toThrow();
+    // Nor can a document be filed in another organisation's folder.
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.document.create({ data: { tenantId: starter, title: 'Planted', folderId: folder.id } }),
+      ),
+    ).rejects.toThrow();
+    // The database refuses what the API never produces.
+    const change = (data: object) =>
+      withTenant(db, demo, (tx) => tx.document.update({ where: { id: document.id }, data: data as never }));
+    await expect(change({ status: 'deleted' })).rejects.toThrow(/document_status_valid/);
+    await expect(change({ checkedOutById: demo })).rejects.toThrow(/document_checkout_valid/);
+    await expect(change({ title: '' })).rejects.toThrow(/document_title_valid/);
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.documentLink.create({
+          data: { tenantId: demo, documentId: document.id, recordType: 'pet', recordId: demo },
+        }),
+      ),
+    ).rejects.toThrow(/document_link_type_valid/);
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.documentType.create({ data: { tenantId: demo, key: 'bad', name: 'Bad', requiredFields: ['colour'] } }),
+      ),
+    ).rejects.toThrow(/document_type_valid/);
+  } finally {
+    await withTenant(db, demo, async (tx) => {
+      await tx.document.deleteMany({ where: { id: document.id } });
+      await tx.documentFolder.deleteMany({ where: { id: folder.id } });
+      await tx.documentType.deleteMany({ where: { id: type.id } });
+    });
+  }
+  expect(await withTenant(db, demo, (tx) => tx.documentLink.count({ where: { id: link.id } }))).toBe(0);
+});
