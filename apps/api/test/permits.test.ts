@@ -150,6 +150,9 @@ describe('permits to work', () => {
           .send(permit(f, { type: 'roof_access' }))
           .expect(201)
       ).body;
+      // The approver sees the clash on the requested permit itself.
+      const requested = (await f.admin.get(`${url}/${second.id}`).expect(200)).body;
+      expect(requested.conflicts.map((c: { id: string }) => c.id)).toEqual([first.id]);
       await f.manager.post(`${url}/${second.id}/approve`).send({}).expect(201);
       // Requested permits don't hold the place; approved and issued ones do.
       const clash = (await f.admin.get(`${url}/${second.id}/conflicts`).expect(200)).body.items;

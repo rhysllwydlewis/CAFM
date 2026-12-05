@@ -20,7 +20,7 @@ function stepsFor(permit: PermitDetail, canManage: boolean, canApprove: boolean)
   if (s === 'accepted') steps.push({ label: 'Work complete', path: 'complete', primary: true });
   if (s === 'suspended') steps.push({ label: 'Resume', path: 'resume', primary: true });
   if (s === 'completed') steps.push({ label: 'Close permit', path: 'close', primary: true });
-  if (s === 'accepted') steps.push({ label: 'Suspend', path: 'suspend', needsNote: true });
+  if (s === 'issued' || s === 'accepted') steps.push({ label: 'Suspend', path: 'suspend', needsNote: true });
   if (['requested', 'approved', 'issued', 'suspended'].includes(s)) {
     steps.push({ label: 'Cancel permit', path: 'cancel', needsNote: true });
   }
