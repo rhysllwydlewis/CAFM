@@ -1,18 +1,23 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { can, feature, PERMIT_STATUS_LABELS, PERMIT_TYPE_LABELS } from '@fmstead/shared';
+import { can, feature, PERMIT_STATUS_LABELS, PERMIT_TYPE_LABELS, type PermitStatus } from '@fmstead/shared';
 import { permitBadge, when } from '@/app/(app)/app/safety/format';
 import { permitList } from '@/lib/safety';
 import { currentUser } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'Permits to work' };
 
+/** Statuses asked for one by one, so closed permits can't push live ones past the API's result limit. */
+const LIVE: PermitStatus[] = ['requested', 'approved', 'issued', 'accepted', 'suspended', 'completed'];
+
 /** Permits still in use, on the phone. Closed and cancelled ones are on the full site. */
 export default async function PhonePermitsPage() {
   const user = await currentUser('/m/permits');
   if (!feature(user.entitlements, 'health_safety') || !can(user, 'safety.read')) redirect('/m');
-  const live = (await permitList()).filter((p) => !['closed', 'cancelled'].includes(p.status));
+  const live = (await Promise.all(LIVE.map((status) => permitList({ status }))))
+    .flat()
+    .sort((a, b) => a.number.localeCompare(b.number));
   return (
     <>
       <div className="m-head">
