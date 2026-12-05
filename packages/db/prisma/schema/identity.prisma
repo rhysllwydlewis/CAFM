@@ -2,14 +2,14 @@
 
 /// A customer organisation. Platform-level table (no RLS); only exposed through memberships.
 model Tenant {
-  id                         String                     @id @default(uuid(7)) @db.Uuid
-  slug                       String                     @unique
+  id                         String                      @id @default(uuid(7)) @db.Uuid
+  slug                       String                      @unique
   name                       String
   plan                       String
-  status                     String                     @default("active")
+  status                     String                      @default("active")
   /// Demo tenants never send email or SMS: it is captured instead (doc 06).
-  demo                       Boolean                    @default(false)
-  createdAt                  DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  demo                       Boolean                     @default(false)
+  createdAt                  DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
   memberships                Membership[]
   teams                      Team[]
   importBatches              ImportBatch[]
@@ -69,6 +69,8 @@ model Tenant {
   contractors                Contractor[]
   rams                       Rams[]
   ramsVersions               RamsVersion[]
+  permits                    Permit[]
+  permitIsolations           PermitIsolation[]
   contractorBanking          ContractorBanking[]
   contractorUsers            ContractorUser[]
   contractorDocuments        ContractorDocument[]
@@ -161,7 +163,7 @@ model Membership {
   ppmSchedules           PpmSchedule[]
   complianceRequirements ComplianceRequirement[]
   complianceCertificates ComplianceCertificate[]
-  ownedContracts         Contract[]              @relation("ContractOwner")
+  ownedContracts         Contract[]               @relation("ContractOwner")
   contractorUser         ContractorUser?
   checklistItemAnswers   WorkOrderChecklistItem[]
   workOrderSignatures    WorkOrderSignature[]

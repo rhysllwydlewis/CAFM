@@ -2178,3 +2178,80 @@ it('isolates RAMS and their versions, and refuses rows the API never produces', 
   // Deleting the RAMS takes its versions with it.
   expect(await withTenant(db, demo, (tx) => tx.ramsVersion.count({ where: { ramsId: made.id } }))).toBe(0);
 });
+
+it('isolates permits and their isolations, and refuses rows the API never produces', async () => {
+  expect(await db.permit.count()).toBe(0);
+  expect(await db.permitIsolation.count()).toBe(0);
+  const place = seedId('location:demo-estates:CDF');
+  const permitOf = (data: object = {}, tenantId = demo) =>
+    withTenant(db, tenantId, async (tx) => {
+      const permit = await tx.permit.create({
+        data: {
+          tenantId,
+          number: 'PTW-' + randomUUID(),
+          type: 'hot_works',
+          title: 'Brazing',
+          scope: 'Brazing a joint',
+          locationId: place,
+          receiverName: 'Tom Price',
+          controls: ['Fire blanket'],
+          validFrom: new Date('2030-01-01T09:00:00Z'),
+          validUntil: new Date('2030-01-01T17:00:00Z'),
+          ...data,
+        } as never,
+      });
+      await tx.permitIsolation.create({
+        data: { tenantId, permitId: permit.id, ref: 'LOTO-1', description: 'Gas valve' },
+      });
+      return permit;
+    });
+  const made = await permitOf();
+  try {
+    // Another organisation sees none of it and can change none of it.
+    expect(
+      await withTenant(db, starter, async (tx) => [await tx.permit.count(), await tx.permitIsolation.count()]),
+    ).toEqual([0, 0]);
+    expect(
+      await withTenant(db, starter, (tx) => tx.permit.updateMany({ where: { id: made.id }, data: { title: 'x' } })),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.permit.deleteMany({ where: { id: made.id } }))).toEqual({
+      count: 0,
+    });
+    expect(
+      await withTenant(db, starter, (tx) => tx.permitIsolation.deleteMany({ where: { permitId: made.id } })),
+    ).toEqual({ count: 0 });
+    // It can't write a row for the demo estate, or add an isolation to the demo estate's permit.
+    await expect(permitOf({ tenantId: demo }, starter)).rejects.toThrow();
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.permitIsolation.create({
+          data: { tenantId: starter, permitId: made.id, ref: 'LOTO-2', description: 'x' },
+        }),
+      ),
+    ).rejects.toThrow(/Foreign key constraint/);
+    // The database refuses what the API never produces.
+    await expect(permitOf({ status: 'lost' })).rejects.toThrow(/permit_status_valid/);
+    await expect(permitOf({ type: 'welding' })).rejects.toThrow(/permit_type_valid/);
+    await expect(permitOf({ validUntil: new Date('2030-01-01T08:00:00Z') })).rejects.toThrow(/permit_window_valid/);
+    await expect(permitOf({ fireWatchMinutes: 9999 })).rejects.toThrow(/permit_fire_watch_valid/);
+    await expect(permitOf({ number: made.number })).rejects.toThrow();
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.permitIsolation.create({
+          data: { tenantId: demo, permitId: made.id, ref: 'LOTO-1', description: 'again' },
+        }),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      withTenant(db, demo, (tx) =>
+        tx.permitIsolation.create({
+          data: { tenantId: demo, permitId: made.id, ref: 'LOTO-3', description: 'x', state: 'maybe' },
+        }),
+      ),
+    ).rejects.toThrow(/permit_isolation_state_valid/);
+  } finally {
+    await withTenant(db, demo, (tx) => tx.permit.deleteMany({ where: { id: made.id } }));
+  }
+  // Deleting the permit takes its isolations with it.
+  expect(await withTenant(db, demo, (tx) => tx.permitIsolation.count({ where: { permitId: made.id } }))).toBe(0);
+});

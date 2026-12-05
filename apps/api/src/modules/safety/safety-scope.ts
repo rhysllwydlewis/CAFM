@@ -31,3 +31,6 @@ export function withSafetyWrite<T>(
 
 export const missingRams = () => new NotFoundException({ code: 'rams_not_found', message: 'RAMS not found.' });
 export const ramsConflict = (message: string) => new ConflictException({ code: 'rams_state', message });
+
+export const missingPermit = () => new NotFoundException({ code: 'permit_not_found', message: 'Permit not found.' });
+export const permitConflict = (message: string) => new ConflictException({ code: 'permit_state', message });
