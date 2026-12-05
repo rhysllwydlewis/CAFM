@@ -74,6 +74,7 @@ export async function scorecards(
         requestId: true,
         attendDueAt: true,
         attendedAt: true,
+        slaPausedAt: true,
         completedAt: true,
         createdAt: true,
       },
@@ -81,27 +82,29 @@ export async function scorecards(
       take: MAX_JOBS,
     });
     const live = jobs.filter((job) => job.status !== 'cancelled');
+    // Creation times (ascending, as read) of each company's jobs per asset, so a repeat visit is a lookup.
+    const visits = new Map<string, number[]>();
+    for (const job of live) {
+      if (!job.assetId) continue;
+      const key = `${job.contractorId}:${job.assetId}`;
+      visits.set(key, [...(visits.get(key) ?? []), job.createdAt.getTime()]);
+    }
     for (const job of live) {
       const own = facts.get(job.contractorId!)!;
       own.jobs += 1;
-      // Attendance counts a job once its target has passed: attended in time is met, anything else is missed.
+      // Attendance counts a job once its target has passed: attended in time is met, anything else is missed, except
+      // while the job's clock is stopped (awaiting access, parts or approval).
       if (job.attendDueAt) {
         if (job.attendedAt) own.attendance.push(job.attendedAt <= job.attendDueAt);
-        else if (job.attendDueAt < now) own.attendance.push(false);
+        else if (job.attendDueAt < now && !job.slaPausedAt) own.attendance.push(false);
       }
       // First-time fix: a finished job with no later job for the same asset and company inside the repeat window.
       if (job.completedAt) {
         const until = job.completedAt.getTime() + REPEAT_VISIT_DAYS * DAY_MS;
+        const done = job.completedAt.getTime();
         const repeated =
           job.assetId !== null &&
-          live.some(
-            (other) =>
-              other.id !== job.id &&
-              other.contractorId === job.contractorId &&
-              other.assetId === job.assetId &&
-              other.createdAt > job.completedAt! &&
-              other.createdAt.getTime() <= until,
-          );
+          (visits.get(`${job.contractorId}:${job.assetId}`) ?? []).some((at) => at > done && at <= until);
         own.firstTimeFix.push(!repeated);
       }
     }
@@ -142,7 +145,14 @@ export async function scorecards(
     for (const quote of awarded) {
       const job = byJob.get(quote.rfq.workOrderId!);
       const actual = spent.get(quote.rfq.workOrderId!) ?? 0;
-      if (!job || !job.completedAt || job.currency !== quote.rfq.currency || actual <= 0) continue;
+      if (
+        !job ||
+        job.contractorId !== quote.contractorId ||
+        !job.completedAt ||
+        job.currency !== quote.rfq.currency ||
+        actual <= 0
+      )
+        continue;
       facts.get(quote.contractorId)!.quotes.push({ quotedMinor: quote.totalMinor, actualMinor: actual });
     }
   }

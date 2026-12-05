@@ -115,9 +115,15 @@ describe('contractor scorecards', () => {
       await f.job(f.sparksCo, { attendDueAt: hoursAgo(9) });
       await f.job(f.sparksCo, { attendDueAt: hoursAgo(-48) });
       await f.job(f.sparksCo, { attendDueAt: hoursAgo(10), status: 'cancelled' });
+      await f.job(f.sparksCo, {
+        attendDueAt: hoursAgo(10),
+        slaPausedAt: hoursAgo(12),
+        status: 'paused',
+        pauseReason: 'awaiting_access',
+      });
       const card = (await f.manager.get(`${url}/${f.sparksCo}/scorecard`).expect(200)).body;
       expect(card.contractorId).toBe(f.sparksCo);
-      expect(card.jobs).toBe(4);
+      expect(card.jobs).toBe(5);
       expect(card.attendance).toMatchObject({ value: 33.3, sample: 3, target: 95 });
       expect(card.firstTimeFix).toMatchObject({ value: 100, sample: 1 });
       expect(card.csat.value).toBeNull();
