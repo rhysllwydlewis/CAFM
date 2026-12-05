@@ -1,0 +1,111 @@
+/// A folder of the document library. Folders nest; a document sits in one folder or at the top.
+model DocumentFolder {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  parentId  String?          @map("parent_id") @db.Uuid
+  name      String
+  version   Int              @default(1)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant    Tenant           @relation(fields: [tenantId], references: [id])
+  parent    DocumentFolder?  @relation("DocumentFolderTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
+  children  DocumentFolder[] @relation("DocumentFolderTree")
+  documents Document[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, parentId, name])
+  @@map("document_folder")
+}
+
+/// A kind of document (a gas safety certificate, an O&M manual) and what it must record.
+model DocumentType {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  tenantId       String     @map("tenant_id") @db.Uuid
+  key            String
+  name           String
+  /// A document of this type can't be saved without an expiry date, or without a review date.
+  requireExpiry  Boolean    @default(false) @map("require_expiry")
+  requireReview  Boolean    @default(false) @map("require_review")
+  /// Which of the optional details (reference, issuer, description) are mandatory.
+  requiredFields String[]   @default([]) @map("required_fields")
+  version        Int        @default(1)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant         Tenant     @relation(fields: [tenantId], references: [id])
+  documents      Document[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("document_type")
+}
+
+/// A document in the library. Its files are its versions; the latest one is the current file.
+model Document {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  tenantId       String             @map("tenant_id") @db.Uuid
+  folderId       String?            @map("folder_id") @db.Uuid
+  typeId         String?            @map("type_id") @db.Uuid
+  title          String
+  reference      String?
+  issuer         String?
+  description    String?
+  /// Dates, not moments: a certificate runs out on a day.
+  expiresOn      DateTime?          @map("expires_on") @db.Date
+  reviewOn       DateTime?          @map("review_on") @db.Date
+  /// active or archived. An archived document stays for the record but is left out of the library by default.
+  status         String             @default("active")
+  /// Who has it checked out to edit, and since when. Others can read the current version but not add one.
+  checkedOutById String?            @map("checked_out_by_id") @db.Uuid
+  checkedOutAt   DateTime?          @map("checked_out_at") @db.Timestamptz(3)
+  createdById    String?            @map("created_by_id") @db.Uuid
+  version        Int                @default(1)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant         Tenant             @relation(fields: [tenantId], references: [id])
+  folder         DocumentFolder?    @relation(fields: [tenantId, folderId], references: [tenantId, id], onDelete: Restrict)
+  type           DocumentType?      @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict)
+  versions       DocumentVersion[]
+  links          DocumentLink[]
+  files          RecordAttachment[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, folderId])
+  @@index([tenantId, expiresOn])
+  @@index([tenantId, reviewOn])
+  @@map("document")
+}
+
+/// One uploaded file of a document. Numbers run 1, 2, 3 and are never reused; the file itself is a record attachment.
+model DocumentVersion {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  tenantId     String           @map("tenant_id") @db.Uuid
+  documentId   String           @map("document_id") @db.Uuid
+  number       Int
+  attachmentId String           @map("attachment_id") @db.Uuid
+  note         String?
+  createdById  String?          @map("created_by_id") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant       Tenant           @relation(fields: [tenantId], references: [id])
+  document     Document         @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Cascade)
+  attachment   RecordAttachment @relation(fields: [tenantId, attachmentId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, documentId, number])
+  @@unique([tenantId, attachmentId])
+  @@map("document_version")
+}
+
+/// Ties a document to a record (an asset, a site, a contract and so on). One document can serve many records.
+model DocumentLink {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  documentId String   @map("document_id") @db.Uuid
+  /// asset, location, contract, contractor, work_order or request.
+  recordType String   @map("record_type")
+  recordId   String   @map("record_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  document   Document @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, documentId, recordType, recordId])
+  @@index([tenantId, recordType, recordId])
+  @@map("document_link")
+}
