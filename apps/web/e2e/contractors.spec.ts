@@ -167,9 +167,7 @@ test('shows each contractor’s scorecard and rank, accessibly', async ({ page }
   const table = page.getByRole('region', { name: 'Contractors', exact: true });
   await expect(table.getByRole('columnheader', { name: 'Rank' })).toBeVisible();
   await expect(table.getByRole('columnheader', { name: 'Attendance' })).toBeVisible();
-  // Open the page by its address: on a phone the wide table scrolls and a click can land on a neighbouring row.
-  const href = await table.getByRole('link', { name: 'Sparks Electrical Ltd' }).getAttribute('href');
-  await page.goto(href!);
+  await table.getByRole('link', { name: 'Sparks Electrical Ltd' }).click();
   const card = page.getByRole('region', { name: 'Scorecard, last 12 months' });
   await expect(card.getByText('Overall score')).toBeVisible();
   await expect(card.getByText('First-time fix')).toBeVisible();

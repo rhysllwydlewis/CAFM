@@ -82,12 +82,10 @@ test('a contractor sends a certificate, and staff must accept it before it count
 
   await signInAs(page, 'manager');
   await page.goto('/app/contractors');
-  // Open the page by its address: on a phone the long, wide directory scrolls and a click can land on a neighbouring row.
-  const href = await page
+  await page
     .getByRole('link', { name: /Sparks Electrical/ })
     .first()
-    .getAttribute('href');
-  await page.goto(href!);
+    .click();
   // Each width sends its own, so the one to open is whichever is still waiting.
   const pending = page.getByRole('listitem').filter({ hasText: 'Sent by the contractor, to check' }).first();
   await expect(pending).toBeVisible();
