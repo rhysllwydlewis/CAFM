@@ -228,6 +228,15 @@ describe('document library', () => {
       // A technician has no access to the library at all.
       await f.technician.get('/api/documents').expect(403);
       await f.technician.get(`/api/documents/${made.id}/versions/${versionId}/file`).expect(403);
+      await f.technician.get(`/api/documents/${made.id}/versions/${versionId}/preview`).expect(403);
+
+      // A PDF previews in place; the download stays an attachment.
+      const shown = await f.helpdesk.get(`/api/documents/${made.id}/versions/${versionId}/preview`).expect(200);
+      expect(shown.headers['content-disposition']).toMatch(/^inline;/);
+      expect(shown.headers['content-type']).toMatch(/application\/pdf/);
+      expect(shown.headers['x-content-type-options']).toBe('nosniff');
+      const saved = await f.helpdesk.get(`/api/documents/${made.id}/versions/${versionId}/file`).expect(200);
+      expect(saved.headers['content-disposition']).toMatch(/^attachment;/);
 
       // Another organisation sees and changes nothing.
       expect((await f.outsider.get('/api/documents').expect(200)).body).toEqual([]);
@@ -235,6 +244,7 @@ describe('document library', () => {
       expect((await f.outsider.get('/api/documents/types').expect(200)).body).toEqual([]);
       await f.outsider.get(`/api/documents/${made.id}`).expect(404);
       await f.outsider.get(`/api/documents/${made.id}/versions/${versionId}/file`).expect(404);
+      await f.outsider.get(`/api/documents/${made.id}/versions/${versionId}/preview`).expect(404);
       await f.outsider.put(`/api/documents/${made.id}`).send({ title: 'Mine now', version: 1 }).expect(404);
       await f.outsider.put(`/api/documents/types/${type.id}`).send({ name: 'Mine', version: 1 }).expect(404);
       await f.outsider.post(`/api/documents/${made.id}/check-out`).send({}).expect(404);

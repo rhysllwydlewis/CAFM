@@ -26,8 +26,12 @@ The document library keeps the organisation's certificates, manuals, policies an
 
 ## Endpoints
 
-All under `/api/documents`. `GET /` lists (filters `folderId`, `typeId`, `status`, `q`, `due=1`), `GET /for/:recordType/:recordId` lists the documents linked to a record, `GET /:id` is the detail, `POST /` and `PUT /:id` add and change, `PUT /:id/versions` uploads a file as a new version, `GET /:id/versions/:versionId/file` downloads it, `POST /:id/check-out` and `/check-in`, `POST /:id/links` and `DELETE /:id/links/:linkId`, plus `/folders` and `/types`.
+All under `/api/documents`. `GET /` lists (filters `folderId`, `typeId`, `status`, `q`, `due=1`), `GET /for/:recordType/:recordId` lists the documents linked to a record, `GET /:id` is the detail, `POST /` and `PUT /:id` add and change, `PUT /:id/versions` uploads a file as a new version, `GET /:id/versions/:versionId/file` downloads it, `GET /:id/versions/:versionId/preview` shows an image or PDF in place (415 for other types), `POST /:id/check-out` and `/check-in`, `POST /:id/links` and `DELETE /:id/links/:linkId`, plus `/folders` and `/types`.
+
+## Reminders
+
+Each morning (06:55 UK time) the worker tells people whose role has `documents.manage` when an active document expires or falls due for review in 30, 14 or 7 days, and once it has. One notice per person, date and stage; changing a date starts the reminders again. Archived documents are left out.
 
 ## Still to come
 
-Adding and removing links from the document page (the API supports it; the screens show existing links only), in-browser preview of PDFs, images and Office files and expiry reminders (P2A-05c), document requests to contractors (P2A-05d) and expiring external links (P2A-05e).
+Adding and removing links from the document page (the API supports it; the screens show existing links only), preview of Office files (needs a file converter, so it waits on an infrastructure decision), document requests to contractors (P2A-05d) and expiring external links (P2A-05e).

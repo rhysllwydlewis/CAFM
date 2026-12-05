@@ -29,6 +29,8 @@ const LINK_HREFS: Record<DocumentLinkType, string> = {
   request: '/app/helpdesk/',
 };
 
+const PREVIEWABLE = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
 const size = (bytes: number) => `${Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
 
 export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -143,6 +145,19 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
                         {version.filename}
                       </a>
                       <div className="sm muted">{size(version.byteLength)}</div>
+                      {PREVIEWABLE.includes(version.mediaType) ? (
+                        <a
+                          className="link sm"
+                          href={`/api/documents/${document.id}/versions/${version.id}/preview`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Preview ${version.filename} (opens in a new tab)`}
+                        >
+                          Preview
+                        </a>
+                      ) : (
+                        <span className="sm muted">No preview for this file type</span>
+                      )}
                     </td>
                     <td>{longDay(version.createdAt.slice(0, 10))}</td>
                     <td>{version.createdByName ?? '—'}</td>
