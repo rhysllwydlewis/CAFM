@@ -12,6 +12,7 @@ export { seed, seedRoles } from './seed';
 export { seedCompliance } from './seed-compliance';
 export { seedContracts } from './seed-contracts';
 export { seedContractors } from './seed-contractors';
+export { seedDocuments } from './seed-documents';
 export { announceContractorChanges, evaluateContractors, type ContractorStatusChange } from './contractor-compliance';
 export { nextNumber } from './numbering';
 export { eligibleTechnician, JOB_LICENCES } from './eligibility';

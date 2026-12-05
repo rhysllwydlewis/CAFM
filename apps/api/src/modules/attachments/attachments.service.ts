@@ -8,7 +8,13 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { withTenant, type Tx } from '@fmstead/db';
-import { acceptsRequestComments, ATTACHMENT_LIMIT, type AttachmentItem, type InspectionSection } from '@fmstead/shared';
+import {
+  acceptsRequestComments,
+  ATTACHMENT_LIMIT,
+  DOCUMENT_VERSION_LIMIT,
+  type AttachmentItem,
+  type InspectionSection,
+} from '@fmstead/shared';
 import { audit } from '../../core/audit';
 import { PrismaService } from '../../core/prisma.service';
 import type { AuthContext } from '../../core/session';
@@ -18,6 +24,7 @@ import { withComplianceWrite } from '../compliance/compliance-scope';
 import { missingContractor, withContractorWrite } from '../contractors/contractor-scope';
 import { assertOrganisationWide, missingContract, withContractWrite } from '../contracts/contract-scope';
 import { inspectionScope, missingInspection, withInspectionWrite } from '../inspections/inspections-scope';
+import { assertLibraryAccess, missingDocument, withDocumentWrite } from '../documents/document-scope';
 import { getWorkOrder } from '../work-orders/work-order-records';
 import { assertCanWorkJob, withWorkOrderWrite } from '../work-orders/work-order-scope';
 import { missingRequest, requestScope, withRequestWrite } from '../helpdesk/request-scope';
@@ -31,6 +38,8 @@ type Parent = {
     | 'certificate'
     | 'contract'
     | 'contractorDocument'
+    /** A version's file of a document in the library. */
+    | 'document'
     /** A certificate a contractor added from the portal, which only that company's own people may add files to. */
     | 'portalDocument'
     | 'inspection'
@@ -59,6 +68,7 @@ function parentWhere(parent: Parent, tenantId: string) {
   if (parent.type === 'workOrder') return { tenantId, workOrderId: parent.id };
   if (parent.type === 'certificate') return { tenantId, complianceCertificateId: parent.id };
   if (parent.type === 'contract') return { tenantId, contractId: parent.id };
+  if (parent.type === 'document') return { tenantId, documentId: parent.id };
   if (parent.type === 'contractorDocument' || parent.type === 'portalDocument') {
     return { tenantId, contractorDocumentId: parent.id };
   }
@@ -71,6 +81,7 @@ const PARENT_LABELS = {
   certificate: 'compliance_certificate',
   contract: 'contract',
   contractorDocument: 'contractor_document',
+  document: 'document',
   portalDocument: 'contractor_document',
   inspection: 'inspection',
   ownRequest: 'request',
@@ -105,6 +116,21 @@ async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = 
       select: { id: true },
     });
     if (!contract) throw missingContract();
+  } else if (parent.type === 'document') {
+    assertLibraryAccess(auth);
+    const document = await tx.document.findFirst({
+      where: { tenantId: auth.membership!.tenantId, id: parent.id },
+      select: { status: true, checkedOutById: true },
+    });
+    if (!document) throw missingDocument();
+    if (writing) {
+      if (document.status === 'archived') {
+        throw new UnprocessableEntityException('An archived document can’t be given new versions.');
+      }
+      if (document.checkedOutById && document.checkedOutById !== auth.membership!.id) {
+        throw new UnprocessableEntityException('Someone else has this document checked out.');
+      }
+    }
   } else if (parent.type === 'contractorDocument') {
     const document = await tx.contractorDocument.findFirst({
       where: { tenantId: auth.membership!.tenantId, id: parent.id },
@@ -193,7 +219,7 @@ export class AttachmentsService {
     const where = parentWhere(parent, tenantId);
     const { buffer, ...file } = validateUpload(
       uploaded,
-      !['asset', 'certificate', 'contract', 'contractorDocument', 'portalDocument'].includes(parent.type),
+      !['asset', 'certificate', 'contract', 'contractorDocument', 'document', 'portalDocument'].includes(parent.type),
     );
     const checksum = digest(buffer);
     async function existing(tx: Tx, current: AuthContext) {
@@ -208,7 +234,12 @@ export class AttachmentsService {
         },
         select: metadata,
       });
-      const limit = parent.type === 'workOrder' ? WORK_ORDER_FILE_LIMIT : ATTACHMENT_LIMIT;
+      const limit =
+        parent.type === 'workOrder'
+          ? WORK_ORDER_FILE_LIMIT
+          : parent.type === 'document'
+            ? DOCUMENT_VERSION_LIMIT
+            : ATTACHMENT_LIMIT;
       if (!match && (await tx.recordAttachment.count({ where })) >= limit) {
         throw new UnprocessableEntityException('This record already has the maximum number of attachments.');
       }
@@ -259,19 +290,21 @@ export class AttachmentsService {
       const row =
         parent.type === 'asset'
           ? await withAssetWrite(this.db, auth, 'assets.manage', save)
-          : parent.type === 'contractorDocument'
-            ? await withContractorWrite(this.db, auth, 'contractors.manage', save)
-            : parent.type === 'portalDocument'
-              ? await withWorkOrderWrite(this.db, auth, 'work_orders.close', save)
-              : parent.type === 'contract'
-                ? await withContractWrite(this.db, auth, 'contracts.manage', save)
-                : parent.type === 'certificate'
-                  ? await withComplianceWrite(this.db, auth, 'compliance.manage', save)
-                  : parent.type === 'inspection'
-                    ? await withInspectionWrite(this.db, auth, 'inspections.perform', save)
-                    : parent.type === 'workOrder'
-                      ? await withWorkOrderWrite(this.db, auth, ['work_orders.edit', 'work_orders.close'], save)
-                      : await withRequestWrite(this.db, auth, 'requests.create', save);
+          : parent.type === 'document'
+            ? await withDocumentWrite(this.db, auth, 'documents.manage', save)
+            : parent.type === 'contractorDocument'
+              ? await withContractorWrite(this.db, auth, 'contractors.manage', save)
+              : parent.type === 'portalDocument'
+                ? await withWorkOrderWrite(this.db, auth, 'work_orders.close', save)
+                : parent.type === 'contract'
+                  ? await withContractWrite(this.db, auth, 'contracts.manage', save)
+                  : parent.type === 'certificate'
+                    ? await withComplianceWrite(this.db, auth, 'compliance.manage', save)
+                    : parent.type === 'inspection'
+                      ? await withInspectionWrite(this.db, auth, 'inspections.perform', save)
+                      : parent.type === 'workOrder'
+                        ? await withWorkOrderWrite(this.db, auth, ['work_orders.edit', 'work_orders.close'], save)
+                        : await withRequestWrite(this.db, auth, 'requests.create', save);
       if (row.id !== id && useObjectStorage) await this.store.removeStaged(tenantId, id);
       return item(row);
     } catch (error) {

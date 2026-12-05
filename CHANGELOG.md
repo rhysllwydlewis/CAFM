@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Document library (data and API): folders, document types that can require a reference, issuer, expiry date or review date, documents with numbered versions, check-out and check-in, and links to sites, assets, contracts, contractors, work orders and requests. Two new permissions, **See the document library** and **Add documents and versions**, are on the roles that handle compliance. The screens follow.
 - Site rules and inductions screens: a **Site rules** page under Contractors where staff set each site's fence and induction rule, record who has been inducted and remove an induction.
 - Contractor site sign-in screens: a **Site sign-in** page in the contractor portal (sign in on arrival and out on leaving, with your phone's position checked at sites with a fence) and an **On site now** page for staff under Contractors, where people with the manage permission can sign someone out who left without doing it. The browser is now allowed to ask for a phone's location on this site, and only for sign-in.
 - Permits on the phone: people who can see permits get a **Permits** tab in the phone app. It lists permits in use and opens one to show its controls, isolations and fire watch, with the next step (accept, suspend, resume, complete, close) for those allowed to take it. Steps need signal and are never saved to send later.
