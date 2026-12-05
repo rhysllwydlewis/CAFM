@@ -132,6 +132,8 @@ export class RfqPortalController {
       }));
       if (existing) {
         await tx.rfqQuote.update({ where: { id: existing.id }, data });
+        // A replaced quote is the new lines only, not the old ones with the new added.
+        await tx.rfqQuoteLine.deleteMany({ where: { tenantId, quoteId: existing.id } });
       }
       const quoteId =
         existing?.id ??
@@ -141,6 +143,8 @@ export class RfqPortalController {
         where: { tenantId, rfqId: id, contractorId },
         data: { status: 'quoted', respondedAt: new Date() },
       });
+      // What the managers saw has changed, so an award made on the old view is refused as stale.
+      await tx.rfq.update({ where: { id }, data: { version: { increment: 1 } } });
       await audit(
         tx,
         auth,
@@ -172,6 +176,7 @@ export class RfqPortalController {
         where: { tenantId, rfqId: id, contractorId },
         data: { status: 'declined', declineNote: note, respondedAt: new Date() },
       });
+      await tx.rfq.update({ where: { id }, data: { version: { increment: 1 } } });
       await audit(
         tx,
         auth,

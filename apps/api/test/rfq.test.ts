@@ -125,6 +125,9 @@ describe('requests for quotes', () => {
 
     const seen = (await f.manager.get(`/api/rfqs/${draft.id}`).expect(200)).body;
     expect(seen.quotes).toHaveLength(2);
+    // The replaced quote has its new lines only, and the version moved on with each change to the quotes.
+    for (const quote of seen.quotes) expect(quote.lines).toHaveLength(2);
+    expect(seen.version).toBeGreaterThan(opened.version + 2);
     const gasQuote = seen.quotes.find(
       (quote: { contractorName: string }) => quote.contractorName === 'Severn Gas Services',
     );
