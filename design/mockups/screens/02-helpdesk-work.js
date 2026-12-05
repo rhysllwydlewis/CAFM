@@ -33,6 +33,16 @@ const portal = `<div style="min-height:100vh;background:var(--bg-app)"><header c
 <div class="grid g-21">${card('My requests', table(['Request', 'Status', 'Updated'], [[cell2('<span class="medium">Air con too cold, open plan L3</span>', 'REQ-10475 · Bristol Office'), status('Assigned'), '<span class="sm faint">Engineer booked: Wed 25 Nov, 10:00</span>'], [cell2('<span class="medium">Broken blind, desk 4.12</span>', 'REQ-10402'), status('Completed'), `<span class="row sm">Rate this job ${'★'.repeat(0)}<span style="color:var(--warning);letter-spacing:2px">☆☆☆☆☆</span></span>`], [cell2('<span class="medium">Request: monitor arm</span>', 'REQ-10311'), status('Closed'), '<span class="sm faint">12 Nov</span>']]), { flush: true, acts: '<a class="sm medium">View all</a>' })}
 ${card('Your bookings', `<div class="stack g3">${li('desk', 'Desk 4.12 · Cardiff HQ L4', 'Tomorrow · all day', btn('Check in', { sm: true }), 'primary').replace('class="li"', 'class="li" style="padding:0;border:0"')}${li('room', 'Taff room (8) · Cardiff HQ L2', 'Thu 26 Nov · 14:00–15:00', '', 'primary').replace('class="li"', 'class="li" style="padding:0;border:0"')}</div><div class="divider"></div>${callout('<b>Planned works:</b> Lift 1 at Cardiff HQ out of service Sat 28 Nov, 08:00–14:00.', { icon: 'info' })}`)}</div></div></div>`;
 
+// ── My requests (the signed-in person's own list, inside the app shell) ──
+const mine = [
+  ['REQ-10475', 'Air con too cold, open plan L3', 'Bristol Office › L3', 'Assigned', 'Updated 23 Nov, 09:14'],
+  ['REQ-10402', 'Broken blind, desk 4.12', 'Cardiff HQ › L4', 'Completed', 'Updated 20 Nov, 16:02'],
+  ['REQ-10311', 'Request: monitor arm', 'Cardiff HQ › L4', 'Closed', 'Updated 12 Nov, 11:30'],
+];
+const myRequests = shell({ active: 'my-requests', crumbs: ['My requests'], title: 'My requests', sub: 'Everything you have reported, newest first', acts: [btn('Report a fault', { v: 'primary', icon: 'add' })], body: [
+  card('', `<div class="stack g4" style="padding:4px 4px 8px">${mine.map(([r, t, l, s, u]) => `<div class="stack g1"><div class="row between"><a class="medium">${t}</a>${status(s)}</div><span class="sm muted">${r} · ${l} · ${u}</span></div>`).join('<div class="divider"></div>')}</div><div class="tbl-foot"><span class="grow"></span>${btn('First page', { sm: true })}${btn('Next page', { sm: true })}</div>`),
+] });
+
 // ── Work orders list ──
 const wos = [
   ['WO-CDF-04812', 'Boiler 2 losing pressure overnight', 'Cardiff HQ › Plant room B1', 2, 'In progress', 'Tom Price', ['Fix in 5h 12m', ''], '£186.40'],
@@ -114,6 +124,7 @@ export default [
   { id: 'helpdesk-01-queue', group: 'Helpdesk', title: 'Helpdesk queue', html: helpdesk },
   { id: 'helpdesk-04-board', group: 'Helpdesk', title: 'Helpdesk board', html: helpdeskBoard },
   { id: 'helpdesk-02-log-request', group: 'Helpdesk', title: 'Log request (with AI triage)', html: quicklog, fixed: true },
+  { id: 'helpdesk-05-my-requests', group: 'Helpdesk', title: 'My requests (in the app)', html: myRequests },
   { id: 'helpdesk-03-requester-portal', group: 'Helpdesk', title: 'Requester self-service portal', html: portal },
   { id: 'wo-01-list', group: 'Work orders', title: 'Work order list', html: woList },
   { id: 'wo-02-detail', group: 'Work orders', title: 'Work order detail', html: woDetail },

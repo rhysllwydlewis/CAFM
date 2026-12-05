@@ -280,3 +280,32 @@ test('shows requests on the board by stage, and keeps the board through the filt
   await db.serviceRequest.deleteMany({ where: { tenantId, title } });
   await db.$disconnect();
 });
+
+test('My requests in the side menu opens the requester’s own list without leaving the app menu', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/login');
+  await signIn(page, 'requester');
+  await expect(page).not.toHaveURL(/\/login/);
+  await page.goto('/app');
+  const menu = page.getByRole('navigation', { name: 'Modules' });
+  // On a phone the menu is a drawer opened from the top bar.
+  if (isMobile) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await menu.getByRole('link', { name: 'My requests' }).click();
+  await expect(page).toHaveURL('/app/my-requests');
+  await expect(page.getByRole('heading', { name: 'My requests', level: 1 })).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'My requests' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: 'Report a fault' })).toHaveAttribute('href', '/portal/new');
+  await checkAccessibility(page);
+
+  if (isMobile) await page.keyboard.press('Escape');
+  // A request opened from the list stays inside the app, and its way back is the in-app list.
+  await page.locator('main ul a').first().click();
+  await expect(page).toHaveURL(/\/app\/my-requests\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('link', { name: 'My requests', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Helpdesk queue' })).toHaveCount(0);
+  await checkAccessibility(page);
+});
