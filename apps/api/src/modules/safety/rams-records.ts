@@ -4,10 +4,20 @@ import { missingRams } from './safety-scope';
 
 const dayOf = (value: Date) => value.toISOString().slice(0, 10);
 
-export const ramsInclude = {
+/** What the list needs: no confirmations, which can grow with every person at the company. */
+export const ramsListInclude = {
   contractor: { select: { id: true, name: true } },
   location: { select: { id: true, name: true } },
   versions: { orderBy: { version: 'desc' } },
+} satisfies Prisma.RamsInclude;
+type RamsListRow = Prisma.RamsGetPayload<{ include: typeof ramsListInclude }>;
+
+export const ramsInclude = {
+  ...ramsListInclude,
+  acknowledgements: {
+    orderBy: { acknowledgedAt: 'desc' },
+    include: { contractor: { select: { id: true, name: true } } },
+  },
 } satisfies Prisma.RamsInclude;
 export type RamsRow = Prisma.RamsGetPayload<{ include: typeof ramsInclude }>;
 type VersionRow = RamsRow['versions'][number];
@@ -29,7 +39,7 @@ export function toVersion(row: VersionRow): RamsVersionView {
   };
 }
 
-export function toSummary(row: RamsRow): RamsSummary {
+export function toSummary(row: RamsListRow): RamsSummary {
   const approved = row.versions.find((v) => v.version === row.approvedVersion);
   return {
     id: row.id,
@@ -45,7 +55,18 @@ export function toSummary(row: RamsRow): RamsSummary {
   };
 }
 
-export const toDetail = (row: RamsRow): RamsDetail => ({ ...toSummary(row), versions: row.versions.map(toVersion) });
+export const toDetail = (row: RamsRow): RamsDetail => ({
+  ...toSummary(row),
+  versions: row.versions.map(toVersion),
+  acknowledgements: row.acknowledgements
+    .filter((entry) => entry.version === row.approvedVersion)
+    .map((entry) => ({
+      version: entry.version,
+      contractor: entry.contractor,
+      personName: entry.personName,
+      acknowledgedAt: entry.acknowledgedAt.toISOString(),
+    })),
+});
 
 export async function loadRams(tx: Tx, tenantId: string, id: string): Promise<RamsRow> {
   const row = await tx.rams.findFirst({ where: { tenantId, id }, include: ramsInclude });

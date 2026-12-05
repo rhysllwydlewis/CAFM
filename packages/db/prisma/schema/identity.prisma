@@ -69,6 +69,7 @@ model Tenant {
   contractors                Contractor[]
   rams                       Rams[]
   ramsVersions               RamsVersion[]
+  ramsAcknowledgements       RamsAcknowledgement[]
   permits                    Permit[]
   permitIsolations           PermitIsolation[]
   rfqs                       Rfq[]

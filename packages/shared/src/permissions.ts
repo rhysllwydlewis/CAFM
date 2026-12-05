@@ -52,6 +52,10 @@ export const PERMISSIONS = {
   'contractors.banking': { module: 'contractors', label: 'See and change contractors’ bank details', admin: true },
   'safety.read': { module: 'safety', label: 'See risk assessments, method statements and permits to work' },
   'rams.manage': { module: 'safety', label: 'Write and submit risk assessments and method statements' },
+  'rams.acknowledge': {
+    module: 'safety',
+    label: 'Confirm you have read an approved RAMS for your own company',
+  },
   'rams.approve': {
     module: 'safety',
     label: 'Approve or send back risk assessments and method statements',
@@ -200,7 +204,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
     key: 'contractor',
     name: 'Contractor',
     description: "Jobs assigned to the contractor's company",
-    permissions: ['work_orders.read', 'work_orders.close', 'quotes.submit'],
+    permissions: ['work_orders.read', 'work_orders.close', 'quotes.submit', 'rams.acknowledge'],
     scope: 'own',
   },
   {

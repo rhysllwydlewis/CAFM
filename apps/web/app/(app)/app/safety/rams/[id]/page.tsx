@@ -85,6 +85,23 @@ export default async function RamsPage({ params }: { params: Promise<{ id: strin
           </section>
         ))}
 
+      {rams.contractor && rams.approvedVersion && (
+        <section className="card card-b stack g2" aria-label="Read by the contractor">
+          <h2 className="h3">Read by {rams.contractor.name}</h2>
+          {rams.acknowledgements.length === 0 ? (
+            <p className="muted">Nobody has confirmed reading version {rams.approvedVersion} yet.</p>
+          ) : (
+            <ul>
+              {rams.acknowledgements.map((entry) => (
+                <li key={entry.personName + entry.acknowledgedAt}>
+                  {entry.personName} · {when(entry.acknowledgedAt)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       <section className="card card-b stack g2" aria-label="Permits using this RAMS">
         <h2 className="h3">Permits using this RAMS</h2>
         {permits.length === 0 ? (

@@ -2358,3 +2358,50 @@ it('isolates requests for quotes, their invitations, quotes and lines, and refus
     ]),
   ).toEqual([0, 0, 0]);
 });
+
+it('isolates RAMS acknowledgements, and refuses rows the API never produces', async () => {
+  expect(await db.ramsAcknowledgement.count()).toBe(0);
+  const company = await withTenant(db, demo, (tx) => tx.contractor.findFirst({ select: { id: true } }));
+  const membershipId = randomUUID();
+  const made = await withTenant(db, demo, (tx) =>
+    tx.rams.create({ data: { tenantId: demo, number: 'RAMS-' + randomUUID(), title: 'Lamps' } }),
+  );
+  const ackOf = (data: object = {}, tenantId = demo) =>
+    withTenant(db, tenantId, (tx) =>
+      tx.ramsAcknowledgement.create({
+        data: {
+          tenantId,
+          ramsId: made.id,
+          version: 1,
+          contractorId: company!.id,
+          membershipId,
+          personName: 'Cara Lloyd',
+          ...data,
+        } as never,
+      }),
+    );
+  try {
+    const ack = await ackOf();
+    // Another organisation sees none of it and can change none of it.
+    expect(await withTenant(db, starter, (tx) => tx.ramsAcknowledgement.count())).toBe(0);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.ramsAcknowledgement.updateMany({ where: { id: ack.id }, data: { personName: 'x' } }),
+      ),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.ramsAcknowledgement.deleteMany({ where: { id: ack.id } }))).toEqual(
+      { count: 0 },
+    );
+    // It can't write a row for the demo estate.
+    await expect(ackOf({ tenantId: demo }, starter)).rejects.toThrow();
+    // One confirmation per person per version, and versions start at 1.
+    await expect(ackOf()).rejects.toThrow();
+    await expect(ackOf({ version: 0, membershipId: randomUUID() })).rejects.toThrow(
+      /rams_acknowledgement_version_valid/,
+    );
+  } finally {
+    await withTenant(db, demo, (tx) => tx.rams.deleteMany({ where: { id: made.id } }));
+  }
+  // Deleting the RAMS takes its confirmations with it.
+  expect(await withTenant(db, demo, (tx) => tx.ramsAcknowledgement.count({ where: { ramsId: made.id } }))).toBe(0);
+});

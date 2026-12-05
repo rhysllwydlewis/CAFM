@@ -24,6 +24,7 @@ model Rams {
   location        Location?     @relation(fields: [tenantId, locationId], references: [tenantId, id])
   versions        RamsVersion[]
   permits         Permit[]
+  acknowledgements RamsAcknowledgement[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -145,4 +146,25 @@ model PermitIsolation {
   @@unique([tenantId, id])
   @@unique([tenantId, permitId, ref])
   @@map("permit_isolation")
+}
+
+/// A contractor's person saying they have read an approved version of a RAMS before the work starts. One row per
+/// person per version. The person is kept as an id and a name, so the record outlasts the membership.
+model RamsAcknowledgement {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  tenantId       String     @map("tenant_id") @db.Uuid
+  ramsId         String     @map("rams_id") @db.Uuid
+  version        Int
+  contractorId   String     @map("contractor_id") @db.Uuid
+  membershipId   String     @map("membership_id") @db.Uuid
+  personName     String     @map("person_name")
+  acknowledgedAt DateTime   @default(now()) @map("acknowledged_at") @db.Timestamptz(3)
+  tenant         Tenant     @relation(fields: [tenantId], references: [id])
+  rams           Rams       @relation(fields: [tenantId, ramsId], references: [tenantId, id], onDelete: Cascade)
+  contractor     Contractor @relation(fields: [tenantId, contractorId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, ramsId, version, membershipId])
+  @@index([tenantId, contractorId])
+  @@map("rams_acknowledgement")
 }
