@@ -109,8 +109,12 @@ export function IsolationTools({ permit, canManage }: { permit: PermitDetail; ca
     setProblem('');
     const failed = await send(path, body);
     setBusy(false);
-    if (failed) return setProblem(failed);
+    if (failed) {
+      setProblem(failed);
+      return false;
+    }
     router.refresh();
+    return true;
   }
 
   async function add(event: FormEvent<HTMLFormElement>) {
@@ -118,13 +122,13 @@ export function IsolationTools({ permit, canManage }: { permit: PermitDetail; ca
     const form = event.currentTarget;
     const data = new FormData(form);
     const value = (key: string) => String(data.get(key) ?? '').trim() || null;
-    await call(`/permits/${permit.id}/isolations`, {
+    const saved = await call(`/permits/${permit.id}/isolations`, {
       ref: value('ref'),
       description: value('description'),
       lockNumber: value('lockNumber'),
       tagNumber: value('tagNumber'),
     });
-    form.reset();
+    if (saved) form.reset();
   }
 
   return (
