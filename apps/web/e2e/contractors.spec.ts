@@ -141,3 +141,22 @@ test('keeps contractors from people who cannot see them', async ({ page }) => {
   await page.goto('/app/contractors/new');
   await expect(page.getByRole('heading', { name: 'Add a contractor' })).toHaveCount(0);
 });
+
+test('lists the requests for quote, opens one and compares its quotes, accessibly', async ({ page }) => {
+  await signInAs(page, 'manager');
+  await page.goto('/app/contractors/rfqs');
+  await expect(page.getByRole('heading', { level: 1, name: 'Requests for quote' })).toBeVisible();
+  const table = page.getByRole('region', { name: 'Requests for quote', exact: true });
+  await expect(table.getByRole('row', { name: /RFQ-0001.*Open for quotes/ })).toBeVisible();
+  await assertAccessible(page);
+  await table.getByRole('link').first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Line-by-line comparison' }).first()).toBeVisible();
+  await assertAccessible(page);
+});
+
+test('a requester cannot open the requests for quote', async ({ page }) => {
+  await signInAs(page, 'requester');
+  const response = await page.goto('/app/contractors/rfqs/new');
+  expect(response?.status()).toBe(404);
+});
