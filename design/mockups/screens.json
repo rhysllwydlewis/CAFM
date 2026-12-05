@@ -857,6 +857,14 @@
     "file": "10-mobile.js"
   },
   {
+    "id": "mobile-05-permits",
+    "group": "Mobile apps",
+    "title": "Permits to work on the phone",
+    "viewport": "board",
+    "theme": "light",
+    "file": "10-mobile.js"
+  },
+  {
     "id": "dark-01-work-orders",
     "group": "Dark theme",
     "title": "Work order list (dark)",

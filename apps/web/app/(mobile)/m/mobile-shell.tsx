@@ -8,6 +8,7 @@ const TABS = [
   { href: '/m', label: 'My jobs', icon: 'work-order' },
   { href: '/m/scan', label: 'Scan', icon: 'scan' },
   { href: '/m/rounds', label: 'Rounds', icon: 'route' },
+  { href: '/m/permits', label: 'Permits', icon: 'permit' },
   { href: '/m/sync', label: 'Sync', icon: 'refresh' },
   { href: '/m/me', label: 'Me', icon: 'user' },
 ] as const;
@@ -51,13 +52,16 @@ export function MobileShell({
   children,
   membershipId,
   rounds,
+  permits,
 }: {
   children: ReactNode;
   membershipId: string;
   /** Whether the person can see building rounds, which adds the Rounds tab. */
   rounds: boolean;
+  /** Whether the person can see permits to work, which adds the Permits tab. */
+  permits: boolean;
 }) {
-  const tabs = rounds ? TABS : TABS.filter((tab) => tab.href !== '/m/rounds');
+  const tabs = TABS.filter((tab) => (rounds || tab.href !== '/m/rounds') && (permits || tab.href !== '/m/permits'));
   const pathname = usePathname();
   const online = useOnline();
   const [offlineReady, setOfflineReady] = useState(false);
