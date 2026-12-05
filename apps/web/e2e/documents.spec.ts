@@ -55,6 +55,9 @@ test('uploads a document, adds a version and checks it out and in', async ({ pag
   await page.getByLabel('New version').setInputFiles(pdf('second'));
   await page.getByRole('button', { name: 'Upload new version' }).click();
   await expect(versions.getByText('v2')).toBeVisible();
+  const preview = versions.getByRole('link', { name: /^Preview .*\(opens in a new tab\)$/ }).first();
+  await expect(preview).toHaveAttribute('href', /\/api\/documents\/.+\/versions\/.+\/preview$/);
+  await expect(preview).toHaveAttribute('target', '_blank');
 
   await page.getByRole('button', { name: 'Check out' }).click();
   await expect(page.getByText('You have checked this out.')).toBeVisible();

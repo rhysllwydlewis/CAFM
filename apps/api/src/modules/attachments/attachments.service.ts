@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
   StreamableFile,
   UnprocessableEntityException,
+  UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { withTenant, type Tx } from '@fmstead/db';
@@ -190,6 +191,9 @@ async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = 
 
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
+/** Types a browser can show safely in place (their type was checked against the file's first bytes at upload). */
+const INLINE_MEDIA_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
 @Injectable()
 export class AttachmentsService {
   constructor(
@@ -331,7 +335,7 @@ export class AttachmentsService {
     }
   }
 
-  async download(req: Request, parent: Parent, id: string) {
+  async download(req: Request, parent: Parent, id: string, options: { inline?: boolean } = {}) {
     const auth = req.auth!;
     const { tenantId } = auth.membership!;
     const file = await withTenant(this.db, tenantId, async (tx) => {
@@ -353,13 +357,16 @@ export class AttachmentsService {
     if (data.byteLength !== file.byteLength || digest(data) !== file.checksum) {
       throw new ServiceUnavailableException('File data could not be verified.');
     }
+    if (options.inline && !INLINE_MEDIA_TYPES.includes(file.mediaType)) {
+      throw new UnsupportedMediaTypeException('This file type can’t be previewed.');
+    }
     const encoded = encodeURIComponent(file.filename).replace(
       /['()*]/g,
       (char) => '%' + char.charCodeAt(0).toString(16),
     );
     return new StreamableFile(data, {
       type: file.mediaType,
-      disposition: "attachment; filename*=UTF-8''" + encoded,
+      disposition: (options.inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encoded,
       length: data.length,
     });
   }

@@ -557,6 +557,27 @@ export class DocumentsController {
     return this.files.download(req, { type: 'document', id }, version.attachmentId);
   }
 
+  @Get(':id/versions/:versionId/preview')
+  @RequirePermission('documents.read')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'")
+  async preview(
+    @Req() req: Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('versionId', ParseUUIDPipe) versionId: string,
+  ) {
+    const { tenantId } = req.auth!.membership!;
+    const version = await this.read(req, (tx) =>
+      tx.documentVersion.findFirst({
+        where: { tenantId, documentId: id, id: versionId },
+        select: { attachmentId: true },
+      }),
+    );
+    if (!version) throw missingDocument();
+    return this.files.download(req, { type: 'document', id }, version.attachmentId, { inline: true });
+  }
+
   // Links
 
   @Post(':id/links')

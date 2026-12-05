@@ -3,6 +3,7 @@ import { createWorker } from './index';
 import { scheduleComplianceScan } from './jobs/compliance-alerts';
 import { scheduleContractScan } from './jobs/contract-alerts';
 import { scheduleContractorScan } from './jobs/contractor-alerts';
+import { scheduleDocumentScan } from './jobs/document-alerts';
 import { scheduleDemoReset } from './jobs/demo-reset';
 import { scheduleInspectionGeneration } from './jobs/inspection-generate';
 import { schedulePpmGeneration } from './jobs/ppm-generate';
@@ -38,6 +39,10 @@ scheduleContractScan(worker.queue).catch((error: unknown) =>
 
 scheduleContractorScan(worker.queue).catch((error: unknown) =>
   log(`could not schedule contractor checks: ${error instanceof Error ? error.message : String(error)}`),
+);
+
+scheduleDocumentScan(worker.queue).catch((error: unknown) =>
+  log(`could not schedule document reminders: ${error instanceof Error ? error.message : String(error)}`),
 );
 
 schedulePpmGeneration(worker.queue).catch((error: unknown) =>

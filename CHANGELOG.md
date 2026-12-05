@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Document preview and reminders: images and PDFs open in the browser from a document's versions list, and people who manage documents are told 30, 14 and 7 days before a document runs out or is due for review, and once it has. Office files stay download-only for now.
 - Contractor scorecard screens: each contractor's page shows its five figures against target and an overall score, the directory has rank, attendance, first-time fix and rating columns, and contractors see their own performance at the top of **My jobs**.
 - Document library screens: a **Documents** page with folders, search and filters, upload with the first file, a document page with its versions, new versions, and check out and check in, archive and restore.
 - Contractor scorecards (data and API): for each company, attendance against target, first-time fix, quote accuracy, requester rating and compliance over the last twelve months, an overall score, and a ranking of companies with preferred suppliers first among equals. Contractors can read their own scorecard. The screens follow.
