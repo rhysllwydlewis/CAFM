@@ -122,6 +122,7 @@ export class PermitsController {
           ...(input.status ? { status: input.status } : {}),
           ...(input.type ? { type: input.type } : {}),
           ...(input.locationId ? { locationId: input.locationId } : {}),
+          ...(input.workOrderId ? { workOrderId: input.workOrderId } : {}),
           ...(input.q
             ? {
                 OR: [

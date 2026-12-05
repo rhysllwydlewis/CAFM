@@ -56,3 +56,7 @@ Under `/api/permits`: `GET /` (filters `status`, `type`, `locationId`, `q`), `GE
 Numbers are `PTW-0001` onwards, set in the numbering configuration.
 
 Demo: three permits for Demo Estates Ltd, a hot works permit in progress with two isolations, a roof access permit to approve, and a closed electrical isolation.
+
+## Screens
+
+Open **Health & safety** (`/app/safety`). The Permits to work tab lists permits (filter by status) and **Request a permit** opens the form. A permit's page shows the work, controls, RAMS, conflict check, fire watch and history, with the next step as a button, and lets you add isolations and record them as isolated and restored. The RAMS tab lists method statements; a RAMS page shows every version and the review actions. A work order's page lists the permits linked to it (`GET /api/permits?workOrderId=`).

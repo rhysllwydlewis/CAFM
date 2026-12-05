@@ -2,9 +2,11 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import type { FieldDefinition } from '@fmstead/config-engine';
 import { Icon } from '@fmstead/ui';
+import { PERMIT_STATUS_LABELS } from '@fmstead/shared';
 import type {
   Checklist,
   ChecklistTemplateItem,
+  PermitSummary,
   WorkOrderCosts,
   WorkOrderPhoto,
   WorkOrderRecord,
@@ -36,6 +38,7 @@ export function WorkOrderDetail({
   forms,
   memberId,
   companies = [],
+  permits,
 }: {
   record: WorkOrderRecord<FieldDefinition>;
   canEdit: boolean;
@@ -51,6 +54,8 @@ export function WorkOrderDetail({
   memberId: string;
   /** Approved companies from the contractor directory the job can be sent to. */
   companies?: { id: string; name: string; hasEmail: boolean }[];
+  /** Permits to work linked to this job. Set when the person may see them. */
+  permits?: PermitSummary[];
   forms: {
     checklists: Checklist[];
     photos: WorkOrderPhoto[];
@@ -204,6 +209,31 @@ export function WorkOrderDetail({
             />
           )}
         </div>
+        {permits && (
+          <section className="card card-b stack g3" aria-label="Permits to work">
+            <h2 className="card-t">Permits to work</h2>
+            {permits.length === 0 ? (
+              <p className="muted">No permit is linked to this job.</p>
+            ) : (
+              <ul>
+                {permits.map((permit) => (
+                  <li key={permit.id}>
+                    <Link href={`/app/safety/permits/${permit.id}`}>
+                      {permit.number} · {permit.title}
+                    </Link>{' '}
+                    ({PERMIT_STATUS_LABELS[permit.status]})
+                    {permit.rams && (
+                      <>
+                        {' '}
+                        · <Link href={`/app/safety/rams/${permit.rams.id}`}>{permit.rams.number}</Link>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
         <section className="card card-b stack g3">
           <h2 className="card-t">Activity</h2>
           <ol className={styles.timeline}>

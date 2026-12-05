@@ -150,6 +150,9 @@ describe('permits to work', () => {
           .send(permit(f, { type: 'roof_access' }))
           .expect(201)
       ).body;
+      // The approver sees the clash on the requested permit itself.
+      const requested = (await f.admin.get(`${url}/${second.id}`).expect(200)).body;
+      expect(requested.conflicts.map((c: { id: string }) => c.id)).toEqual([first.id]);
       await f.manager.post(`${url}/${second.id}/approve`).send({}).expect(201);
       // Requested permits don't hold the place; approved and issued ones do.
       const clash = (await f.admin.get(`${url}/${second.id}/conflicts`).expect(200)).body.items;
@@ -339,6 +342,19 @@ describe('permits to work', () => {
       await owner.permit.update({ where: { id: made.id }, data: { validUntil: new Date(Date.now() - 60_000) } });
       const listed = (await f.admin.get(url).expect(200)).body.items;
       expect(listed[0]).toMatchObject({ id: made.id, expired: true });
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('lists only the permits linked to a work order when asked', async () => {
+    const f = await fixture();
+    try {
+      await f.admin.post(url).send(permit(f)).expect(201);
+      const none = '00000000-0000-4000-8000-000000000000';
+      expect((await f.admin.get(`${url}?workOrderId=${none}`).expect(200)).body.items).toEqual([]);
+      expect((await f.admin.get(url).expect(200)).body.items).toHaveLength(1);
+      await f.admin.get(`${url}?workOrderId=not-an-id`).expect(400);
     } finally {
       await f.cleanup();
     }

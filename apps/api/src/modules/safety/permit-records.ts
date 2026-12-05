@@ -114,6 +114,7 @@ export async function findConflicts(
 
 export async function detailOf(tx: Tx, tenantId: string, id: string): Promise<PermitDetail> {
   const row = await loadPermit(tx, tenantId, id);
-  const live = (LIVE_PERMIT_STATUSES as readonly string[]).includes(row.status);
-  return toPermitDetail(row, live ? await findConflicts(tx, tenantId, row) : []);
+  // A requested permit is checked too, so the approver sees a clash before approving.
+  const checked = row.status === 'requested' || (LIVE_PERMIT_STATUSES as readonly string[]).includes(row.status);
+  return toPermitDetail(row, checked ? await findConflicts(tx, tenantId, row) : []);
 }
