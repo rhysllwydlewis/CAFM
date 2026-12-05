@@ -27,6 +27,9 @@ export function RamsForm({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [rows, setRows] = useState<Row[]>(draft?.hazards.length ? draft.hazards.map((h) => ({ ...h })) : [emptyRow()]);
+  // Steps and equipment are lists of separate items, so a comma or line break inside one is kept as it was written.
+  const [steps, setSteps] = useState<string[]>(draft?.methodSteps.length ? [...draft.methodSteps] : ['']);
+  const [ppe, setPpe] = useState<string[]>(draft?.ppe.length ? [...draft.ppe] : ['']);
   const locked = Boolean(rams?.approvedVersion);
 
   function change(index: number, patch: Partial<Row>) {
@@ -37,19 +40,12 @@ export function RamsForm({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const text = (key: string) => String(data.get(key) ?? '').trim();
-    const lines = (key: string) =>
-      text(key)
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean);
+    const items = (list: string[]) => list.map((item) => item.trim()).filter(Boolean);
     const content = {
       activity: text('activity'),
       hazards: rows.filter((row) => row.hazard.trim() || row.controls.trim()),
-      methodSteps: lines('methodSteps'),
-      ppe: text('ppe')
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean),
+      methodSteps: items(steps),
+      ppe: items(ppe),
       emergency: text('emergency') || null,
       validUntil: text('validUntil') || null,
     };
@@ -203,20 +199,63 @@ export function RamsForm({
         </div>
       </fieldset>
 
-      <label className="field">
-        <span className="label">Method, one step per line</span>
-        <textarea
-          className={styles.control}
-          name="methodSteps"
-          required
-          rows={5}
-          defaultValue={draft?.methodSteps.join('\n')}
-        />
-      </label>
-      <label className="field">
-        <span className="label">Protective equipment, separated by commas</span>
-        <input className={styles.control} name="ppe" defaultValue={draft?.ppe.join(', ')} />
-      </label>
+      <fieldset className="stack g2">
+        <legend className="h3">Method</legend>
+        {steps.map((step, index) => (
+          <div className="stack g2" key={index}>
+            <label className="field">
+              <span className="label">Step {index + 1}</span>
+              <textarea
+                className={styles.control}
+                rows={2}
+                maxLength={1000}
+                value={step}
+                onChange={(e) => setSteps((list) => list.map((s, i) => (i === index ? e.target.value : s)))}
+              />
+            </label>
+            {steps.length > 1 && (
+              <div>
+                <Button type="button" onClick={() => setSteps((list) => list.filter((_, i) => i !== index))}>
+                  Remove step {index + 1}
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
+        <div>
+          <Button type="button" disabled={steps.length >= 60} onClick={() => setSteps((list) => [...list, ''])}>
+            Add a step
+          </Button>
+        </div>
+      </fieldset>
+      <fieldset className="stack g2">
+        <legend className="h3">Protective equipment</legend>
+        {ppe.map((item, index) => (
+          <div className="stack g2" key={index}>
+            <label className="field">
+              <span className="label">Item {index + 1}</span>
+              <input
+                className={styles.control}
+                maxLength={100}
+                value={item}
+                onChange={(e) => setPpe((list) => list.map((s, i) => (i === index ? e.target.value : s)))}
+              />
+            </label>
+            {ppe.length > 1 && (
+              <div>
+                <Button type="button" onClick={() => setPpe((list) => list.filter((_, i) => i !== index))}>
+                  Remove item {index + 1}
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
+        <div>
+          <Button type="button" disabled={ppe.length >= 30} onClick={() => setPpe((list) => [...list, ''])}>
+            Add an item
+          </Button>
+        </div>
+      </fieldset>
       <label className="field">
         <span className="label">Emergency arrangements (optional)</span>
         <textarea

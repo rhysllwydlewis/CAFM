@@ -51,7 +51,10 @@ test.describe('health and safety screens', () => {
     await page.getByRole('button', { name: 'Add a hazard' }).click();
     await page.getByLabel('Hazard 2', { exact: true }).fill('Falling debris');
     await page.getByLabel('Controls 2', { exact: true }).fill('Exclusion zone below.');
-    await page.getByLabel('Method, one step per line').fill('Set up the tower\nClear the gutters');
+    await page.getByLabel('Step 1', { exact: true }).fill('Set up the tower');
+    await page.getByRole('button', { name: 'Add a step' }).click();
+    await page.getByLabel('Step 2', { exact: true }).fill('Clear the gutters');
+    await page.getByLabel('Item 1', { exact: true }).fill('Gloves (EN 388, cut level C)');
     await page.getByRole('button', { name: 'Create RAMS' }).click();
 
     await expect(page.getByRole('heading', { level: 1, name: new RegExp(title) })).toBeVisible();
@@ -62,6 +65,7 @@ test.describe('health and safety screens', () => {
     await assertAccessible(page);
     await page.getByLabel('The activity').fill('Clearing gutters from a mobile tower, north elevation.');
     await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText('Gloves (EN 388, cut level C)')).toBeVisible();
     await expect(page.getByText('north elevation')).toBeVisible();
 
     await page.getByRole('button', { name: 'Submit for review' }).click();
