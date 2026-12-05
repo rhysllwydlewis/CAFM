@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type request from 'supertest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { PrismaClient } from '@fmstead/db';
+import { PrismaClient, withTenant } from '@fmstead/db';
 import { createTestAccount, createTestTenant, ownerDb, signIn, startApp } from './helpers';
 
 let app: NestExpressApplication;
@@ -215,5 +215,50 @@ describe('contractor site sign-in', () => {
     expect(actions).toEqual(
       expect.arrayContaining(['site_rule.create', 'site_induction.record', 'site_visit.sign_in']),
     );
+  });
+
+  it('keeps a manager limited to some sites to those sites', async () => {
+    const f = await fixture();
+    const limitedAccount = await createTestAccount(db, [f.mine.tenant.id], undefined, 'fm_manager');
+    const limited = (await signIn(app, limitedAccount.email, limitedAccount.password)).agent as Agent;
+    const annex = (
+      await f.manager.post('/api/locations').send({ code: 'ANX', name: 'Annex', kind: 'site' }).expect(201)
+    ).body;
+    await f.manager.put(`/api/site-visits/rules/${f.siteId}`).send(rule).expect(200);
+    await f.manager.put(`/api/site-visits/rules/${annex.id}`).send(rule).expect(200);
+    await f.manager
+      .post('/api/site-visits/inductions')
+      .send({ locationId: f.siteId, membershipId: f.sparksMembership })
+      .expect(201);
+    await f.sparks.post(`${portal}/sign-in`).send({ locationId: f.siteId, position: near }).expect(201);
+    const mainInduction = (await f.manager.get('/api/site-visits/inductions').expect(200)).body[0];
+    const mainVisit = (await f.manager.get('/api/site-visits').expect(200)).body[0];
+    await withTenant(db, f.mine.tenant.id, async (tx) => {
+      await tx.membership.updateMany({
+        where: { id: limitedAccount.memberships[0]! },
+        data: { locationScoped: true },
+      });
+      await tx.membershipSite.create({
+        data: { tenantId: f.mine.tenant.id, membershipId: limitedAccount.memberships[0]!, locationId: annex.id },
+      });
+    });
+    // Nothing at the main site is visible or changeable from the annex.
+    expect((await limited.get('/api/site-visits').expect(200)).body).toEqual([]);
+    expect((await limited.get('/api/site-visits/inductions').expect(200)).body).toEqual([]);
+    await limited.get(`/api/site-visits/rules/${f.siteId}`).expect(404);
+    await limited.put(`/api/site-visits/rules/${f.siteId}`).send(rule).expect(404);
+    await limited.delete(`/api/site-visits/rules/${f.siteId}`).expect(404);
+    await limited.delete(`/api/site-visits/inductions/${mainInduction.id}`).expect(404);
+    await limited.post(`/api/site-visits/${mainVisit.id}/sign-out`).send({}).expect(404);
+    await limited
+      .post('/api/site-visits/inductions')
+      .send({ locationId: f.siteId, membershipId: f.sparksMembership })
+      .expect(404);
+    // The annex is theirs.
+    await limited.get(`/api/site-visits/rules/${annex.id}`).expect(200);
+    await limited
+      .post('/api/site-visits/inductions')
+      .send({ locationId: annex.id, membershipId: f.sparksMembership })
+      .expect(201);
   });
 });

@@ -27,6 +27,7 @@ import { audit } from '../../core/audit';
 import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
+import { locationScope } from '../locations/location-tree';
 import { withContractorWrite } from './contractor-scope';
 import {
   inductionInclude,
@@ -52,10 +53,17 @@ export class SiteVisitsController {
   @RequirePermission('contractors.read')
   list(@Req() req: Request, @Query() query: unknown): Promise<SiteVisitView[]> {
     const { locationId, contractorId, open } = parse(listSiteVisitsSchema, query);
-    const { tenantId } = req.auth!.membership!;
+    const auth = req.auth!;
+    const { tenantId } = auth.membership!;
     return withTenant(this.db, tenantId, async (tx) => {
       const rows = await tx.siteVisit.findMany({
-        where: { tenantId, locationId, contractorId, ...(open ? { signedOutAt: null } : {}) },
+        where: {
+          tenantId,
+          locationId,
+          contractorId,
+          location: locationScope(auth),
+          ...(open ? { signedOutAt: null } : {}),
+        },
         include: visitInclude,
         orderBy: [{ signedInAt: 'desc' }, { id: 'asc' }],
         take: 200,
@@ -68,10 +76,11 @@ export class SiteVisitsController {
   @RequirePermission('contractors.read')
   inductions(@Req() req: Request, @Query() query: unknown): Promise<SiteInductionView[]> {
     const { locationId, contractorId } = parse(listSiteVisitsSchema, query);
-    const { tenantId } = req.auth!.membership!;
+    const auth = req.auth!;
+    const { tenantId } = auth.membership!;
     return withTenant(this.db, tenantId, async (tx) => {
       const rows = await tx.siteInduction.findMany({
-        where: { tenantId, locationId, contractorId },
+        where: { tenantId, locationId, contractorId, location: locationScope(auth) },
         include: inductionInclude,
         orderBy: [{ completedAt: 'desc' }, { id: 'asc' }],
         take: 200,
@@ -86,7 +95,7 @@ export class SiteVisitsController {
     const input = parse(siteInductionSchema, body);
     return withContractorWrite(this.db, req.auth!, 'contractors.manage', async (tx, auth) => {
       const { tenantId } = auth.membership!;
-      await loadSite(tx, tenantId, input.locationId);
+      await loadSite(tx, tenantId, input.locationId, auth);
       const link = await tx.contractorUser.findFirst({
         where: { tenantId, membershipId: input.membershipId },
         select: { contractorId: true },
@@ -139,7 +148,7 @@ export class SiteVisitsController {
   async removeInduction(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
     await withContractorWrite(this.db, req.auth!, 'contractors.manage', async (tx, auth) => {
       const { tenantId } = auth.membership!;
-      const row = await tx.siteInduction.findFirst({ where: { tenantId, id } });
+      const row = await tx.siteInduction.findFirst({ where: { tenantId, id, location: locationScope(auth) } });
       if (!row) throw missingInduction();
       await tx.siteInduction.delete({ where: { id } });
       await audit(
@@ -164,7 +173,7 @@ export class SiteVisitsController {
   ): Promise<SiteAccessRuleView | null> {
     const { tenantId } = req.auth!.membership!;
     return withTenant(this.db, tenantId, async (tx) => {
-      await loadSite(tx, tenantId, locationId);
+      await loadSite(tx, tenantId, locationId, req.auth!);
       const row = await tx.siteAccessRule.findFirst({ where: { tenantId, locationId } });
       return row ? toRule(row) : null;
     });
@@ -180,7 +189,7 @@ export class SiteVisitsController {
     const input = parse(siteAccessRuleSchema, body);
     return withContractorWrite(this.db, req.auth!, 'contractors.manage', async (tx, auth) => {
       const { tenantId } = auth.membership!;
-      await loadSite(tx, tenantId, locationId);
+      await loadSite(tx, tenantId, locationId, auth);
       const existing = await tx.siteAccessRule.findFirst({ where: { tenantId, locationId }, select: { id: true } });
       const row = existing
         ? await tx.siteAccessRule.update({ where: { id: existing.id }, data: { ...input, version: { increment: 1 } } })
@@ -206,7 +215,7 @@ export class SiteVisitsController {
   async clearRule(@Req() req: Request, @Param('locationId', ParseUUIDPipe) locationId: string): Promise<void> {
     await withContractorWrite(this.db, req.auth!, 'contractors.manage', async (tx, auth) => {
       const { tenantId } = auth.membership!;
-      await loadSite(tx, tenantId, locationId);
+      await loadSite(tx, tenantId, locationId, auth);
       const { count } = await tx.siteAccessRule.deleteMany({ where: { tenantId, locationId } });
       if (count) {
         await audit(tx, auth, { action: 'site_rule.remove', entityType: 'location', entityId: locationId }, req.ip);
@@ -220,7 +229,7 @@ export class SiteVisitsController {
   signOut(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string): Promise<SiteVisitView> {
     return withContractorWrite(this.db, req.auth!, 'contractors.manage', async (tx, auth) => {
       const { tenantId } = auth.membership!;
-      const visit = await tx.siteVisit.findFirst({ where: { tenantId, id } });
+      const visit = await tx.siteVisit.findFirst({ where: { tenantId, id, location: locationScope(auth) } });
       if (!visit) throw missingVisit();
       if (visit.signedOutAt) throw new UnprocessableEntityException('This person is already signed out.');
       const row = await tx.siteVisit.update({

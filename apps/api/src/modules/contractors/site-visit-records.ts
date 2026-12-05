@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { Prisma, Tx } from '@fmstead/db';
 import type { SiteAccessRuleView, SiteInductionView, SiteVisitView } from '@fmstead/shared';
 import type { AuthContext } from '../../core/session';
+import { locationScope } from '../locations/location-tree';
 
 export const visitInclude = {
   location: { select: { name: true } },
@@ -72,9 +73,10 @@ export const missingInduction = () =>
 export const missingVisit = () => new NotFoundException({ code: 'site_visit_not_found', message: 'Visit not found.' });
 
 /** A site is a location of kind "site". Anything else, or another organisation's, doesn't exist here. */
-export async function loadSite(tx: Tx, tenantId: string, locationId: string) {
+export async function loadSite(tx: Tx, tenantId: string, locationId: string, staff?: AuthContext) {
   const site = await tx.location.findFirst({
-    where: { tenantId, id: locationId, kind: 'site' },
+    // Staff are limited to the sites their role's data scope and grants allow; contractors pass no `staff`.
+    where: { tenantId, id: locationId, kind: 'site', ...(staff ? locationScope(staff) : {}) },
     select: { id: true, name: true },
   });
   if (!site) throw missingSite();
