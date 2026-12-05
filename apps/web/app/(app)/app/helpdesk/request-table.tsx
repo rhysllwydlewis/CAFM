@@ -57,6 +57,7 @@ export function RequestTable({
   items,
   now,
   own = false,
+  ownHref = '/portal/requests/',
   columns: chosen,
   group,
   bulk = false,
@@ -64,6 +65,8 @@ export function RequestTable({
   items: RequestSummary[];
   now: number;
   own?: boolean;
+  /** Where a row of the requester's own list opens. The portal's detail page unless the list is inside the app. */
+  ownHref?: string;
   /** The `cols` value from the address. */
   columns?: string | string[];
   group?: string;
@@ -86,7 +89,7 @@ export function RequestTable({
         <p>{own ? 'Your reports will appear here.' : 'No requests match this view.'}</p>
       </div>
     );
-  const route = own ? '/portal/requests/' : '/app/helpdesk/';
+  const route = own ? ownHref : '/app/helpdesk/';
   if (own)
     return (
       <ul className={styles.timeline}>

@@ -51,7 +51,7 @@ export default async function HelpdeskPage({
               : 'Helpdesk is locked for this organisation.'}
           </p>
           {can(user, 'requests.create') && feature(user.entitlements, 'helpdesk') && (
-            <Link href="/portal" className="btn">
+            <Link href="/app/my-requests" className="btn">
               My requests
             </Link>
           )}
