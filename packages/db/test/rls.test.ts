@@ -2640,3 +2640,39 @@ it('isolates document share links, finds one only by its exact hash, and refuses
   }
   expect(await withTenant(db, demo, (tx) => tx.documentShare.count({ where: { id: share.id } }))).toBe(0);
 });
+
+it('isolates workflow definitions, states and transitions between organisations', async () => {
+  const wf = await withTenant(db, demo, (tx) =>
+    tx.workflowDefinition.create({
+      data: {
+        tenantId: demo,
+        entityType: 'request',
+        name: 'RLS workflow',
+        states: { create: [{ key: 'new', label: 'New', category: 'open', initial: true }] },
+        transitions: { create: [{ fromKey: 'new', toKey: 'done', label: 'Close' }] },
+      },
+    }),
+  );
+  try {
+    expect(await withTenant(db, starter, (tx) => tx.workflowDefinition.count())).toBe(0);
+    expect(await withTenant(db, starter, (tx) => tx.workflowState.count())).toBe(0);
+    expect(await withTenant(db, starter, (tx) => tx.workflowTransition.count())).toBe(0);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.workflowDefinition.updateMany({ where: { id: wf.id }, data: { name: 'hijacked' } }),
+      ),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.workflowDefinition.deleteMany({ where: { id: wf.id } }))).toEqual({
+      count: 0,
+    });
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.workflowDefinition.create({ data: { tenantId: demo, entityType: 'work_order', name: 'planted' } }),
+      ),
+    ).rejects.toThrow();
+  } finally {
+    await withTenant(db, demo, (tx) => tx.workflowDefinition.deleteMany({ where: { id: wf.id } }));
+  }
+  // Deleting the definition removes its states and moves.
+  expect(await withTenant(db, demo, (tx) => tx.workflowState.count({ where: { workflowId: wf.id } }))).toBe(0);
+});
