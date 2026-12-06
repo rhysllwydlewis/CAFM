@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Data retention purge: each night the worker deletes closed requests, completed and cancelled work orders, notifications and contractor sign-in records that are past their retention period. Records on legal hold are skipped, and every purge is in the audit log. The audit log itself is not purged yet.
 - Data retention and legal holds (API): administrators can set how long closed requests, completed work orders, notifications, contractor sign-in records and the audit log are kept (each has a shortest period, or keep indefinitely), and place a legal hold on a request, work order, asset, contractor or document so it can't be deleted or purged until the hold is released with a reason. Every change is in the audit log. The purge job and the screens follow.
 - Workflows screen in Administration: change the statuses and moves for work orders and requests (names, order, what each counts as, who can make a move, reasons), see problems before saving, and put an earlier version back.
 - Administration has a Configuration history page: see every change to your fields, workflows, reference numbers, asset classes and request settings, compare each version with the one before, roll an earlier version back, and download or import a configuration file with a preview of what would change.

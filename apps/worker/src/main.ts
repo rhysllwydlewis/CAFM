@@ -6,6 +6,7 @@ import { scheduleContractorScan } from './jobs/contractor-alerts';
 import { scheduleDocumentScan } from './jobs/document-alerts';
 import { scheduleDemoReset } from './jobs/demo-reset';
 import { scheduleInspectionGeneration } from './jobs/inspection-generate';
+import { scheduleRetentionPurge } from './jobs/retention-purge';
 import { schedulePpmGeneration } from './jobs/ppm-generate';
 import { scheduleWarrantyAlerts } from './jobs/warranty-alerts';
 import { scheduleWorkOrderAlerts } from './jobs/work-order-alerts';
@@ -43,6 +44,10 @@ scheduleContractorScan(worker.queue).catch((error: unknown) =>
 
 scheduleDocumentScan(worker.queue).catch((error: unknown) =>
   log(`could not schedule document reminders: ${error instanceof Error ? error.message : String(error)}`),
+);
+
+scheduleRetentionPurge(worker.queue).catch((error: unknown) =>
+  log(`could not schedule the retention purge: ${error instanceof Error ? error.message : String(error)}`),
 );
 
 schedulePpmGeneration(worker.queue).catch((error: unknown) =>
