@@ -51,7 +51,7 @@ export function RequestBulkBar({
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState<{ response: BulkRequestResponse; numbers: Map<string, string> }>();
 
-  const needsReason = statuses.find((option) => option.status === status)?.requireReason ?? false;
+  const needsReason = statuses.find((option) => option.status === status)?.requireReason || status === 'rejected';
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -61,7 +61,7 @@ export function RequestBulkBar({
       return;
     }
     if (action === 'status' && needsReason && !note.trim()) {
-      setError('Enter a reason.');
+      setError(status === 'rejected' ? 'Enter a reason for rejection.' : 'Enter a reason.');
       return;
     }
     setBusy(true);

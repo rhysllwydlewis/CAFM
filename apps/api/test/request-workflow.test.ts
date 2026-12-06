@@ -256,9 +256,13 @@ it('offers the workflow’s statuses to a bulk change and applies them row by ro
     await agent.put('/api/config/workflows/request').send(workflow).expect(200);
     const options = (await agent.get(helpdesk + '/queue-filters').expect(200)).body.statuses;
     expect(options).toEqual([
+      { status: 'closed', label: 'Closed', requireReason: false },
+      { status: 'completed', label: 'Completed', requireReason: false },
       { status: 'declined', label: 'Declined', requireReason: true },
       { status: 'fixed', label: 'Fixed', requireReason: false },
+      { status: 'in_progress', label: 'In progress', requireReason: false },
       { status: 'looking', label: 'Looking into it', requireReason: false },
+      { status: 'rejected', label: 'Rejected', requireReason: true },
     ]);
     // Another organisation does not see this organisation's statuses.
     const foreign = (await other.agent.get(helpdesk + '/queue-filters').expect(200)).body.statuses;

@@ -91,7 +91,7 @@ export function RequestActions({
             onChange={setAssignee}
           />
         )}
-        {chosen?.requireReason && (
+        {(chosen?.requireReason || status === 'rejected') && (
           <Field label="Reason" htmlFor="request-note">
             <textarea id="request-note" name="note" className={styles.textarea} required maxLength={1200} />
           </Field>

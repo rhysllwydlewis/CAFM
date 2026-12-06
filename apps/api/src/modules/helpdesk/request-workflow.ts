@@ -114,6 +114,11 @@ export function bulkRequestStatuses(workflow: RequestWorkflow | null): Omit<Requ
       requireReason: (known?.requireReason ?? false) || t.requireReason,
     });
   }
+  // Requests in a state the workflow does not have keep the built-in moves, so those destinations stay on offer.
+  for (const status of ['in_progress', 'completed', 'closed', 'rejected'] as const) {
+    if (!seen.has(status))
+      seen.set(status, { status, label: REQUEST_STATUS_LABELS[status], requireReason: status === 'rejected' });
+  }
   return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label, 'en-GB'));
 }
 
