@@ -102,3 +102,34 @@ describe('configuration history', () => {
     }
   });
 });
+
+describe('configuration export', () => {
+  it('exports settings as JSON, audits it, and leaves workflows out of a plan without them', async () => {
+    const pro = await createTestTenant(db, 'professional');
+    const starter = await createTestTenant(db, 'starter');
+    try {
+      const boss = await createTestAccount(db, [pro.tenant.id], undefined, 'super_user');
+      const { agent } = await signIn(app, boss.email, boss.password);
+      await agent.post('/api/config/fields').send(field('Serial note')).expect(201);
+      const file = (await agent.get('/api/config/export').expect(200)).body;
+      expect(file.format).toBe('fmstead-config-1');
+      expect(file.fields).toEqual([
+        expect.objectContaining({ entityType: 'asset', key: 'serial_note', label: 'Serial note' }),
+      ]);
+      expect(file.numbering.length).toBeGreaterThan(0);
+      expect(file.workflows).toEqual([]);
+      const log = (await agent.get('/api/audit').expect(200)).body as { action: string }[];
+      expect(log.map((e) => e.action)).toContain('config.exported');
+      const other = await createTestAccount(db, [starter.tenant.id], undefined, 'super_user');
+      const o = await signIn(app, other.email, other.password);
+      const theirs = (await o.agent.get('/api/config/export').expect(200)).body;
+      expect(theirs.fields).toEqual([]);
+      const requester = await createTestAccount(db, [pro.tenant.id], undefined, 'requester');
+      const r = await signIn(app, requester.email, requester.password);
+      await r.agent.get('/api/config/export').expect(403);
+    } finally {
+      await pro.cleanup();
+      await starter.cleanup();
+    }
+  });
+});
