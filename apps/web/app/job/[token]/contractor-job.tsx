@@ -164,6 +164,8 @@ export function ContractorJobView({ token, initial }: { token: string; initial: 
   const [reason, setReason] = useState<WorkOrderPauseReason | ''>('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  // The organisation's workflow asks for a note on some moves.
+  const needsNote = job.moves.some((move) => move.status === status && move.requireReason);
   const [done, setDone] = useState('');
   const base = '/contractor-jobs/' + encodeURIComponent(token);
 
@@ -343,8 +345,14 @@ export function ContractorJobView({ token, initial }: { token: string; initial: 
               )}
             </Field>
           )}
-          <Field label="Note (optional)" htmlFor="job-status-note">
-            <textarea id="job-status-note" name="note" className={styles.textarea} maxLength={1200} />
+          <Field label={needsNote ? 'Note saying why' : 'Note (optional)'} htmlFor="job-status-note">
+            <textarea
+              id="job-status-note"
+              name="note"
+              className={styles.textarea}
+              maxLength={1200}
+              required={needsNote}
+            />
           </Field>
           <div>
             <Button type="submit" variant="primary" disabled={busy || !status}>
