@@ -49,7 +49,7 @@ export async function RequestDetail({
           </Link>
           <div className="row wrap g2">
             <span className="ref">{record.number}</span>
-            <RequestStatus item={record} />
+            <RequestStatus item={record} labels={{ [record.status]: record.statusLabel }} />
           </div>
           <h1 className="page-title">{record.title}</h1>
         </div>
