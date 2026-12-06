@@ -41,4 +41,5 @@ export * from './site-visits';
 export * from './documents';
 export * from './contractor-scorecard';
 export * from './retention';
+export * from './api-keys';
 export * from './builtin-workflows';

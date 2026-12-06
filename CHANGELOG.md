@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- API keys (API): administrators can make and revoke keys for the public API, each with its own read scopes and expiry. A key is shown once. `GET /api/v1/me` and `GET /api/v1/assets` work with a key; the other read endpoints, webhooks and the screen follow. ([guide](docs/api.md))
 - Automation rules screen in Administration: list the rules, build one as when, if, then (record type and trigger, conditions, actions), see problems before saving, switch it on or off, try it with a test run on a sample record, and read its run history.
 - Data and retention screen in Administration: change how long each kind of data is kept, place and release legal holds, and find a person to download or erase the data held about them.
 - Subject access requests (API): administrators can export everything the organisation holds about a person and erase their personal data once they are deactivated. Records stay but no longer name the person, and a sign-in account that belongs to this organisation alone is made anonymous. Both are audited.
