@@ -49,9 +49,21 @@ describe('subject access export and erasure', () => {
           },
         }),
       );
+      // Mail sent to the person's address alone, with no membership, is theirs too.
+      await withTenant(db, DEMO_TENANT, (tx) =>
+        tx.notification.create({
+          data: {
+            tenantId: DEMO_TENANT,
+            recipientEmail: person.email.toUpperCase(),
+            eventKey: `test:${randomUUID()}`,
+            title: 'Request received',
+            body: 'We have your email',
+          },
+        }),
+      );
       const exported = await agent.get(exportPath(memberId)).expect(200);
       expect(exported.body.profile).toMatchObject({ email: person.email, name: 'Test Person' });
-      expect(exported.body.notifications.rows).toHaveLength(1);
+      expect(exported.body.notifications.rows).toHaveLength(2);
       expect(exported.body.notifications.truncated).toBe(false);
 
       // An active person can't be erased, and nobody can erase themselves.
@@ -64,7 +76,7 @@ describe('subject access export and erasure', () => {
       );
       const erased = await agent.post(erasePath(memberId)).send({ reason: 'Subject request' }).expect(201);
       expect(erased.body).toMatchObject({ membershipId: memberId, accountAnonymised: true });
-      expect(erased.body.counts.notifications).toBe(1);
+      expect(erased.body.counts.notifications).toBe(2);
 
       const account = await db.account.findUniqueOrThrow({ where: { id: person.account.id } });
       expect(account).toMatchObject({ name: 'Erased person', email: null, username: null });

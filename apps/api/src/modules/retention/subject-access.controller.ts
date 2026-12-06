@@ -45,6 +45,8 @@ export class SubjectAccessController {
       });
       if (!member) throw new NotFoundException('That person was not found.');
       const take = EXPORT_LIMIT + 1;
+      const email = member.account.email;
+      const byEmail = email ? { equals: email, mode: 'insensitive' as const } : undefined;
       const [
         requests,
         workOrders,
@@ -57,8 +59,27 @@ export class SubjectAccessController {
         audits,
       ] = await Promise.all([
         tx.serviceRequest.findMany({
-          where: { tenantId, OR: [{ requesterId: membershipId }, { assigneeId: membershipId }] },
-          select: { number: true, title: true, status: true, requesterId: true, assigneeId: true, createdAt: true },
+          where: {
+            tenantId,
+            OR: [
+              { requesterId: membershipId },
+              { assigneeId: membershipId },
+              ...(byEmail ? [{ externalEmail: byEmail }] : []),
+            ],
+          },
+          select: {
+            number: true,
+            title: true,
+            description: true,
+            answers: true,
+            feedback: true,
+            status: true,
+            channel: true,
+            requesterId: true,
+            assigneeId: true,
+            externalEmail: true,
+            createdAt: true,
+          },
           orderBy: { createdAt: 'asc' },
           take,
         }),
@@ -87,7 +108,10 @@ export class SubjectAccessController {
           take,
         }),
         tx.notification.findMany({
-          where: { tenantId, recipientId: membershipId },
+          where: {
+            tenantId,
+            OR: [{ recipientId: membershipId }, ...(byEmail ? [{ recipientEmail: byEmail }] : [])],
+          },
           select: { body: true, createdAt: true },
           orderBy: { createdAt: 'asc' },
           take,
@@ -165,8 +189,15 @@ export class SubjectAccessController {
       }
       const email = member.account.email;
       const counts: Record<string, number> = {};
+      const byEmail = email ? { equals: email, mode: 'insensitive' as const } : undefined;
+      // Notifications go by membership and, for people who only ever wrote in, by the address they used.
       counts.notifications = (
-        await tx.notification.deleteMany({ where: { tenantId, recipientId: membershipId } })
+        await tx.notification.deleteMany({
+          where: {
+            tenantId,
+            OR: [{ recipientId: membershipId }, ...(byEmail ? [{ recipientEmail: byEmail }] : [])],
+          },
+        })
       ).count;
       counts.pushSubscriptions = (await tx.pushSubscription.deleteMany({ where: { tenantId, membershipId } })).count;
       counts.savedViews = (await tx.savedView.deleteMany({ where: { tenantId, ownerId: membershipId } })).count;
@@ -177,7 +208,10 @@ export class SubjectAccessController {
           data: { actorName: ERASED_NAME },
         })
       ).count;
-      if (email) {
+      if (byEmail) {
+        counts.mailLogEntries = (
+          await tx.receivedRequestMessage.deleteMany({ where: { tenantId, sender: byEmail } })
+        ).count;
         counts.requestEmails = (
           await tx.serviceRequest.updateMany({
             where: { tenantId, externalEmail: { equals: email, mode: 'insensitive' } },
@@ -190,6 +224,25 @@ export class SubjectAccessController {
       const others = await withAccount(this.db, member.accountId, (a) =>
         a.membership.count({ where: { accountId: member.accountId, id: { not: membershipId } } }),
       );
+      if (others === 0) {
+        // The sign-in account belongs to this organisation alone, so it is made anonymous and can no longer sign in.
+        // It is in the same transaction as the audit event, so a failure leaves neither half done.
+        const accountId = member.accountId;
+        await tx.session.deleteMany({ where: { accountId } });
+        await tx.mobileDevice.deleteMany({ where: { accountId } });
+        await tx.accountMfa.deleteMany({ where: { accountId } });
+        await tx.mfaRecoveryCode.deleteMany({ where: { accountId } });
+        await tx.account.update({
+          where: { id: accountId },
+          data: {
+            name: ERASED_NAME,
+            email: null,
+            username: null,
+            passwordHash: `erased:${randomBytes(16).toString('hex')}`,
+            preferences: {},
+          },
+        });
+      }
       await audit(
         tx,
         auth,
@@ -201,28 +254,8 @@ export class SubjectAccessController {
         },
         req.ip,
       );
-      return { accountId: member.accountId, accountAnonymised: others === 0, counts };
+      return { accountAnonymised: others === 0, counts };
     });
-    if (result.accountAnonymised) {
-      // The sign-in account belongs to this organisation alone, so it is made anonymous and can no longer sign in.
-      // Memberships are found through the account, which has no organisation of its own (ADR 0004).
-      await this.db.$transaction([
-        this.db.session.deleteMany({ where: { accountId: result.accountId } }),
-        this.db.mobileDevice.deleteMany({ where: { accountId: result.accountId } }),
-        this.db.accountMfa.deleteMany({ where: { accountId: result.accountId } }),
-        this.db.mfaRecoveryCode.deleteMany({ where: { accountId: result.accountId } }),
-        this.db.account.update({
-          where: { id: result.accountId },
-          data: {
-            name: ERASED_NAME,
-            email: null,
-            username: null,
-            passwordHash: `erased:${randomBytes(16).toString('hex')}`,
-            preferences: {},
-          },
-        }),
-      ]);
-    }
     return { membershipId, accountAnonymised: result.accountAnonymised, counts: result.counts };
   }
 }
