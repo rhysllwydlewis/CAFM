@@ -9,13 +9,16 @@ import {
   workOrderNextStatuses,
   type WorkOrderStatus,
   type WorkOrderSummary,
+  type WorkOrderWorkflowView,
 } from '@fmstead/shared';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
 import { FixSla, PriorityBadge } from './work-order-parts';
 import { useClock } from './work-order-table';
 import styles from './work-orders.module.css';
 
-const LANES: { title: string; statuses: WorkOrderStatus[] }[] = [
+type Lane = { title: string; statuses: string[] };
+
+const BUILT_IN_LANES: Lane[] = [
   { title: 'To assign', statuses: ['logged'] },
   { title: 'Assigned', statuses: ['assigned', 'accepted', 'travelling'] },
   { title: 'In progress', statuses: ['on_site'] },
@@ -23,20 +26,31 @@ const LANES: { title: string; statuses: WorkOrderStatus[] }[] = [
   { title: 'Completed', statuses: ['completed', 'verified'] },
 ];
 
+/** One lane for each state of the saved workflow, or the built-in lanes. A status outside both gets an "Other" lane. */
+function lanesFor(workflow: WorkOrderWorkflowView | null, items: WorkOrderSummary[]): Lane[] {
+  const lanes = workflow ? workflow.lanes.map(({ key, label }) => ({ title: label, statuses: [key] })) : BUILT_IN_LANES;
+  const known = new Set(lanes.flatMap((lane) => lane.statuses));
+  const other = [...new Set(items.map((item) => item.status as string).filter((status) => !known.has(status)))];
+  return other.length ? [...lanes, { title: 'Other', statuses: other }] : lanes;
+}
+
 function Card({
   item,
   now,
   permissions,
   onMove,
+  workflow,
 }: {
   item: WorkOrderSummary;
   now: number;
   permissions: string[];
+  workflow: WorkOrderWorkflowView | null;
   onMove: (item: WorkOrderSummary, status: WorkOrderStatus) => void;
 }) {
   const id = useId();
   // Pausing needs a reason, which is asked for on the job itself.
-  const moves = workOrderNextStatuses(item.status, permissions).filter((status) => status !== 'paused');
+  // A saved workflow has its own moves, which depend on the job. They are on the job page, so the card has no menu.
+  const moves = workflow ? [] : workOrderNextStatuses(item.status, permissions).filter((status) => status !== 'paused');
   return (
     <li className={styles.card}>
       <div className="row between g2">
@@ -85,10 +99,12 @@ export function WorkOrderBoard({
   items,
   now,
   permissions,
+  workflow = null,
 }: {
   items: WorkOrderSummary[];
   now: number;
   permissions: string[];
+  workflow?: WorkOrderWorkflowView | null;
 }) {
   const router = useRouter();
   const clock = useClock(now);
@@ -120,7 +136,7 @@ export function WorkOrderBoard({
         </p>
       )}
       <div className={styles.board} role="group" aria-label="Work order board" aria-busy={busy}>
-        {LANES.map(({ title, statuses }) => {
+        {lanesFor(workflow, items).map(({ title, statuses }) => {
           const cards = items.filter(({ status }) => statuses.includes(status));
           return (
             <section key={title} className={styles.lane} aria-label={title}>
@@ -131,7 +147,14 @@ export function WorkOrderBoard({
               {cards.length ? (
                 <ul className={styles.cards}>
                   {cards.map((item) => (
-                    <Card key={item.id} item={item} now={clock} permissions={permissions} onMove={move} />
+                    <Card
+                      key={item.id}
+                      item={item}
+                      now={clock}
+                      permissions={permissions}
+                      onMove={move}
+                      workflow={workflow}
+                    />
                   ))}
                 </ul>
               ) : (

@@ -81,6 +81,11 @@ export default async function WorkOrdersPage({
   const data = await workOrderPage(query.toString());
   const currentView = filters.view;
   const stats = data.counts;
+  // The organisation's own statuses when it has saved a workflow, or the built-in ones.
+  const workflow = data.workflow ?? null;
+  const statusOptions = workflow
+    ? workflow.lanes.map(({ key, label }) => ({ key, label }))
+    : WORK_ORDER_STATUSES.map((key) => ({ key, label: WORK_ORDER_STATUS_LABELS[key] }));
   const canCreate = can(user, 'work_orders.edit');
   // The layout is part of where a page returns to, so closing the new-job form keeps the board.
   const here = new URLSearchParams(params);
@@ -238,9 +243,9 @@ export default async function WorkOrdersPage({
             <span className="label">Status</span>
             <select className={styles.control} name="status" defaultValue={filters.status ?? ''}>
               <option value="">All statuses</option>
-              {WORK_ORDER_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {WORK_ORDER_STATUS_LABELS[status]}
+              {statusOptions.map(({ key, label }) => (
+                <option key={key} value={key}>
+                  {label}
                 </option>
               ))}
             </select>
@@ -297,7 +302,7 @@ export default async function WorkOrdersPage({
           </div>
         ) : board ? (
           <div className="card-b">
-            <WorkOrderBoard items={data.items} now={now} permissions={user.permissions} />
+            <WorkOrderBoard items={data.items} now={now} permissions={user.permissions} workflow={workflow} />
             {data.nextCursor && <p className="sm muted">Showing the first 100. Use the list to see the rest.</p>}
           </div>
         ) : (
@@ -307,6 +312,7 @@ export default async function WorkOrdersPage({
             columns={input.cols}
             group={group}
             permissions={user.permissions}
+            statusLabels={workflow?.labels}
           />
         )}
         {!board && !calendar && (data.nextCursor || params.has('cursor')) && (

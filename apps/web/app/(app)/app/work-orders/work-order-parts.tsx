@@ -9,7 +9,18 @@ import { requestTime } from '@/lib/helpdesk-format';
 
 export { PriorityBadge } from '@/components/priority-names';
 
-export function StatusBadge({ item }: { item: Pick<WorkOrderSummary, 'status' | 'pauseReason'> }) {
+export function workOrderStatusName(status: string, labels?: Record<string, string> | null): string {
+  return labels?.[status] ?? WORK_ORDER_STATUS_LABELS[status as keyof typeof WORK_ORDER_STATUS_LABELS] ?? status;
+}
+
+/** `labels` holds the names the organisation's workflow gives its statuses; without it the built-in names show. */
+export function StatusBadge({
+  item,
+  labels,
+}: {
+  item: Pick<WorkOrderSummary, 'status' | 'pauseReason'> & { statusLabel?: string };
+  labels?: Record<string, string> | null;
+}) {
   const { status } = item;
   const tone = ['completed', 'verified', 'closed'].includes(status)
     ? 'success'
@@ -20,7 +31,7 @@ export function StatusBadge({ item }: { item: Pick<WorkOrderSummary, 'status' | 
         : 'primary';
   return (
     <span className={'badge ' + tone}>
-      {WORK_ORDER_STATUS_LABELS[item.status]}
+      {item.statusLabel ?? workOrderStatusName(item.status, labels)}
       {item.pauseReason ? ' · ' + WORK_ORDER_PAUSE_LABELS[item.pauseReason] : ''}
     </span>
   );

@@ -95,3 +95,26 @@ export async function initialWorkOrderState(tx: Tx, tenantId: string): Promise<s
   });
   return state?.key ?? null;
 }
+
+/** What the web needs to name statuses and draw the board: null while the built-in statuses are in use. */
+export function workOrderWorkflowView(
+  workflow: WorkOrderWorkflow | null,
+): { labels: Record<string, string>; lanes: { key: string; label: string; category: StateCategory }[] } | null {
+  if (!workflow) return null;
+  const order: StateCategory[] = ['open', 'active', 'paused', 'done', 'cancelled'];
+  const lanes = Object.keys(workflow.labels)
+    .map((key) => ({ key, label: workflow.labels[key]!, category: workflow.categories[key]! }))
+    .sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category) || a.label.localeCompare(b.label, 'en-GB'));
+  return { labels: workflow.labels, lanes };
+}
+
+/**
+ * Status keys added by the saved workflow (not built-in ones) whose category is one of `categories`. The built-in
+ * statuses keep their own meaning, so only states the organisation added are looked up here.
+ */
+export function addedStatusKeys(workflow: WorkOrderWorkflow | null, categories: StateCategory[]): string[] {
+  if (!workflow) return [];
+  return Object.entries(workflow.categories)
+    .filter(([key, category]) => !(key in WORK_ORDER_STATUS_LABELS) && categories.includes(category))
+    .map(([key]) => key);
+}

@@ -179,3 +179,80 @@ it('keeps another organisation’s workflow out of a job', async () => {
     await b.cleanup();
   }
 });
+
+it('lists jobs by the organisation’s own statuses: filter, open, unassigned and counts', async () => {
+  const t = await createTestTenant(db, 'professional');
+  const other = await createTestTenant(db, 'professional');
+  try {
+    const boss = await createTestAccount(db, [t.tenant.id], undefined, 'super_user');
+    const { agent } = await signIn(app, boss.email, boss.password);
+    const outsider = await createTestAccount(db, [other.tenant.id], undefined, 'super_user');
+    const { agent: outsiderAgent } = await signIn(app, outsider.email, outsider.password);
+    const site = (await agent.post('/api/locations').send({ code: 'MAIN', name: 'Main', kind: 'site' }).expect(201))
+      .body;
+    const raise = async () =>
+      (
+        await agent
+          .post('/api/work-orders')
+          .send({
+            submissionId: randomUUID(),
+            title: 'Fix door',
+            description: 'Door sticks.',
+            locationId: site.id,
+            impact: 2,
+            urgency: 2,
+          })
+          .expect(201)
+      ).body;
+
+    // Without a saved workflow the list sends no workflow and the built-in statuses filter.
+    const before = (await agent.get('/api/work-orders?view=all').expect(200)).body;
+    expect(before.workflow).toBeNull();
+
+    await agent.put('/api/config/workflows/work_order').send(workflow).expect(200);
+    const kept = await raise();
+    const dropped = await raise();
+    const checking = await raise();
+    await agent
+      .post(`/api/work-orders/${checking.id}/status`)
+      .send({ version: checking.version, status: 'checking' })
+      .expect(201);
+    await agent
+      .post(`/api/work-orders/${dropped.id}/status`)
+      .send({ version: dropped.version, status: 'dropped', note: 'Raised twice' })
+      .expect(201);
+
+    const page = (await agent.get('/api/work-orders?view=open').expect(200)).body;
+    expect(page.workflow.labels.checking).toBe('Being checked');
+    expect(page.workflow.lanes.map((l: { key: string }) => l.key)).toEqual([
+      'new',
+      'checking',
+      'parts',
+      'finished',
+      'dropped',
+    ]);
+    // The organisation's cancelled state leaves the open list; the others stay.
+    const ids = page.items.map((i: { id: string }) => i.id);
+    expect(ids).toContain(kept.id);
+    expect(ids).toContain(checking.id);
+    expect(ids).not.toContain(dropped.id);
+    expect(page.counts.open).toBe(2);
+    // Nobody is assigned, so both open jobs are unassigned, whatever their state.
+    expect(page.counts.unassigned).toBe(2);
+    const unassigned = (await agent.get('/api/work-orders?view=unassigned').expect(200)).body;
+    expect(unassigned.items).toHaveLength(2);
+
+    // A state key filters, and a built-in key the workflow lacks matches nothing.
+    const filtered = (await agent.get('/api/work-orders?view=all&status=checking').expect(200)).body;
+    expect(filtered.items.map((i: { id: string }) => i.id)).toEqual([checking.id]);
+    expect((await agent.get('/api/work-orders?view=all&status=on_site').expect(200)).body.items).toHaveLength(0);
+
+    // Another organisation sees none of these jobs or states.
+    const theirs = (await outsiderAgent.get('/api/work-orders?view=all&status=checking').expect(200)).body;
+    expect(theirs.items).toHaveLength(0);
+    expect(theirs.workflow).toBeNull();
+  } finally {
+    await t.cleanup();
+    await other.cleanup();
+  }
+});
