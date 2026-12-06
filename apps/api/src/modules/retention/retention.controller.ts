@@ -177,8 +177,23 @@ export class RetentionController {
   @RequirePermission('retention.manage')
   async place(@Req() req: Request, @Body() body: unknown): Promise<{ id: string }> {
     const input = parse(placeLegalHoldSchema, body);
+    const { tenantId, id: memberId } = req.auth!.membership!;
+    try {
+      return await this.placeHold(req, input, tenantId, memberId);
+    } catch (error) {
+      // Two people placing a hold on the same record at once: the database allows only one active hold per record.
+      if ((error as { code?: string }).code === 'P2002') throw new ConflictException('That record is already on hold.');
+      throw error;
+    }
+  }
+
+  private placeHold(
+    req: Request,
+    input: ReturnType<typeof placeLegalHoldSchema.parse>,
+    tenantId: string,
+    memberId: string,
+  ): Promise<{ id: string }> {
     const auth = req.auth!;
-    const { tenantId, id: memberId } = auth.membership!;
     return withTenant(this.db, tenantId, async (tx) => {
       if (!(await recordExists(tx, tenantId, input.entityType, input.entityId))) {
         throw new NotFoundException('That record was not found.');

@@ -108,6 +108,21 @@ describe('legal holds', () => {
     }
   });
 
+  it('lets only one of two simultaneous holds on the same record succeed', async () => {
+    const { agent } = await signIn(app, 'superuser@demo.example');
+    const asset = await withTenant(db, DEMO_TENANT, (tx) => tx.asset.findFirstOrThrow({ select: { id: true } }));
+    try {
+      const results = await Promise.all(
+        ['First', 'Second'].map((reason) =>
+          agent.post('/api/admin/retention/holds').send({ entityType: 'asset', entityId: asset.id, reason }),
+        ),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    } finally {
+      await withTenant(db, DEMO_TENANT, (tx) => tx.legalHold.deleteMany({ where: { entityId: asset.id } }));
+    }
+  });
+
   it('cross-tenant: another organisation cannot hold, see or release this one’s records', async () => {
     const demo = (await signIn(app, 'superuser@demo.example')).agent;
     const starter = (await signIn(app, 'starter@demo.example')).agent;
