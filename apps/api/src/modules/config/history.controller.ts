@@ -24,7 +24,10 @@ const KINDS = {
       return typeof type === 'string' ? `/api/config/workflows/${type}/rollback` : null;
     },
   },
-  number_sequence: { label: 'Reference numbers', rollback: () => null },
+  number_sequence: {
+    label: 'Reference numbers',
+    rollback: (id: string, _data: unknown) => `/api/config/numbering/${id}/rollback`,
+  },
   asset_class: { label: 'Asset class', rollback: () => null },
   request_type: { label: 'Request type', rollback: () => null },
   request_priority: { label: 'Request priority', rollback: () => null },

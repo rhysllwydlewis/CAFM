@@ -5,10 +5,19 @@ Every change to configuration is stored as a numbered version, so an administrat
 ## History
 
 - `GET /api/config/history` lists the latest versions across all configuration, newest first. Add `?kind=` to see one kind (`field_definition`, `workflow_definition`, `number_sequence`, `asset_class`, `request_type`, `request_priority`, `request_mailbox`, `notification_template`) and `?limit=` (1 to 100, default 50).
-- `GET /api/config/history/:kind/:entityId` lists every version of one record, newest first. Each version has `changes`, the paths that differ from the version before (`path`, `before`, `after`), and `data`, the full snapshot. `rollbackPath` is the endpoint that puts a version back (`POST` with `{ "version": n }`), or `null` when the kind has no rollback yet. Custom fields and workflows can be rolled back today. A rollback is itself a new version.
+- `GET /api/config/history/:kind/:entityId` lists every version of one record, newest first. Each version has `changes`, the paths that differ from the version before (`path`, `before`, `after`), and `data`, the full snapshot. `rollbackPath` is the endpoint that puts a version back (`POST` with `{ "version": n }`), or `null` when the kind has no rollback yet. Custom fields, workflows and reference number formats can be rolled back today. A rollback is itself a new version.
 
 ## Export
 
 `GET /api/config/export` returns a JSON file (`format: "fmstead-config-1"`) with the active custom fields, the reference number formats and, on plans with workflows, the saved workflows. It holds settings only, never records, people or secrets. Each export is audited as `config.exported`.
 
-Import, and history and import screens, are still to come (P2A-07c, P2A-07d).
+## Import
+
+Import reads an export file (`format: "fmstead-config-1"`) and brings its custom fields, reference number formats and workflows into the organisation. It needs `settings.manage`. Always preview first.
+
+- `POST /api/config/import/preview` with `{ "config": <file> }` changes nothing. It returns `items` (each with `kind`, `name`, `action` of `create`, `update`, `reactivate` or `unchanged`, and the `changes` path by path), a `summary`, `problems`, and `canApply`.
+- `POST /api/config/import` with the same body applies it, all or nothing. If there are any `problems` it answers 422 (`invalid_import`) and writes nothing. Each change is a new version in the history, so it can be rolled back, and the import is audited as `config.imported`.
+
+A field is matched by record type and key. Its type can't change, and a deactivated field in the file is brought back, taking a slot on the plan. A file is refused if it would go over the plan's custom field limit, or holds workflows on a plan without them. Nothing is ever deleted: fields and workflows that aren't in the file stay as they are.
+
+History screens and the import screen are still to come (P2A-07d).
