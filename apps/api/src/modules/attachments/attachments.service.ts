@@ -43,6 +43,8 @@ type Parent = {
     | 'document'
     /** A certificate a contractor added from the portal, which only that company's own people may add files to. */
     | 'portalDocument'
+    /** A photo of a job that is with the signed-in contractor's company. */
+    | 'portalJob'
     | 'inspection'
     | 'ownRequest'
     | 'staffRequest'
@@ -66,7 +68,7 @@ const item = (row: Row): AttachmentItem => ({ ...row, createdAt: row.createdAt.t
 
 function parentWhere(parent: Parent, tenantId: string) {
   if (parent.type === 'asset') return { tenantId, assetId: parent.id };
-  if (parent.type === 'workOrder') return { tenantId, workOrderId: parent.id };
+  if (parent.type === 'workOrder' || parent.type === 'portalJob') return { tenantId, workOrderId: parent.id };
   if (parent.type === 'certificate') return { tenantId, complianceCertificateId: parent.id };
   if (parent.type === 'contract') return { tenantId, contractId: parent.id };
   if (parent.type === 'document') return { tenantId, documentId: parent.id };
@@ -84,6 +86,7 @@ const PARENT_LABELS = {
   contractorDocument: 'contractor_document',
   document: 'document',
   portalDocument: 'contractor_document',
+  portalJob: 'work_order',
   inspection: 'inspection',
   ownRequest: 'request',
   staffRequest: 'request',
@@ -170,6 +173,22 @@ async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = 
     if (writing && !certificate.requirement.active) {
       throw new UnprocessableEntityException('This requirement has been removed from the register.');
     }
+  } else if (parent.type === 'portalJob') {
+    // Only the people of the company the job is with, and a finished or cancelled job takes no new photos.
+    const link = await tx.contractorUser.findFirst({
+      where: { tenantId: auth.membership!.tenantId, membershipId: auth.membership!.id },
+      select: { contractorId: true },
+    });
+    const job = link
+      ? await tx.workOrder.findFirst({
+          where: { tenantId: auth.membership!.tenantId, id: parent.id, contractorId: link.contractorId },
+          select: { status: true },
+        })
+      : null;
+    if (!job) throw new NotFoundException({ code: 'work_order_not_found', message: 'Work order not found.' });
+    if (writing && !['assigned', 'accepted', 'travelling', 'on_site', 'paused'].includes(job.status)) {
+      throw new UnprocessableEntityException('This job is finished, so photos can’t be added.');
+    }
   } else if (parent.type === 'workOrder') {
     const job = await getWorkOrder(tx, auth, parent.id);
     if (writing && ['closed', 'cancelled'].includes(job.status)) {
@@ -249,7 +268,7 @@ export class AttachmentsService {
         select: metadata,
       });
       const limit =
-        parent.type === 'workOrder'
+        parent.type === 'workOrder' || parent.type === 'portalJob'
           ? WORK_ORDER_FILE_LIMIT
           : parent.type === 'document'
             ? DOCUMENT_VERSION_LIMIT
@@ -308,7 +327,7 @@ export class AttachmentsService {
             ? await withDocumentWrite(this.db, auth, 'documents.manage', save)
             : parent.type === 'contractorDocument'
               ? await withContractorWrite(this.db, auth, 'contractors.manage', save)
-              : parent.type === 'portalDocument'
+              : parent.type === 'portalDocument' || parent.type === 'portalJob'
                 ? await withWorkOrderWrite(this.db, auth, 'work_orders.close', save)
                 : parent.type === 'contract'
                   ? await withContractWrite(this.db, auth, 'contracts.manage', save)
@@ -341,7 +360,12 @@ export class AttachmentsService {
     const file = await withTenant(this.db, tenantId, async (tx) => {
       await checkParent(tx, auth, parent);
       const record = await tx.recordAttachment.findFirst({
-        where: { id, ...parentWhere(parent, tenantId) },
+        // A contractor's portal reaches a job's photos only, not other files kept on the work order.
+        where: {
+          id,
+          ...parentWhere(parent, tenantId),
+          ...(parent.type === 'portalJob' ? { phase: { not: null } } : {}),
+        },
         select: {
           filename: true,
           mediaType: true,

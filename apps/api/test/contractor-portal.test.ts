@@ -166,10 +166,19 @@ describe('contractor portal', () => {
   it('gives nothing to a tenant that has work orders switched off', async () => {
     const f = await fixture();
     try {
-      await f.job(f.sparksCo);
+      const jobId = await f.job(f.sparksCo);
       await f.sparks.get(portal).expect(200);
+      const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(24, 1)]);
+      const photo = (
+        await f.sparks
+          .put(`${portal}/jobs/${jobId}/photos?phase=before`)
+          .attach('file', png, { filename: 'a.png', contentType: 'image/png' })
+          .expect(200)
+      ).body;
+      await f.sparks.get(`${portal}/jobs/${jobId}/photos/${photo.id}`).expect(200);
       await owner.tenantEntitlement.create({ data: { tenantId: f.tenantId, feature: 'work_orders', enabled: false } });
       await f.sparks.get(portal).expect(403);
+      await f.sparks.get(`${portal}/jobs/${jobId}/photos/${photo.id}`).expect(403);
     } finally {
       await f.cleanup();
     }
@@ -366,6 +375,57 @@ describe('contractor portal', () => {
       await f.manager.post(`${portal}/documents`).send(detail).expect(403);
       expect((await f.gas.get(portal).expect(200)).body.submitted).toEqual([]);
       expect(await owner.contractorDocument.count({ where: { contractorId: f.gasCo } })).toBe(0);
+    } finally {
+      await f.cleanup();
+    }
+  });
+  it('lets a company photograph its own jobs, and no one else', async () => {
+    const f = await fixture();
+    try {
+      const mine = await f.job(f.sparksCo);
+      const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(24, 1)]);
+      const photos = `${portal}/jobs/${mine}/photos`;
+      const add = (agent: typeof f.gas, url = photos, phase = 'before') =>
+        agent
+          .put(`${url}?phase=${phase}&caption=Pump`)
+          .attach('file', png, { filename: 'a.png', contentType: 'image/png' });
+      await f.sparks.post(`${portal}/jobs/${mine}/accept`).send({}).expect(201);
+      const saved = (await add(f.sparks).expect(200)).body;
+      expect(saved).toMatchObject({ phase: 'before', caption: 'Pump' });
+      expect((await f.sparks.get(photos).expect(200)).body).toEqual([expect.objectContaining({ id: saved.id })]);
+      const file = await f.sparks.get(`${photos}/${saved.id}`).expect(200);
+      expect(file.headers['content-type']).toBe('image/png');
+      // Staff see the same photo on the job.
+      expect((await f.manager.get(`/api/work-orders/${mine}/photos`).expect(200)).body).toHaveLength(1);
+      // Another company, another organisation, a contractor with no company and staff are all turned away.
+      for (const agent of [f.gas, f.outsider, f.loose, f.manager]) await add(agent).expect(404);
+      await f.gas.get(photos).expect(404);
+      await f.gas.get(`${photos}/${saved.id}`).expect(404);
+      await f.outsider.get(photos).expect(403);
+      await f.sparks.put(`${photos}?phase=sideways`).attach('file', png, { filename: 'a.png' }).expect(400);
+      await f.sparks
+        .put(`${photos}?phase=after`)
+        .attach('file', Buffer.from('not a photo'), { filename: 'a.txt' })
+        .expect(415);
+      expect(await owner.recordAttachment.count({ where: { workOrderId: mine } })).toBe(1);
+      // Other files kept on the job (a signature's drawing, say) are not photos, so the portal can't fetch them.
+      const other = await owner.recordAttachment.create({
+        data: {
+          tenantId: f.tenantId,
+          workOrderId: mine,
+          filename: 'sig.png',
+          mediaType: 'image/png',
+          byteLength: png.length,
+          checksum: 'x',
+        },
+      });
+      await f.sparks.get(`${photos}/${other.id}`).expect(404);
+      await owner.recordAttachment.delete({ where: { id: other.id } });
+      // A finished job takes no new photos.
+      await owner.workOrder.update({ where: { id: mine }, data: { status: 'closed' } });
+      await add(f.sparks, photos, 'after').expect(422);
+      const actions = (await owner.auditEvent.findMany({ where: { tenantId: f.tenantId } })).map((e) => e.action);
+      expect(actions).toContain('attachment.upload');
     } finally {
       await f.cleanup();
     }
