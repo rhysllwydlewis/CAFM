@@ -1,0 +1,150 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { PrismaClient } from '@fmstead/db';
+import { createTestAccount, createTestTenant, signIn, startApp } from './helpers';
+
+let app: NestExpressApplication;
+const db = new PrismaClient({ datasourceUrl: process.env.APP_DATABASE_URL });
+beforeAll(async () => {
+  app = await startApp();
+});
+afterAll(async () => {
+  await app.close();
+  await db.$disconnect();
+});
+
+const move = (from: string, to: string, label: string, extra: object = {}) => ({
+  from,
+  to,
+  label,
+  permissions: [],
+  requiredFields: [],
+  requireReason: false,
+  ...extra,
+});
+const workflow = {
+  entityType: 'work_order',
+  name: 'Our jobs',
+  states: [
+    { key: 'new', label: 'New', category: 'open', initial: true, position: 0 },
+    { key: 'checking', label: 'Being checked', category: 'active', position: 1 },
+    { key: 'finished', label: 'Finished', category: 'done', position: 2 },
+    { key: 'dropped', label: 'Dropped', category: 'cancelled', position: 3 },
+  ],
+  transitions: [
+    move('new', 'checking', 'Start checking'),
+    move('checking', 'finished', 'Finish'),
+    move('new', 'dropped', 'Drop it', { requireReason: true, permissions: ['work_orders.edit'] }),
+  ],
+};
+
+it('moves jobs through the organisation’s own workflow, and keeps the built-in statuses without one', async () => {
+  const t = await createTestTenant(db, 'professional');
+  try {
+    const boss = await createTestAccount(db, [t.tenant.id], undefined, 'super_user');
+    const { agent } = await signIn(app, boss.email, boss.password);
+    const site = (await agent.post('/api/locations').send({ code: 'MAIN', name: 'Main', kind: 'site' }).expect(201))
+      .body;
+    const raise = async () =>
+      (
+        await agent
+          .post('/api/work-orders')
+          .send({
+            submissionId: randomUUID(),
+            title: 'Fix door',
+            description: 'Door sticks.',
+            locationId: site.id,
+            impact: 2,
+            urgency: 2,
+          })
+          .expect(201)
+      ).body;
+
+    // Without a saved workflow the built-in statuses apply.
+    const plain = await raise();
+    expect(plain.status).toBe('logged');
+    const plainRecord = (await agent.get('/api/work-orders/' + plain.id).expect(200)).body;
+    expect(plainRecord.statusLabel).toBe('Logged');
+    await agent
+      .post(`/api/work-orders/${plain.id}/status`)
+      .send({ version: plain.version, status: 'checking' })
+      .expect(422);
+
+    await agent.put('/api/config/workflows/work_order').send(workflow).expect(200);
+    const job = await raise();
+    expect(job.status).toBe('new');
+    const record = (await agent.get('/api/work-orders/' + job.id).expect(200)).body;
+    expect(record.statusLabel).toBe('New');
+    expect(record.moves.map((m: { status: string }) => m.status)).toEqual(['checking', 'dropped']);
+
+    // A move the workflow doesn't have is refused, and so is one that needs a reason without it.
+    await agent
+      .post(`/api/work-orders/${job.id}/status`)
+      .send({ version: job.version, status: 'finished' })
+      .expect(422);
+    await agent.post(`/api/work-orders/${job.id}/status`).send({ version: job.version, status: 'dropped' }).expect(422);
+    const started = (
+      await agent
+        .post(`/api/work-orders/${job.id}/status`)
+        .send({ version: job.version, status: 'checking' })
+        .expect(201)
+    ).body;
+    expect(started.status).toBe('checking');
+    const detail = (await agent.get('/api/work-orders/' + job.id).expect(200)).body;
+    expect(detail.statusLabel).toBe('Being checked');
+    expect(detail.attendedAt).not.toBeNull();
+    const done = (
+      await agent
+        .post(`/api/work-orders/${job.id}/status`)
+        .send({ version: started.version, status: 'finished' })
+        .expect(201)
+    ).body;
+    expect(done.status).toBe('finished');
+    expect(done.completedAt).not.toBeNull();
+    const entries = (await agent.get('/api/work-orders/' + job.id).expect(200)).body.entries as { body: string }[];
+    expect(entries.map((e) => e.body)).toEqual(expect.arrayContaining(['Being checked', 'Finished']));
+  } finally {
+    await t.cleanup();
+  }
+});
+
+it('keeps another organisation’s workflow out of a job', async () => {
+  const a = await createTestTenant(db, 'professional');
+  const b = await createTestTenant(db, 'professional');
+  try {
+    const bossA = await createTestAccount(db, [a.tenant.id], undefined, 'super_user');
+    const bossB = await createTestAccount(db, [b.tenant.id], undefined, 'super_user');
+    const agentA = (await signIn(app, bossA.email, bossA.password)).agent;
+    const agentB = (await signIn(app, bossB.email, bossB.password)).agent;
+    await agentA.put('/api/config/workflows/work_order').send(workflow).expect(200);
+    const site = (await agentB.post('/api/locations').send({ code: 'MAIN', name: 'Main', kind: 'site' }).expect(201))
+      .body;
+    const job = (
+      await agentB
+        .post('/api/work-orders')
+        .send({
+          submissionId: randomUUID(),
+          title: 'Fix door',
+          description: 'Door sticks.',
+          locationId: site.id,
+          impact: 2,
+          urgency: 2,
+        })
+        .expect(201)
+    ).body;
+    // Organisation B has no workflow, so A's states mean nothing there, and A cannot see B's job.
+    expect(job.status).toBe('logged');
+    await agentB
+      .post(`/api/work-orders/${job.id}/status`)
+      .send({ version: job.version, status: 'checking' })
+      .expect(422);
+    await agentA
+      .post(`/api/work-orders/${job.id}/status`)
+      .send({ version: job.version, status: 'checking' })
+      .expect(404);
+  } finally {
+    await a.cleanup();
+    await b.cleanup();
+  }
+});

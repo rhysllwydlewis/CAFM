@@ -27,6 +27,19 @@ A job moves through these statuses. It can go back to an earlier step only where
 
 Assigning someone moves a logged job to Assigned. Clearing the assignee returns it to Logged. A new assignee has not accepted yet, so reassigning an accepted or travelling job returns it to Assigned. A paused job stays paused. Nobody can be assigned or unassigned once the job is on site. Pausing needs a reason: awaiting parts, access, approval or a contractor, or another reason.
 
+## Your own statuses
+
+On plans with workflows, an administrator can save a work order workflow (`PUT /api/config/workflows/work_order`). Until one is saved, the built-in lifecycle above applies.
+
+With a saved workflow:
+
+- A new job starts in the workflow's starting state, and assigning someone doesn't change its status.
+- The job's `moves` are the workflow's moves from its current state. A move with no permissions listed needs `work_orders.edit` or `work_orders.close`; otherwise the person needs one of the listed permissions. A move can require a note.
+- A state you add behaves as the built-in status its category matches, for the clocks and dates: open as logged, active as on site (first attendance), paused as paused, done as completed (completion date, PPM done, request sync) and cancelled as cancelled. A built-in key keeps its own behaviour.
+- Checklists that hold back starting or completing still apply to the matching categories.
+
+Not yet following the workflow: requests, the board, queue counts, list filters, bulk status changes, the phone app and the contractor portal still use the built-in statuses.
+
 ## Who can do what
 
 | Action | Permission |

@@ -1,0 +1,96 @@
+import type { Tx } from '@fmstead/db';
+import { WORK_ORDER_STATUS_LABELS, workOrderNextStatuses, type WorkOrderStatus } from '@fmstead/shared';
+import type { StateCategory } from '@fmstead/config-engine';
+
+/** One move a person can make from the job's current state. */
+export interface WorkOrderMove {
+  status: string;
+  label: string;
+  requireReason: boolean;
+  requiredFields: string[];
+}
+
+/** The states a tenant's saved work order workflow defines, or null when it still uses the built-in statuses. */
+export interface WorkOrderWorkflow {
+  labels: Record<string, string>;
+  categories: Record<string, StateCategory>;
+  transitions: {
+    from: string;
+    to: string;
+    label: string;
+    permissions: string[];
+    requireReason: boolean;
+    requiredFields: string[];
+  }[];
+}
+
+export async function loadWorkOrderWorkflow(tx: Tx, tenantId: string): Promise<WorkOrderWorkflow | null> {
+  const row = await tx.workflowDefinition.findUnique({
+    where: { tenantId_entityType: { tenantId, entityType: 'work_order' } },
+    include: { states: true, transitions: true },
+  });
+  if (!row) return null;
+  return {
+    labels: Object.fromEntries(row.states.map((s) => [s.key, s.label])),
+    categories: Object.fromEntries(row.states.map((s) => [s.key, s.category as StateCategory])),
+    transitions: row.transitions.map((t) => ({
+      from: t.fromKey,
+      to: t.toKey,
+      label: t.label,
+      permissions: t.permissions,
+      requireReason: t.requireReason,
+      requiredFields: t.requiredFields,
+    })),
+  };
+}
+
+/** The built-in status whose behaviour (clocks, dates, request sync) a state follows, by its category. */
+const CATEGORY_BEHAVIOUR: Record<StateCategory, WorkOrderStatus> = {
+  open: 'logged',
+  active: 'on_site',
+  paused: 'paused',
+  done: 'completed',
+  cancelled: 'cancelled',
+};
+
+/** Built-in keys behave as themselves; a key the tenant added behaves as its category says. */
+export function behaviourOf(workflow: WorkOrderWorkflow | null, key: string): WorkOrderStatus {
+  if (key in WORK_ORDER_STATUS_LABELS) return key as WorkOrderStatus;
+  const category = workflow?.categories[key];
+  return category ? CATEGORY_BEHAVIOUR[category] : 'logged';
+}
+
+export function workOrderStatusLabel(workflow: WorkOrderWorkflow | null, key: string): string {
+  return workflow?.labels[key] ?? WORK_ORDER_STATUS_LABELS[key as WorkOrderStatus] ?? key;
+}
+
+/** Where this person can move a job from `current`: the saved workflow's moves, or the built-in ones. */
+export function workOrderMoves(
+  workflow: WorkOrderWorkflow | null,
+  current: string,
+  permissions: ReadonlySet<string>,
+): WorkOrderMove[] {
+  if (!workflow) {
+    return workOrderNextStatuses(current as WorkOrderStatus, permissions).map((status) => ({
+      status,
+      label: WORK_ORDER_STATUS_LABELS[status],
+      requireReason: false,
+      requiredFields: [],
+    }));
+  }
+  const edit = permissions.has('work_orders.edit');
+  const field = edit || permissions.has('work_orders.close');
+  return workflow.transitions
+    .filter((t) => t.from === current)
+    .filter((t) => (t.permissions.length > 0 ? t.permissions.some((key) => permissions.has(key)) : field))
+    .map((t) => ({ status: t.to, label: t.label, requireReason: t.requireReason, requiredFields: t.requiredFields }));
+}
+
+/** The state a new job starts in under the saved workflow. */
+export async function initialWorkOrderState(tx: Tx, tenantId: string): Promise<string | null> {
+  const state = await tx.workflowState.findFirst({
+    where: { tenantId, initial: true, workflow: { entityType: 'work_order' } },
+    select: { key: true },
+  });
+  return state?.key ?? null;
+}
