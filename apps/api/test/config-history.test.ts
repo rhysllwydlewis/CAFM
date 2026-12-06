@@ -74,6 +74,44 @@ describe('configuration history', () => {
     }
   });
 
+  it('hides mailbox history outside a site-restricted administrator’s locations', async () => {
+    const t = await createTestTenant(db, 'professional');
+    try {
+      const boss = await createTestAccount(db, [t.tenant.id], undefined, 'super_user');
+      const { agent } = await signIn(app, boss.email, boss.password);
+      const site = async (code: string) =>
+        (await agent.post('/api/locations').send({ code, name: code, kind: 'site' }).expect(201)).body;
+      const [mine, theirs] = [await site('MINE'), await site('THEIRS')];
+      const type = (
+        await agent
+          .post('/api/helpdesk/settings/types')
+          .send({ name: 'Leak', category: 'Plumbing', problemCode: 'Leak', questions: [] })
+          .expect(201)
+      ).body;
+      const mailbox = async (address: string, locationId: string) =>
+        (
+          await agent
+            .post('/api/helpdesk/settings/mailboxes')
+            .send({ address, locationId, typeId: type.id })
+            .expect(201)
+        ).body;
+      const own = await mailbox('mine@example.test', mine.id);
+      const other = await mailbox('theirs@example.test', theirs.id);
+      const admin = await createTestAccount(db, [t.tenant.id], undefined, 'administrator');
+      const restricted = (await signIn(app, admin.email, admin.password)).agent;
+      await agent
+        .put(`/api/locations/access/${admin.memberships[0]}`)
+        .send({ locationIds: [mine.id] })
+        .expect(200);
+      const seen = (await restricted.get('/api/config/history?kind=request_mailbox').expect(200)).body;
+      expect(seen.map((v: { entityId: string }) => v.entityId)).toEqual([own.id]);
+      await restricted.get(`/api/config/history/request_mailbox/${own.id}`).expect(200);
+      await restricted.get(`/api/config/history/request_mailbox/${other.id}`).expect(404);
+    } finally {
+      await t.cleanup();
+    }
+  });
+
   it('needs the settings permission', async () => {
     const t = await createTestTenant(db, 'professional');
     try {

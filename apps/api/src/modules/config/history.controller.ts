@@ -6,6 +6,7 @@ import { withTenant } from '@fmstead/db';
 import { PermissionGuard, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
+import { locationScope } from '../locations/location-tree';
 
 /**
  * The kinds of configuration that keep versions (see `recordVersion`), with the words the history
@@ -37,6 +38,8 @@ const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+type Tx = Parameters<Parameters<typeof withTenant>[2]>[0];
+
 /** A short name for a snapshot, from whichever field the kind keeps one in. */
 function nameOf(data: unknown): string | null {
   if (typeof data !== 'object' || data === null) return null;
@@ -61,8 +64,13 @@ export class ConfigHistoryController {
     const { kind, limit } = parse(listQuery, query);
     const tenantId = req.auth!.membership!.tenantId;
     return withTenant(this.db, tenantId, async (tx) => {
+      const hidden = await visibleMailboxes(tx, req);
       const rows = await tx.configVersion.findMany({
-        where: { tenantId, kind: kind ?? { in: Object.keys(KINDS) } },
+        where: {
+          tenantId,
+          kind: kind ?? { in: Object.keys(KINDS) },
+          NOT: { kind: 'request_mailbox', entityId: { notIn: hidden.visible } },
+        },
         orderBy: [{ createdAt: 'desc' }, { version: 'desc' }],
         take: limit,
       });
@@ -91,11 +99,14 @@ export class ConfigHistoryController {
     const kind = parse(listQuery.shape.kind.unwrap(), kindParam);
     const tenantId = req.auth!.membership!.tenantId;
     return withTenant(this.db, tenantId, async (tx) => {
+      const hidden = await visibleMailboxes(tx, req);
       const rows = await tx.configVersion.findMany({
         where: { tenantId, kind, entityId },
         orderBy: { version: 'asc' },
       });
-      if (rows.length === 0) throw new NotFoundException();
+      if (rows.length === 0 || (kind === 'request_mailbox' && !hidden.visible.includes(entityId))) {
+        throw new NotFoundException();
+      }
       const by = await memberNames(tx, tenantId, rows);
       const newest = rows[rows.length - 1]!.version;
       const out = rows.map((row, i) => ({
@@ -118,11 +129,19 @@ export class ConfigHistoryController {
   }
 }
 
-async function memberNames(
-  tx: Parameters<Parameters<typeof withTenant>[2]>[0],
-  tenantId: string,
-  rows: { createdByMembership: string | null }[],
-) {
+/**
+ * A site-restricted administrator sees mailbox history only for mailboxes at their own locations,
+ * as the helpdesk settings do. `visible` lists the mailboxes they may see.
+ */
+async function visibleMailboxes(tx: Tx, req: Request) {
+  const visible = await tx.requestMailbox.findMany({
+    where: { location: locationScope(req.auth!) },
+    select: { id: true },
+  });
+  return { visible: visible.map((m) => m.id) };
+}
+
+async function memberNames(tx: Tx, tenantId: string, rows: { createdByMembership: string | null }[]) {
   const ids = [...new Set(rows.flatMap((r) => (r.createdByMembership ? [r.createdByMembership] : [])))];
   const members = ids.length
     ? await tx.membership.findMany({
