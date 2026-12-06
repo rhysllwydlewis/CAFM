@@ -6,11 +6,12 @@ import {
   localStatus,
   nextStatusVersion,
   type MobileMutationItem,
+  type MobileWorkflow,
   type MobilePackJob,
   type OutboxChange,
   type WorkOrderStatus,
 } from '@fmstead/shared';
-import { enqueue, readJob, readOutbox, type OutboxRecord } from '@/lib/mobile-store';
+import { enqueue, readJob, readOutbox, readSync, type OutboxRecord } from '@/lib/mobile-store';
 import { flushOutbox, syncJobs } from '@/lib/mobile-sync-client';
 import { useMembershipId } from './mobile-shell';
 
@@ -18,11 +19,13 @@ import { useMembershipId } from './mobile-shell';
 export function useJob(id: string) {
   const [job, setJob] = useState<MobilePackJob | null | undefined>(undefined);
   const [queue, setQueue] = useState<OutboxRecord[]>([]);
+  const [workflow, setWorkflow] = useState<MobileWorkflow | null>(null);
 
   const owner = useMembershipId();
 
   const reload = useCallback(async () => {
     setJob(await readJob(id));
+    setWorkflow((await readSync())?.workflow ?? null);
     setQueue((await readOutbox()).filter((record) => record.workOrderId === id));
   }, [id]);
   useEffect(() => {
@@ -60,18 +63,23 @@ export function useJob(id: string) {
   );
 
   const changeStatus = useCallback(
-    (to: WorkOrderStatus, note?: string) =>
+    (to: WorkOrderStatus | string, note?: string, pauseReason?: string) =>
       queueChange({
         type: 'mutation',
         item: {
           key: '',
           kind: 'status',
           workOrderId: job!.id,
-          payload: { version: nextStatusVersion(job!, queue), status: to, ...(note ? { note } : {}) },
+          payload: {
+            version: nextStatusVersion(job!, queue),
+            status: to,
+            ...(note ? { note } : {}),
+            ...(pauseReason ? { pauseReason } : {}),
+          },
         },
       }),
     [job, queue, queueChange],
   );
 
-  return { job, queue, status, checklists, queueChange, changeStatus, reload };
+  return { job, queue, status, workflow, checklists, queueChange, changeStatus, reload };
 }

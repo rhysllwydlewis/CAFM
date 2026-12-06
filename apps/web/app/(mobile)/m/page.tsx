@@ -1,11 +1,12 @@
 'use client';
 
 import { Icon } from '@fmstead/ui';
+import { mobileStatusLabel } from '@fmstead/shared';
 import { FixSla, PriorityBadge, StatusBadge } from '@/app/(app)/app/work-orders/work-order-parts';
 import { syncedText, useJobs } from './use-jobs';
 
 export default function MyJobsPage() {
-  const { jobs, syncedAt, result, busy, sync } = useJobs();
+  const { jobs, workflow, syncedAt, result, busy, sync } = useJobs();
   const now = Date.now();
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -58,7 +59,7 @@ export default function MyJobsPage() {
             </div>
             <div className="row between">
               <FixSla item={job} now={now} />
-              <StatusBadge item={job} />
+              <StatusBadge item={{ ...job, statusLabel: mobileStatusLabel(workflow, job.status) }} />
             </div>
           </a>
         ))}

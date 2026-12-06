@@ -1,14 +1,19 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { describeOutboxEntry } from '@fmstead/shared';
 import { Icon } from '@fmstead/ui';
-import { removeFromOutbox, retryOutboxEntry } from '@/lib/mobile-store';
+import { readSync, removeFromOutbox, retryOutboxEntry } from '@/lib/mobile-store';
 import { syncedText, useJobs } from '../use-jobs';
 import { useOutbox } from '../use-outbox';
 
 export default function SyncPage() {
   const { jobs, syncedAt, result, busy, sync, reload } = useJobs();
   const { records, reload: reloadOutbox } = useOutbox();
+  const [labels, setLabels] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    void readSync().then((held) => setLabels(held?.workflow?.labels ?? null));
+  }, [syncedAt]);
   const refresh = async () => {
     await sync();
     await reload();
@@ -47,7 +52,7 @@ export default function SyncPage() {
             <div key={record.id} className="row between sm" style={{ padding: '3px 0', gap: 8 }}>
               <span className="row" style={{ gap: 6 }}>
                 <Icon name="clock" size={14} />
-                {describeOutboxEntry(record)}
+                {describeOutboxEntry(record, labels)}
               </span>
               <span className="xs faint">{number(record.workOrderId)}</span>
             </div>
@@ -59,7 +64,7 @@ export default function SyncPage() {
             {failed.map((record) => (
               <div key={record.id} className="stack" style={{ gap: 6, padding: '4px 0' }}>
                 <div className="row between sm">
-                  <span>{describeOutboxEntry(record)}</span>
+                  <span>{describeOutboxEntry(record, labels)}</span>
                   <span className="xs faint">{number(record.workOrderId)}</span>
                 </div>
                 <div className="xs">{record.message}</div>

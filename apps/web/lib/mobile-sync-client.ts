@@ -43,7 +43,12 @@ export async function syncJobs(owner: string): Promise<SyncResult> {
         // An id with no job (a capped list moved an unchanged job in) means the delta can't be trusted:
         // fall through and fetch the whole pack instead of saving a token that hides the job.
         if (missingMobileJobIds(jobs, changes.body).length === 0) {
-          await writePack(applyMobileChanges(jobs, changes.body), changes.body.syncToken, owner);
+          await writePack(
+            applyMobileChanges(jobs, changes.body),
+            changes.body.syncToken,
+            owner,
+            changes.body.workflow ?? null,
+          );
           return 'synced';
         }
       } else {
@@ -55,7 +60,7 @@ export async function syncJobs(owner: string): Promise<SyncResult> {
     }
     const pack = await getJson<MobileWorkPack>('/mobile/work-pack');
     if (pack.body) {
-      await writePack(pack.body.jobs, pack.body.syncToken, owner);
+      await writePack(pack.body.jobs, pack.body.syncToken, owner, pack.body.workflow ?? null);
       return 'synced';
     }
     if (pack.status === 403) return forbidden();

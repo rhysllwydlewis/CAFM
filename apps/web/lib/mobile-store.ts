@@ -1,11 +1,18 @@
-import type { MobilePackJob, OutboxChange, OutboxEntry } from '@fmstead/shared';
+import type { MobilePackJob, MobileWorkflow, OutboxChange, OutboxEntry } from '@fmstead/shared';
 
 /** The technician app's offline store: the jobs on the phone and the sync token. Cleared on sign out. */
 const DB_NAME = 'cafm-mobile';
 const VERSION = 2;
 
 /** `owner` is the membership the jobs were saved for. Another person never sees them. */
-type Meta = { key: 'sync'; syncToken: string; syncedAt: string; owner: string };
+type Meta = {
+  key: 'sync';
+  syncToken: string;
+  syncedAt: string;
+  owner: string;
+  /** The saved work order workflow, or null while the built-in statuses are in use. */
+  workflow?: MobileWorkflow | null;
+};
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -65,12 +72,23 @@ export async function readSync(): Promise<Meta | null> {
 }
 
 /** Replaces everything held with these jobs and the new token, in one transaction. */
-export async function writePack(jobs: MobilePackJob[], syncToken: string, owner: string): Promise<void> {
+export async function writePack(
+  jobs: MobilePackJob[],
+  syncToken: string,
+  owner: string,
+  workflow: MobileWorkflow | null = null,
+): Promise<void> {
   await run(['jobs', 'meta'], 'readwrite', (tx) => {
     const store = tx.objectStore('jobs');
     store.clear();
     for (const job of jobs) store.put(job);
-    tx.objectStore('meta').put({ key: 'sync', syncToken, syncedAt: new Date().toISOString(), owner } satisfies Meta);
+    tx.objectStore('meta').put({
+      key: 'sync',
+      syncToken,
+      syncedAt: new Date().toISOString(),
+      owner,
+      workflow,
+    } satisfies Meta);
   });
 }
 

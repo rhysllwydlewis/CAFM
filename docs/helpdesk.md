@@ -43,4 +43,4 @@ With a saved workflow:
 - Jobs raised from a request move it to the first active state, and finishing every job moves it to its done state.
 - Requests saved before the workflow, or in a state it has dropped, keep the built-in moves so they are never stuck.
 
-Not yet following the workflow: bulk status changes, queue counts, the web status buttons and the phone app.
+Not yet following the workflow: the phone app's request screens.
