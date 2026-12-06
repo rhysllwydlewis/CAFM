@@ -9,6 +9,8 @@ import {
   type PortalJob,
 } from '@fmstead/shared';
 import { Icon } from '@fmstead/ui';
+import type { OrganisationOption } from '@fmstead/shared';
+import { apiGet } from '@/lib/api';
 import { contractorPortal } from '@/lib/contractor-portal';
 import { portalPerformance } from '@/lib/contractor-scorecard';
 import { priorityNames } from '@/lib/terms';
@@ -18,6 +20,7 @@ import styles from '../contracts/contracts.module.css';
 import { CertificateForm } from './certificate-form';
 import { JobActions } from './job-actions';
 import { JobPhotos } from './job-photos';
+import { OrganisationSwitch } from './organisation-switch';
 import { ScorecardTiles } from '../contractors/scorecard-tiles';
 
 export const metadata: Metadata = { title: 'My jobs' };
@@ -56,7 +59,13 @@ export default async function ContractorPortalPage({
   }
   const input = await searchParams;
   const tab: PortalJobTab = PORTAL_JOB_TABS.find((key) => key === one(input.tab)) ?? 'new';
-  const [names, performance] = await Promise.all([priorityNames(), portalPerformance()]);
+  const [names, performance, organisations] = await Promise.all([
+    priorityNames(),
+    portalPerformance(),
+    apiGet('/auth/organisations').then(async (res) =>
+      res.ok ? ((await res.json()) as OrganisationOption[]) : ([] as OrganisationOption[]),
+    ),
+  ]);
   const now = Date.now();
   const jobs = portal.jobs.filter((job) => job.tab === tab);
   const cards = [
@@ -74,6 +83,8 @@ export default async function ContractorPortalPage({
           </p>
         </div>
       </div>
+
+      {organisations.length > 1 && <OrganisationSwitch organisations={organisations} current={user.membershipId} />}
 
       <div className={styles.metrics}>
         {cards.map((card) => (
