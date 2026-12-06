@@ -97,6 +97,17 @@ describe('evaluateRule', () => {
     expect(run({ field: 'assigneeId', operator: 'is_not_empty' }, { assigneeId: 'x' })).toBe(true);
     expect(run({ field: 'priority', operator: 'greater_than', value: 1 }, {})).toBe(false);
   });
+  it('does not treat empty or boolean values as the number 0', () => {
+    const run = (c: object, record: Record<string, unknown>) =>
+      evaluateRule(withId(rule({ conditions: [c] })), event(record)).outcome === 'matched';
+    const zero = { field: 'custom.floor', operator: 'equals', value: 0 };
+    expect(run(zero, { custom: { floor: null } })).toBe(false);
+    expect(run(zero, { custom: { floor: '' } })).toBe(false);
+    expect(run(zero, { custom: { floor: false } })).toBe(false);
+    expect(run(zero, { custom: { floor: 0 } })).toBe(true);
+    expect(run(zero, { custom: { floor: '0' } })).toBe(true);
+    expect(run({ ...zero, operator: 'not_equals' }, { custom: { floor: null } })).toBe(true);
+  });
   it('ignores events for another trigger or record type', () => {
     const r = withId(rule());
     expect(evaluateRule(r, { ...event({}), trigger: 'updated' }).outcome).toBe('not_applicable');

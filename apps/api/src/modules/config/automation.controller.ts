@@ -113,7 +113,7 @@ export class AutomationController {
           message: `An organisation can have up to ${MAX_RULES_PER_ORGANISATION} automation rules.`,
         });
       const row = await tx.automationRule.create({
-        data: { tenantId, ...input, createdById: auth.membership!.id },
+        data: { tenantId, ...input, enabled: false, createdById: auth.membership!.id },
       });
       await recordVersion(tx, auth, KIND, row.id, snapshot(row));
       await audit(

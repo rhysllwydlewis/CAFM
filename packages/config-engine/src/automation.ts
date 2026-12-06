@@ -124,8 +124,11 @@ const empty = (v: unknown) => v === undefined || v === null || v === '' || (Arra
 
 export function conditionHolds(c: Condition, record: Record<string, unknown>): boolean {
   const actual = lookup(record, c.field);
+  // Numbers compare with numbers and numeric text only, so null, '' and false never equal 0.
+  const numeric = (v: unknown) =>
+    typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
   const same = (a: unknown, b: unknown) =>
-    typeof a === 'number' || typeof b === 'number' ? Number(a) === Number(b) : a === b;
+    typeof a === 'number' || typeof b === 'number' ? numeric(a) === numeric(b) : a === b;
   switch (c.operator) {
     case 'equals':
       return same(actual, c.value);
@@ -142,9 +145,9 @@ export function conditionHolds(c: Condition, record: Record<string, unknown>): b
         actual.toLowerCase().includes(c.value.toLowerCase())
       );
     case 'greater_than':
-      return typeof c.value === 'number' && actual !== null && actual !== undefined && Number(actual) > c.value;
+      return typeof c.value === 'number' && numeric(actual) > c.value;
     case 'less_than':
-      return typeof c.value === 'number' && actual !== null && actual !== undefined && Number(actual) < c.value;
+      return typeof c.value === 'number' && numeric(actual) < c.value;
     case 'is_empty':
       return empty(actual);
     case 'is_not_empty':

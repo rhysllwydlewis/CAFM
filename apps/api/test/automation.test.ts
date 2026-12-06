@@ -30,6 +30,13 @@ describe('automation rules', () => {
       const { agent } = await signIn(app, boss.email, boss.password);
       const made = (await agent.post('/api/config/automation').send(rule('Urgent')).expect(201)).body;
       expect(made.enabled).toBe(false);
+      const forced = (
+        await agent
+          .post('/api/config/automation')
+          .send(rule('Eager', { enabled: true }))
+          .expect(201)
+      ).body;
+      expect(forced.enabled).toBe(false);
       expect(made.version).toBe(1);
       const saved = (
         await agent
@@ -45,7 +52,7 @@ describe('automation rules', () => {
       expect(back).toMatchObject({ name: 'Urgent', enabled: false, version: 3 });
       await agent.post(`/api/config/automation/${made.id}/rollback`).send({ version: 99 }).expect(404);
       expect((await agent.get('/api/config/automation?entityType=request').expect(200)).body).toEqual([]);
-      expect((await agent.get('/api/config/automation?entityType=work_order').expect(200)).body).toHaveLength(1);
+      expect((await agent.get('/api/config/automation?entityType=work_order').expect(200)).body).toHaveLength(2);
       const history = (await agent.get('/api/config/history').expect(200)).body as
         { kind: string }[] | { items: { kind: string }[] };
       const items = Array.isArray(history) ? history : history.items;
