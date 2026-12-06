@@ -1,9 +1,14 @@
 import type { Tx } from '@fmstead/db';
-import type { RequestStatus } from '@fmstead/shared';
 import { audit } from '../../core/audit';
 import type { AuthContext } from '../../core/session';
 import { notifyLinkedRequesters, notifyRequester } from '../helpdesk/request-notifications';
 import { lockRequests } from '../helpdesk/request-scope';
+import {
+  loadRequestWorkflow,
+  requestBehaviourOf,
+  requestStatusLabel,
+  stateForSync,
+} from '../helpdesk/request-workflow';
 import { behaviourOf, loadWorkOrderWorkflow } from './work-order-workflow';
 
 /**
@@ -19,8 +24,12 @@ export async function syncRequest(
 ) {
   await lockRequests(tx, tenantId);
   const request = await tx.serviceRequest.findFirst({ where: { id: requestId, tenantId } });
+  if (!request) return;
+  const requestFlow = await loadRequestWorkflow(tx, tenantId);
+  // A state the organisation added counts as the built-in status its category matches.
+  const requestNow = requestBehaviourOf(requestFlow, request.status);
   // Closed, rejected and merged requests are left alone.
-  if (!request || ['closed', 'rejected', 'merged'].includes(request.status)) return;
+  if (['closed', 'rejected', 'merged'].includes(requestNow)) return;
   const jobs = await tx.workOrder.findMany({
     where: { tenantId, requestId },
     select: { status: true },
@@ -29,30 +38,27 @@ export async function syncRequest(
   const workflow = await loadWorkOrderWorkflow(tx, tenantId);
   const counted = jobs.map(({ status }) => behaviourOf(workflow, status)).filter((status) => status !== 'cancelled');
   const done = counted.length > 0 && counted.every((status) => ['completed', 'verified', 'closed'].includes(status));
-  const next: string | null =
-    done && request.status !== 'completed'
-      ? 'completed'
-      : !done && request.status === 'completed'
-        ? 'in_progress'
-        : null;
-  if (!next) return;
+  const want: 'completed' | 'in_progress' | null =
+    done && requestNow !== 'completed' ? 'completed' : !done && requestNow === 'completed' ? 'in_progress' : null;
+  if (!want) return;
+  const next = stateForSync(requestFlow, want);
   const updated = await tx.serviceRequest.update({
     where: { id: request.id },
     data: {
       status: next,
       firstResponseAt: request.firstResponseAt ?? new Date(),
-      ...(next === 'in_progress' ? { rating: null, feedback: null, ratedAt: null } : {}),
+      ...(want === 'in_progress' ? { rating: null, feedback: null, ratedAt: null } : {}),
       version: { increment: 1 },
     },
   });
-  const label = next === 'completed' ? 'Completed' : 'In progress';
+  const label = requestStatusLabel(requestFlow, next);
   const note = await tx.requestEntry.create({
     data: {
       tenantId,
       requestId: request.id,
       authorId: actor?.auth.membership!.id,
       kind: 'status',
-      body: next === 'completed' ? 'Completed · all work orders finished' : 'In progress · a work order was reopened',
+      body: want === 'completed' ? 'Completed · all work orders finished' : 'In progress · a work order was reopened',
     },
   });
   const event = {
@@ -63,6 +69,6 @@ export async function syncRequest(
   };
   if (actor) await audit(tx, actor.auth, event, actor.ip);
   else await tx.auditEvent.create({ data: { tenantId, ...event } });
-  await notifyRequester(tx, updated, next === 'completed' ? 'request.completed' : 'request.progress', note.id, label);
-  await notifyLinkedRequesters(tx, tenantId, request.id, request.status as RequestStatus, next as RequestStatus);
+  await notifyRequester(tx, updated, want === 'completed' ? 'request.completed' : 'request.progress', note.id, label);
+  await notifyLinkedRequesters(tx, tenantId, request.id, requestNow, want);
 }

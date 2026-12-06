@@ -38,7 +38,7 @@ With a saved workflow:
 - A state you add behaves as the built-in status its category matches, for the clocks and dates: open as logged, active as on site (first attendance), paused as paused, done as completed (completion date, PPM done, request sync) and cancelled as cancelled. A built-in key keeps its own behaviour.
 - Checklists that hold back starting or completing still apply to the matching categories.
 
-Not yet following the workflow: requests, the board, queue counts, list filters, bulk status changes, the phone app and the contractor portal still use the built-in statuses.
+Requests follow their own saved workflow in the same way (see [Helpdesk](helpdesk.md)). Not yet following the workflow: the board, queue counts, list filters, bulk status changes, the phone app and the contractor portal still use the built-in statuses.
 
 ## Who can do what
 

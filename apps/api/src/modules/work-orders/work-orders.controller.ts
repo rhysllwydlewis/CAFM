@@ -32,7 +32,6 @@ import {
   WORK_ORDER_REASSIGNABLE,
   WORK_ORDER_UNASSIGNABLE,
   workOrderCommentSchema,
-  type RequestStatus,
   type WorkOrderPage,
   type WorkOrderStatus,
   localDate,
@@ -53,6 +52,12 @@ import { parse } from '../../core/validation';
 import { behaviourOf, loadWorkOrderWorkflow, workOrderMoves, workOrderStatusLabel } from './work-order-workflow';
 import { CLOSED, requestRelations, requestTargets, slaSchedule } from '../helpdesk/request-records';
 import { requestDeadline } from '../helpdesk/request-sla';
+import {
+  loadRequestWorkflow,
+  requestBehaviourOf,
+  requestStatusLabel,
+  stateForSync,
+} from '../helpdesk/request-workflow';
 import { notifyLinkedRequesters, notifyRequester } from '../helpdesk/request-notifications';
 import {
   lockRequests,
@@ -401,7 +406,10 @@ export class WorkOrdersController {
       }
 
       if (request.version !== input.requestVersion) throw staleRequest();
-      if (CLOSED.includes(request.status)) {
+      const requestFlow = await loadRequestWorkflow(tx, tenantId);
+      // A state the organisation added counts as the built-in status its category matches.
+      const requestNow = requestBehaviourOf(requestFlow, request.status);
+      if (CLOSED.includes(requestNow)) {
         throw new UnprocessableEntityException('Reopen the request before raising work against it.');
       }
       if (input.jobs.some(({ assigneeId }) => assigneeId))
@@ -456,17 +464,19 @@ export class WorkOrdersController {
           body: 'Raised ' + (rows.length === 1 ? 'work order ' : 'work orders ') + numbers,
         },
       });
-      if (request.status === 'new' || request.status === 'assigned') {
+      if (requestNow === 'new' || requestNow === 'assigned') {
+        const started = stateForSync(requestFlow, 'in_progress');
+        const startedLabel = requestStatusLabel(requestFlow, started);
         const next = await tx.serviceRequest.update({
           where: { id: request.id },
           data: {
-            status: 'in_progress',
+            status: started,
             firstResponseAt: responded,
             version: { increment: 1 },
           },
         });
         const note = await tx.requestEntry.create({
-          data: { tenantId, requestId: request.id, authorId: auth.membership!.id, kind: 'status', body: 'In progress' },
+          data: { tenantId, requestId: request.id, authorId: auth.membership!.id, kind: 'status', body: startedLabel },
         });
         await audit(
           tx,
@@ -475,12 +485,12 @@ export class WorkOrdersController {
             action: 'request.update',
             entityType: 'request',
             entityId: request.id,
-            changes: { before: { status: request.status }, after: { status: 'in_progress' }, via: 'work_order' },
+            changes: { before: { status: request.status }, after: { status: started }, via: 'work_order' },
           },
           req.ip,
         );
-        await notifyRequester(tx, next, 'request.progress', note.id, 'In progress');
-        await notifyLinkedRequesters(tx, tenantId, request.id, request.status as RequestStatus, 'in_progress');
+        await notifyRequester(tx, next, 'request.progress', note.id, startedLabel);
+        await notifyLinkedRequesters(tx, tenantId, request.id, requestNow, 'in_progress');
       } else {
         await tx.serviceRequest.update({ where: { id: request.id }, data: { version: { increment: 1 } } });
       }
