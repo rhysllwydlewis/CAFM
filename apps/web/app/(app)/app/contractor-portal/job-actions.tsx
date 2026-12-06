@@ -92,7 +92,14 @@ export function JobActions({
       ? (NEXT_LABELS[move.status] ?? move.label)
       : move.label;
   // Accepting has its own button, and pausing for a reason has its own form (built-in paused only).
-  const steps = moves.filter((move) => move.status !== 'accepted' && move.status !== 'paused');
+  // Before answering, only a state the organisation added is offered beside Accept and Decline: the built-in steps
+  // wait for the acceptance.
+  const steps = moves.filter(
+    (move) =>
+      move.status !== 'accepted' &&
+      move.status !== 'paused' &&
+      (!canRespond || !(move.status in WORK_ORDER_STATUS_LABELS)),
+  );
   // Waiting for parts, access or approval stops the clock, so it is offered whenever the job can be paused.
   const canPause = !canRespond && moves.some((move) => move.status === 'paused');
   return (
@@ -108,22 +115,21 @@ export function JobActions({
             </Button>
           </>
         )}
-        {!canRespond &&
-          steps.map((move) => (
-            <Button
-              key={move.status}
-              size="sm"
-              variant={move.status === 'completed' ? 'primary' : undefined}
-              disabled={busy}
-              onClick={() =>
-                move.requireReason
-                  ? setNoting({ status: move.status, label: nameOf(move) })
-                  : void act('status', { status: move.status })
-              }
-            >
-              {nameOf(move)}
-            </Button>
-          ))}
+        {steps.map((move) => (
+          <Button
+            key={move.status}
+            size="sm"
+            variant={move.status === 'completed' ? 'primary' : undefined}
+            disabled={busy}
+            onClick={() =>
+              move.requireReason
+                ? setNoting({ status: move.status, label: nameOf(move) })
+                : void act('status', { status: move.status })
+            }
+          >
+            {nameOf(move)}
+          </Button>
+        ))}
         {canPause && (
           <Button size="sm" disabled={busy} aria-expanded={pausing} onClick={() => setPausing(!pausing)}>
             Pause

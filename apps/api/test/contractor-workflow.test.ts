@@ -137,6 +137,13 @@ describe('contractor statuses follow the saved workflow', () => {
       await f.sparks.post(`${portal}/jobs/${id}/status`).send({ status: 'finished' }).expect(422);
       await f.sparks.post(`${portal}/jobs/${id}/status`).send({ status: 'on_site' }).expect(422);
       await f.sparks.post(`${portal}/jobs/${id}/status`).send({ status: 'checking' }).expect(201);
+      // Photos are taken in a state the organisation added while the job is unfinished.
+      const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(24, 1)]);
+      const upload = () =>
+        f.sparks
+          .put(`${portal}/jobs/${id}/photos?phase=before`)
+          .attach('file', png, { filename: 'a.png', contentType: 'image/png' });
+      await upload().expect(200);
       job = (await f.sparks.get(portal).expect(200)).body;
       expect(job.counts.inProgress).toBe(1);
       expect(job.jobs[0]).toMatchObject({ status: 'checking', statusLabel: 'Being checked', tab: 'accepted' });
@@ -158,6 +165,7 @@ describe('contractor statuses follow the saved workflow', () => {
       const row = await owner.workOrder.findUniqueOrThrow({ where: { id } });
       expect(row.status).toBe('finished');
       expect(row.completedAt).not.toBeNull();
+      await upload().expect(422);
       const seen = (await f.sparks.get(portal).expect(200)).body;
       expect(seen.counts.completed).toBe(1);
       expect(seen.jobs[0]).toMatchObject({ status: 'finished', statusLabel: 'Finished', tab: 'completed', moves: [] });
