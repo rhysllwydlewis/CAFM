@@ -199,7 +199,10 @@ describe('contractor portal', () => {
       job = (await f.sparks.get(portal).expect(200)).body.jobs[0];
       expect(job).toMatchObject({ status: 'completed', tab: 'completed' });
       await f.sparks.post(`${portal}/jobs/${id}/status`).send({ status: 'paused' }).expect(400);
-      const events = await owner.auditEvent.findMany({ where: { entityId: id, action: 'work_order.status' } });
+      const events = await owner.auditEvent.findMany({
+        where: { entityId: id, action: 'work_order.status' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
       expect(events.at(-1)?.changes).toMatchObject({ via: 'contractor_portal', after: { status: 'completed' } });
     } finally {
       await f.cleanup();

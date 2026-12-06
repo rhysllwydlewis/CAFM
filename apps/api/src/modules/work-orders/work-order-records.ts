@@ -18,6 +18,7 @@ import {
   initialWorkOrderState,
   loadWorkOrderWorkflow,
   workOrderMoves,
+  addedStatusKeys,
   workOrderStatusLabel,
 } from './work-order-workflow';
 import { missingWorkOrder, workOrderScope } from './work-order-scope';
@@ -146,6 +147,7 @@ export async function workOrderDetail(
     nextStatuses: moves.map((m) => m.status) as WorkOrderStatus[],
     moves,
     statusLabel: workOrderStatusLabel(workflow, row.status),
+    finished: [...WORK_ORDER_FINISHED, ...addedStatusKeys(workflow, ['done', 'cancelled'])].includes(row.status),
     entries: entries.map(({ id, kind, body, internal, author, actorName, createdAt }) => ({
       id,
       kind,

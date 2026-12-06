@@ -1,6 +1,6 @@
 import type { Queue } from 'bullmq';
 import { hasAllLocationAccess, withTenant, type PrismaClient, type Tx } from '@fmstead/db';
-import { resolveEntitlements, WORK_ORDER_FINISHED, type WorkOrderStatus } from '@fmstead/shared';
+import { resolveEntitlements, WORK_ORDER_FINISHED, WORK_ORDER_STATUS_LABELS } from '@fmstead/shared';
 import { register } from '../handlers';
 import type { JobData } from '../index';
 
@@ -42,8 +42,9 @@ export function slaAlerts(
     fixDueAt: Date | null;
   },
   now: Date,
+  finished: readonly string[] = WORK_ORDER_FINISHED,
 ): SlaAlert[] {
-  if (job.slaPausedAt || WORK_ORDER_FINISHED.includes(job.status as WorkOrderStatus)) return [];
+  if (job.slaPausedAt || finished.includes(job.status)) return [];
   const alerts: SlaAlert[] = [];
   const check = (target: SlaTarget, due: Date | null) => {
     if (!due) return;
@@ -63,12 +64,27 @@ export function slaAlerts(
 export const slaEventKey = (jobId: string, alert: SlaAlert, memberId: string) =>
   `work_order.sla:${jobId}:${alert.target}:${alert.level}:${alert.due.getTime()}:${memberId}`;
 
+/** The built-in finished statuses plus any done or cancelled state the organisation added in its workflow. */
+export async function finishedStatusKeys(tx: Tx, tenantId: string): Promise<string[]> {
+  const added = await tx.workflowState.findMany({
+    where: { tenantId, category: { in: ['done', 'cancelled'] }, workflow: { entityType: 'work_order' } },
+    select: { key: true },
+  });
+  // Built-in keys keep their own meaning whatever category the workflow gives them, as in the API.
+  return [
+    ...WORK_ORDER_FINISHED,
+    ...added.map((state) => state.key).filter((key) => !(key in WORK_ORDER_STATUS_LABELS)),
+  ];
+}
+
 async function alertBatch(tx: Tx, tenantId: string, now: Date, after?: string) {
   const soon = new Date(now.getTime() + AT_RISK_MS);
+  // Done and cancelled states the organisation added in its workflow are finished too.
+  const finished = await finishedStatusKeys(tx, tenantId);
   const jobs = await tx.workOrder.findMany({
     where: {
       tenantId,
-      status: { notIn: [...WORK_ORDER_FINISHED] },
+      status: { notIn: finished },
       slaPausedAt: null,
       OR: [
         { firstResponseAt: null, responseDueAt: { lte: soon } },
@@ -82,7 +98,7 @@ async function alertBatch(tx: Tx, tenantId: string, now: Date, after?: string) {
     include: { location: { select: { name: true } } },
   });
   const due = jobs.flatMap((job) => {
-    const alerts = slaAlerts(job, now);
+    const alerts = slaAlerts(job, now, finished);
     return alerts.length ? [{ job, alerts }] : [];
   });
   if (!due.length) return jobs;

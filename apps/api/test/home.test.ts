@@ -108,6 +108,43 @@ it('shows each role the figures that suit it, and nothing it may not see', async
   }
 });
 
+it('does not count a job in a done state the organisation added as open', async () => {
+  const f = await fixture('professional');
+  try {
+    const move = (from: string, to: string, label: string) => ({
+      from,
+      to,
+      label,
+      permissions: [],
+      requiredFields: [],
+      requireReason: false,
+    });
+    await f.admin
+      .put('/api/config/workflows/work_order')
+      .send({
+        entityType: 'work_order',
+        name: 'Our jobs',
+        states: [
+          { key: 'logged', label: 'Logged', category: 'open', initial: true, position: 0 },
+          { key: 'wrapped_up', label: 'Wrapped up', category: 'done', position: 1 },
+        ],
+        transitions: [move('logged', 'wrapped_up', 'Wrap up')],
+      })
+      .expect(200);
+    const finished = await f.job();
+    await f.job();
+    const owner = ownerDb();
+    try {
+      await owner.workOrder.update({ where: { id: finished.id }, data: { status: 'wrapped_up' } });
+    } finally {
+      await owner.$disconnect();
+    }
+    expect((await f.manager.get(url).expect(200)).body.jobs).toMatchObject({ open: 1 });
+  } finally {
+    await f.cleanup();
+  }
+});
+
 it('counts a job past its fix target as overdue', async () => {
   const f = await fixture();
   try {

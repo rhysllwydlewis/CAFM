@@ -14,7 +14,6 @@ import {
   AGE_BANDS,
   COST_KINDS,
   reportQuerySchema,
-  WORK_ORDER_FINISHED,
   type BusiestSitesReport,
   type CostAnalysisReport,
   type Feature,
@@ -31,6 +30,7 @@ import { parse } from '../../core/validation';
 import { requestScope } from '../helpdesk/request-scope';
 import { locationScope } from '../locations/location-tree';
 import { workOrderScope } from '../work-orders/work-order-scope';
+import { finishedStatusKeys } from '../work-orders/work-order-workflow';
 
 const DAY_MS = 86_400_000;
 const LONDON = 'Europe/London';
@@ -50,9 +50,10 @@ export class ReportsController {
     const input = parse(reportQuerySchema, query);
     const now = Date.now();
     return withTenant(this.db, auth.membership!.tenantId, async (tx): Promise<OpenJobsByAgeReport> => {
+      const finished = await finishedStatusKeys(tx, auth.membership!.tenantId);
       const open = [
         workOrderScope(auth),
-        { status: { notIn: [...WORK_ORDER_FINISHED] } },
+        { status: { notIn: finished } },
         ...(input.locationId ? [{ location: { ancestors: { some: { ancestorId: input.locationId } } } }] : []),
       ];
       // One count per band, so the database does the counting and no job is loaded. A job is in a band by its

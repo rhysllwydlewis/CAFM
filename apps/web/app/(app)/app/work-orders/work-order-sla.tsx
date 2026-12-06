@@ -1,7 +1,7 @@
 'use client';
 
 import { Icon } from '@fmstead/ui';
-import { WORK_ORDER_FINISHED, type WorkOrderRecord } from '@fmstead/shared';
+import { type WorkOrderRecord } from '@fmstead/shared';
 import { requestTime } from '@/lib/helpdesk-format';
 import { duration } from './work-order-parts';
 import { useClock } from './work-order-table';
@@ -19,7 +19,7 @@ type Target = {
 /** Where the job stands against each of its three targets, with the clock ticking while the page is open. */
 export function WorkOrderSla({ record, now }: { record: WorkOrderRecord; now: number }) {
   const clock = useClock(now);
-  const finished = WORK_ORDER_FINISHED.includes(record.status);
+  const finished = record.finished;
   const targets: Target[] = [
     { label: 'Response', due: record.responseDueAt, doneAt: record.firstResponseAt, pausable: false },
     { label: 'Attendance', due: record.attendDueAt, doneAt: record.attendedAt, pausable: true },

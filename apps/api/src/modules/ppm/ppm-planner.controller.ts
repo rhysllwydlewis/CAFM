@@ -10,7 +10,6 @@ import {
   PPM_CRITICALITIES,
   PPM_CRITICALITY_LABELS,
   weekStart,
-  WORK_ORDER_FINISHED,
   type PpmAssigneeOption,
   type PpmComplianceGroup,
   type PpmCriticality,
@@ -29,6 +28,7 @@ import { parse } from '../../core/validation';
 import { assetScope } from '../assets/asset-scope';
 import { today as londonToday } from './ppm-records';
 import { compliance, loadVisits, type VisitSchedule } from './ppm-visits';
+import { finishedStatusKeys } from '../work-orders/work-order-workflow';
 
 const memberLabel = { select: { account: { select: { name: true } } } } as const;
 const dayOf = (value: Date) => value.toISOString().slice(0, 10);
@@ -93,6 +93,7 @@ export class PpmPlannerController {
     const tenantId = auth.membership!.tenantId;
     return withTenant(this.db, tenantId, async (tx) => {
       const today = londonToday();
+      const finished = await finishedStatusKeys(tx, tenantId);
       const schedules = await activeSchedules(tx, auth);
       const monday = weekStart(today);
       const week = (await loadVisits(tx, auth, schedules.map(visitSchedule), monday, addDays(monday, 6), today)).filter(
@@ -104,7 +105,7 @@ export class PpmPlannerController {
         tx.workOrder.findMany({
           where: {
             ...scope,
-            status: { notIn: [...WORK_ORDER_FINISHED] },
+            status: { notIn: finished },
             scheduledFor: { lt: new Date(today + 'T00:00:00Z') },
           },
           select: { ppmScheduleAsset: { select: { schedule: { select: { criticality: true } } } } },
@@ -289,13 +290,14 @@ export class PpmPlannerController {
     const tenantId = auth.membership!.tenantId;
     return withTenant(this.db, tenantId, async (tx) => {
       const today = londonToday();
+      const finished = await finishedStatusKeys(tx, tenantId);
       const jobs = await tx.workOrder.findMany({
         where: {
           tenantId,
           type: 'ppm',
           ppmScheduleAssetId: { not: null },
           asset: assetScope(auth),
-          status: { notIn: [...WORK_ORDER_FINISHED] },
+          status: { notIn: finished },
           scheduledFor: { lt: new Date(today + 'T00:00:00Z') },
         },
         include: {

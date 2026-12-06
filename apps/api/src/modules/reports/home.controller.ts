@@ -2,13 +2,14 @@ import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { Temporal } from '@js-temporal/polyfill';
 import { withTenant, type Prisma, type Tx } from '@fmstead/db';
-import { WORK_ORDER_FINISHED, type Feature, type HomeSummary, type Permission } from '@fmstead/shared';
+import { type Feature, type HomeSummary, type Permission } from '@fmstead/shared';
 import type { Access } from '../../core/session';
 import { PermissionGuard, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import { PrismaService } from '../../core/prisma.service';
 import { requestScope } from '../helpdesk/request-scope';
 import { workOrderScope } from '../work-orders/work-order-scope';
 import { dataScope } from '../../core/data-scope';
+import { finishedStatusKeys } from '../work-orders/work-order-workflow';
 
 const LONDON = 'Europe/London';
 const startOfDay = (day: string) => new Date(Temporal.PlainDate.from(day).toZonedDateTime(LONDON).epochMilliseconds);
@@ -37,7 +38,8 @@ export class HomeController {
     const from = today.subtract({ days: 29 }).toString();
     const now = new Date();
     return withTenant(this.db, auth.membership!.tenantId, async (tx): Promise<HomeSummary> => {
-      const open = [workOrderScope(auth), { status: { notIn: [...WORK_ORDER_FINISHED] } }];
+      const finished = await finishedStatusKeys(tx, auth.membership!.tenantId);
+      const open = [workOrderScope(auth), { status: { notIn: finished } }];
       const jobs = seesJobs
         ? await Promise.all([
             tx.workOrder.count({ where: { AND: open } }),

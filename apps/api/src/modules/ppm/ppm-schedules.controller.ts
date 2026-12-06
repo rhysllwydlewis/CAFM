@@ -26,7 +26,6 @@ import {
   PPM_SORTS,
   setScheduleAssetsSchema,
   updatePpmScheduleSchema,
-  WORK_ORDER_FINISHED,
 } from '@fmstead/shared';
 import { audit } from '../../core/audit';
 import {
@@ -44,6 +43,7 @@ import { parse } from '../../core/validation';
 import { assetScope } from '../assets/asset-scope';
 import { getScheduleRecord, listSchedules, today } from './ppm-records';
 import { eligibleAssignee, missingSchedule, staleRecord, withPpmWrite } from './ppm-scope';
+import { finishedStatusKeys } from '../work-orders/work-order-workflow';
 
 const listQuery = z
   .object({
@@ -382,6 +382,7 @@ export class PpmSchedulesController {
       // A schedule put back to work starts from today. Left alone it would raise every visit missed while it was archived.
       const reactivated = !before.active && schedule.active;
       if (timingChanged || reactivated) {
+        const finished = await finishedStatusKeys(tx, tenantId);
         for (const row of rows) {
           // A floating visit waiting to be done is counted on from when it is done, so it stays as it is.
           const waiting =
@@ -389,7 +390,7 @@ export class PpmSchedulesController {
             !row.nextDueOn &&
             !row.nextDueTotal &&
             (await tx.workOrder.count({
-              where: { tenantId, ppmScheduleAssetId: row.id, status: { notIn: [...WORK_ORDER_FINISHED] } },
+              where: { tenantId, ppmScheduleAssetId: row.id, status: { notIn: finished } },
             })) > 0;
           if (waiting) continue;
           const point = await startingPoint(

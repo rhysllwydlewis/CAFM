@@ -5,7 +5,6 @@ import {
   documentProblems,
   documentShortName,
   documentStatus,
-  WORK_ORDER_FINISHED,
   type ContractorDetail,
   type ContractorDocumentType,
   type ContractorDocumentView,
@@ -18,6 +17,7 @@ import {
 import type { AuthContext } from '../../core/session';
 import { workOrderScope } from '../work-orders/work-order-scope';
 import { missingContractor } from './contractor-scope';
+import { finishedStatusKeys } from '../work-orders/work-order-workflow';
 
 const iso = (value: Date | null) => value?.toISOString() ?? null;
 const dayOf = (value: Date) => value.toISOString().slice(0, 10);
@@ -43,9 +43,10 @@ export async function openJobCounts(tx: Tx, auth: AuthContext, ids: string[]): P
   const scope = visibleJobs(auth);
   if (ids.length === 0 || !scope) return new Map();
   const tenantId = auth.membership!.tenantId;
+  const finished = await finishedStatusKeys(tx, tenantId);
   const rows = await tx.workOrder.groupBy({
     by: ['contractorId'],
-    where: { AND: [scope, { tenantId, contractorId: { in: ids }, status: { notIn: [...WORK_ORDER_FINISHED] } }] },
+    where: { AND: [scope, { tenantId, contractorId: { in: ids }, status: { notIn: finished } }] },
     _count: { _all: true },
   });
   return new Map(rows.map((row) => [row.contractorId!, row._count._all]));

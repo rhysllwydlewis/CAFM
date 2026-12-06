@@ -3,7 +3,7 @@ import { scopedLocations, withTenant } from '@fmstead/db';
 import { isBrowserPushEndpoint, resolveEntitlements } from '@fmstead/shared';
 import { register } from '../handlers';
 import { sendEmail } from './email';
-import { slaAlerts } from './work-order-alerts';
+import { finishedStatusKeys, slaAlerts } from './work-order-alerts';
 
 register('notification.deliver', async (raw, ctx) => {
   const { notificationId } = raw as { notificationId: string };
@@ -75,7 +75,7 @@ register('notification.deliver', async (raw, ctx) => {
       const current = notice.eventKey.startsWith('work_order.declined:')
         ? !!job
         : !!job &&
-          slaAlerts(job, new Date()).some(
+          slaAlerts(job, new Date(), await finishedStatusKeys(tx, tenantId)).some(
             (alert) => alert.target === target && alert.level === level && String(alert.due.getTime()) === dueMs,
           );
       if (!current) {

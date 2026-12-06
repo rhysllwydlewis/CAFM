@@ -290,6 +290,7 @@ export default async function WorkOrdersPage({
           <div className="card-b stack g3">
             <WorkOrderCalendar
               items={data.items}
+              workflow={workflow}
               month={month}
               now={now}
               prevHref={monthHref(shiftMonth(month, -1))}
