@@ -166,10 +166,19 @@ describe('contractor portal', () => {
   it('gives nothing to a tenant that has work orders switched off', async () => {
     const f = await fixture();
     try {
-      await f.job(f.sparksCo);
+      const jobId = await f.job(f.sparksCo);
       await f.sparks.get(portal).expect(200);
+      const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(24, 1)]);
+      const photo = (
+        await f.sparks
+          .put(`${portal}/jobs/${jobId}/photos?phase=before`)
+          .attach('file', png, { filename: 'a.png', contentType: 'image/png' })
+          .expect(200)
+      ).body;
+      await f.sparks.get(`${portal}/jobs/${jobId}/photos/${photo.id}`).expect(200);
       await owner.tenantEntitlement.create({ data: { tenantId: f.tenantId, feature: 'work_orders', enabled: false } });
       await f.sparks.get(portal).expect(403);
+      await f.sparks.get(`${portal}/jobs/${jobId}/photos/${photo.id}`).expect(403);
     } finally {
       await f.cleanup();
     }
