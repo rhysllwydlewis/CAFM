@@ -1,7 +1,7 @@
 'use client';
 
 import { Icon } from '@fmstead/ui';
-import { mobileStatusLabel } from '@fmstead/shared';
+import { isEndedState, mobileStatusLabel } from '@fmstead/shared';
 import { FixSla, PriorityBadge, StatusBadge } from '@/app/(app)/app/work-orders/work-order-parts';
 import { syncedText, useJobs } from './use-jobs';
 
@@ -58,7 +58,7 @@ export default function MyJobsPage() {
               {job.location.name}
             </div>
             <div className="row between">
-              <FixSla item={job} now={now} />
+              <FixSla item={job} now={now} finished={isEndedState(workflow, job.status)} />
               <StatusBadge item={{ ...job, statusLabel: mobileStatusLabel(workflow, job.status) }} />
             </div>
           </a>
