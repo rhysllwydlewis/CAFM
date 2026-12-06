@@ -27,4 +27,10 @@ describe('built-in workflows', () => {
       expect(t.permissions).toEqual(['work_orders.edit']);
     expect(moves.find((m) => m.from === 'accepted' && m.to === 'on_site')?.permissions).toContain('work_orders.close');
   });
+
+  it('lets whoever is doing a newly assigned job start it, as a saved workflow leaves it in logged', () => {
+    const moves = builtInWorkflow('work_order').transitions.filter((t) => t.from === 'logged');
+    for (const to of ['accepted', 'on_site'])
+      expect(moves.find((m) => m.to === to)?.permissions).toContain('work_orders.close');
+  });
 });

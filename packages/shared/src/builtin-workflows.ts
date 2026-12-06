@@ -47,6 +47,20 @@ const REQUEST_CATEGORIES: Partial<Record<RequestStatus, BuiltInStateCategory>> =
   rejected: 'cancelled',
 };
 
+/**
+ * The built-in moves, plus the steps of doing the work from "logged". Under a saved workflow, assigning someone leaves
+ * the job where it is, so the person doing the job must be able to start it from there.
+ */
+const WORK_ORDER_TRANSITIONS_WITH_FIELD_START = WORK_ORDER_STATUSES.map(
+  (from) =>
+    [
+      from,
+      from === 'logged'
+        ? [...WORK_ORDER_TRANSITIONS.logged, 'accepted', 'travelling', 'on_site', 'paused']
+        : WORK_ORDER_TRANSITIONS[from],
+    ] as [WorkOrderStatus, readonly WorkOrderStatus[]],
+);
+
 /** Who may make a built-in work order move: supervisors for what follows the work, anyone doing the job otherwise. */
 function workOrderMovePermissions(from: WorkOrderStatus, to: WorkOrderStatus): string[] {
   const supervisor =
@@ -76,8 +90,8 @@ export function builtInWorkflow(entityType: BuiltInWorkflowType): BuiltInWorkflo
         initial: key === 'logged',
         position,
       })),
-      transitions: WORK_ORDER_STATUSES.flatMap((from) =>
-        WORK_ORDER_TRANSITIONS[from].map((to) => ({
+      transitions: [...WORK_ORDER_TRANSITIONS_WITH_FIELD_START].flatMap(([from, targets]) =>
+        targets.map((to) => ({
           from,
           to,
           label: WORK_ORDER_STATUS_LABELS[to],

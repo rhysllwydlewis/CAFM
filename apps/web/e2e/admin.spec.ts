@@ -372,21 +372,23 @@ test('an administrator saves work order statuses and puts an earlier version bac
     const outMove = page.getByRole('row').last();
     await outMove.getByLabel(/^From status/).selectOption({ label: 'New status 11' });
     await outMove.getByLabel(/^To status/).selectOption({ label: 'Paused' });
-    await page.getByLabel('Name of status status_11').fill('Awaiting parts');
+    const added = page.getByLabel(/^Name of status status_/);
+    await expect(added).toHaveCount(1);
+    await added.fill('Awaiting parts');
     await expect(page.getByRole('alert').filter({ hasText: 'problem' })).toHaveCount(0);
 
     await press(page.getByRole('button', { name: 'Save workflow' }));
     await expect(page.getByText('Work orders workflow saved as version 1.')).toBeVisible();
-    expect(await db.workflowState.count({ where: { ...where, key: 'status_11' } })).toBe(1);
+    expect(await db.workflowState.count({ where: { ...where, key: { startsWith: 'status_' } } })).toBe(1);
 
-    await page.getByLabel('Name of status status_11').fill('Waiting for parts');
+    await added.fill('Waiting for parts');
     await press(page.getByRole('button', { name: 'Save workflow' }));
     await expect(page.getByText('Work orders workflow saved as version 2.')).toBeVisible();
 
     await press(page.getByRole('button', { name: 'Version history' }));
     await press(page.getByRole('row', { name: /v1/ }).getByRole('button', { name: 'Put back' }));
     await expect(page.getByText('Put back version 1 as a new version.')).toBeVisible();
-    await expect(page.getByLabel('Name of status status_11')).toHaveValue('Awaiting parts');
+    await expect(added).toHaveValue('Awaiting parts');
     await assertAccessible(page);
   } finally {
     const account = await db.account.findUnique({ where: { email } });

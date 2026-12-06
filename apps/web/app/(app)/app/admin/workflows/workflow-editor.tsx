@@ -55,6 +55,8 @@ export function WorkflowEditor({ initial }: { initial: Initial }) {
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const saved = initial[type].saved;
   const draft = drafts[type];
+  // Built-in statuses keep their meaning for clocks and reports, so only added ones can change what they count as.
+  const builtInKeys = new Set(initial[type].standard.states.map((s) => s.key));
   const label = (key: string) => draft.states.find((s) => s.key === key)?.label ?? key;
 
   const parsed = workflowInput.safeParse(draft);
@@ -77,13 +79,20 @@ export function WorkflowEditor({ initial }: { initial: Initial }) {
   }
 
   function addState() {
-    let n = draft.states.length + 1;
+    // A key never used before, so a removed status's records can't pick up a new status by accident.
+    let n = Date.now() % 1_000_000;
     while (draft.states.some((s) => s.key === `status_${n}`)) n += 1;
     change({
       ...draft,
       states: renumber([
         ...draft.states,
-        { key: `status_${n}`, label: `New status ${n}`, category: 'active', initial: false, position: 0 },
+        {
+          key: `status_${n}`,
+          label: `New status ${draft.states.length + 1}`,
+          category: 'active',
+          initial: false,
+          position: 0,
+        },
       ]),
     });
   }
@@ -183,6 +192,7 @@ export function WorkflowEditor({ initial }: { initial: Initial }) {
               key={t}
               type="button"
               aria-pressed={t === type}
+              disabled={busy}
               variant={t === type ? 'primary' : undefined}
               onClick={() => {
                 setType(t);
@@ -260,6 +270,7 @@ export function WorkflowEditor({ initial }: { initial: Initial }) {
                     <select
                       className={styles.control}
                       aria-label={`${s.label} counts as`}
+                      disabled={builtInKeys.has(s.key)}
                       value={s.category}
                       onChange={(e) =>
                         change({
