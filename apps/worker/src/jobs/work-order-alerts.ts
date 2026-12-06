@@ -1,6 +1,6 @@
 import type { Queue } from 'bullmq';
 import { hasAllLocationAccess, withTenant, type PrismaClient, type Tx } from '@fmstead/db';
-import { resolveEntitlements, WORK_ORDER_FINISHED } from '@fmstead/shared';
+import { resolveEntitlements, WORK_ORDER_FINISHED, WORK_ORDER_STATUS_LABELS } from '@fmstead/shared';
 import { register } from '../handlers';
 import type { JobData } from '../index';
 
@@ -70,7 +70,11 @@ export async function finishedStatusKeys(tx: Tx, tenantId: string): Promise<stri
     where: { tenantId, category: { in: ['done', 'cancelled'] }, workflow: { entityType: 'work_order' } },
     select: { key: true },
   });
-  return [...WORK_ORDER_FINISHED, ...added.map((state) => state.key)];
+  // Built-in keys keep their own meaning whatever category the workflow gives them, as in the API.
+  return [
+    ...WORK_ORDER_FINISHED,
+    ...added.map((state) => state.key).filter((key) => !(key in WORK_ORDER_STATUS_LABELS)),
+  ];
 }
 
 async function alertBatch(tx: Tx, tenantId: string, now: Date, after?: string) {

@@ -171,7 +171,10 @@ describe('contractor statuses follow the saved workflow', () => {
       expect(seen.jobs[0]).toMatchObject({ status: 'finished', statusLabel: 'Finished', tab: 'completed', moves: [] });
       const entries = await owner.workOrderEntry.findMany({ where: { workOrderId: id, kind: 'status' } });
       expect(entries.map(({ body }) => body)).toContain('Finished · All done');
-      const events = await owner.auditEvent.findMany({ where: { entityId: id, action: 'work_order.status' } });
+      const events = await owner.auditEvent.findMany({
+        where: { entityId: id, action: 'work_order.status' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
       expect(events.at(-1)?.changes).toMatchObject({ via: 'contractor_portal', after: { status: 'finished' } });
     } finally {
       await f.cleanup();
