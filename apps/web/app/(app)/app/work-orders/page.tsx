@@ -313,6 +313,7 @@ export default async function WorkOrdersPage({
             group={group}
             permissions={user.permissions}
             statusLabels={workflow?.labels}
+            statusOptions={workflow ? statusOptions : undefined}
           />
         )}
         {!board && !calendar && (data.nextCursor || params.has('cursor')) && (

@@ -258,15 +258,26 @@ export const bulkWorkOrderSchema = z
       .object({
         action: z.literal('status'),
         items: bulkItems,
-        status: z.enum(WORK_ORDER_STATUSES),
+        // A built-in status or a state the organisation's workflow added; the API checks it for each job.
+        status: z
+          .string()
+          .trim()
+          .min(1)
+          .max(40)
+          .regex(/^[a-z][a-z0-9_]*$/),
         pauseReason: z.enum(WORK_ORDER_PAUSE_REASONS).optional(),
+        note: shortText(1200).optional(),
       })
       .strict(),
     z.object({ action: z.literal('assign'), items: bulkItems, assigneeId: uuid.nullable() }).strict(),
     z.object({ action: z.literal('priority'), items: bulkItems, impact: level, urgency: level }).strict(),
   ])
   .refine(
-    (change) => change.action !== 'status' || (change.status === 'paused') === (change.pauseReason !== undefined),
+    (change) =>
+      change.action !== 'status' ||
+      (change.status === 'paused'
+        ? change.pauseReason !== undefined
+        : change.pauseReason === undefined || !(WORK_ORDER_STATUSES as readonly string[]).includes(change.status)),
     {
       message: 'Choose why the jobs are paused.',
       path: ['pauseReason'],

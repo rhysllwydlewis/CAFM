@@ -256,3 +256,63 @@ it('lists jobs by the organisation’s own statuses: filter, open, unassigned an
     await other.cleanup();
   }
 });
+
+it('changes several jobs at once to the organisation’s own states, and keeps another organisation out', async () => {
+  const a = await createTestTenant(db, 'professional');
+  const b = await createTestTenant(db, 'professional');
+  try {
+    const bossA = await createTestAccount(db, [a.tenant.id], undefined, 'super_user');
+    const bossB = await createTestAccount(db, [b.tenant.id], undefined, 'super_user');
+    const agentA = (await signIn(app, bossA.email, bossA.password)).agent;
+    const agentB = (await signIn(app, bossB.email, bossB.password)).agent;
+    await agentA.put('/api/config/workflows/work_order').send(workflow).expect(200);
+    const site = (await agentA.post('/api/locations').send({ code: 'MAIN', name: 'Main', kind: 'site' }).expect(201))
+      .body;
+    const raise = async (agent: typeof agentA) => {
+      return (
+        await agent
+          .post('/api/work-orders')
+          .send({
+            submissionId: randomUUID(),
+            title: 'Fix door',
+            description: 'Door sticks.',
+            locationId: site.id,
+            impact: 2,
+            urgency: 2,
+          })
+          .expect(201)
+      ).body;
+    };
+    const one = await raise(agentA);
+    const two = await raise(agentA);
+    const items = [one, two].map(({ id, version }) => ({ id, version }));
+    const result = (
+      await agentA.post('/api/work-orders/bulk').send({ action: 'status', status: 'checking', items }).expect(201)
+    ).body;
+    expect(result.succeeded).toBe(2);
+    expect((await agentA.get('/api/work-orders/' + one.id).expect(200)).body.status).toBe('checking');
+    // A state the workflow has no move to is reported for each job, not applied.
+    const refused = (
+      await agentA
+        .post('/api/work-orders/bulk')
+        .send({
+          action: 'status',
+          status: 'dropped',
+          items: result.results.map(({ id, version }: { id: string; version: number }) => ({ id, version })),
+        })
+        .expect(201)
+    ).body;
+    expect(refused.failed).toBe(2);
+    // An unknown state key is refused per job, and a malformed one is refused outright.
+    await agentA.post('/api/work-orders/bulk').send({ action: 'status', status: 'Not A Key', items }).expect(400);
+    // Another organisation cannot change these jobs, whatever state it names.
+    const other = (
+      await agentB.post('/api/work-orders/bulk').send({ action: 'status', status: 'checking', items }).expect(201)
+    ).body;
+    expect(other.succeeded).toBe(0);
+    expect(other.results.every((row: { status?: number }) => row.status === 404)).toBe(true);
+  } finally {
+    await a.cleanup();
+    await b.cleanup();
+  }
+});

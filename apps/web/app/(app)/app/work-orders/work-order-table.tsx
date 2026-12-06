@@ -38,6 +38,7 @@ export function WorkOrderTable({
   group,
   permissions = [],
   statusLabels,
+  statusOptions,
 }: {
   items: WorkOrderSummary[];
   now: number;
@@ -48,6 +49,8 @@ export function WorkOrderTable({
   permissions?: readonly string[];
   /** The names the organisation's workflow gives its statuses. */
   statusLabels?: Record<string, string> | null;
+  /** The states to offer in a bulk status change; the built-in ones when absent. */
+  statusOptions?: { key: string; label: string }[];
 }) {
   const clock = useClock(now);
   const GROUP_LABELS = groupLabels(usePriorityName(), statusLabels);
@@ -80,6 +83,7 @@ export function WorkOrderTable({
         <WorkOrderBulkBar
           selected={selected}
           permissions={permissions}
+          statuses={statusOptions}
           onDone={(changed) => setTicked((current) => new Set([...current].filter((id) => !changed.includes(id))))}
         />
       )}
