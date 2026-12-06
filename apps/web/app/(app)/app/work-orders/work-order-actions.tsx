@@ -10,7 +10,6 @@ import {
   WORK_ORDER_REASSIGNABLE,
   SLA_PAUSING_REASONS,
   WORK_ORDER_UNASSIGNABLE,
-  WORK_ORDER_STATUS_LABELS,
   type WorkOrderPauseReason,
   type WorkOrderRecord,
   type WorkOrderStatus,
@@ -72,7 +71,7 @@ export function WorkOrderActions({
 
   return (
     <div className="stack g4">
-      {record.nextStatuses.length > 0 && (
+      {record.moves.length > 0 && (
         <form
           className="stack g3"
           onSubmit={(event) =>
@@ -96,9 +95,9 @@ export function WorkOrderActions({
               onChange={(event) => setStatus(event.target.value as WorkOrderStatus | '')}
             >
               <option value="">Choose a status</option>
-              {record.nextStatuses.map((next) => (
-                <option key={next} value={next}>
-                  {WORK_ORDER_STATUS_LABELS[next]}
+              {record.moves.map((move) => (
+                <option key={move.status} value={move.status}>
+                  {move.label}
                 </option>
               ))}
             </select>

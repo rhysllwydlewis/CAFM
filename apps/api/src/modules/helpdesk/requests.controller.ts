@@ -63,6 +63,7 @@ import {
   requestBehaviourOf,
   requestMoves,
   requestStatusLabel,
+  bulkRequestStatuses,
 } from './request-workflow';
 import {
   missingRequest,
@@ -258,7 +259,7 @@ export class RequestsController {
     const { locationId } = parse(listRequestsSchema, query);
     const scope = requestScope(auth, false);
     return withTenant(this.db, auth.membership!.tenantId, async (tx) => {
-      const [categories, location] = await Promise.all([
+      const [categories, location, workflow] = await Promise.all([
         tx.requestType.findMany({
           where: { requests: { some: scope } },
           select: { category: true },
@@ -268,8 +269,13 @@ export class RequestsController {
         locationId
           ? tx.location.findFirst({ where: { ...locationScope(auth), id: locationId }, select: reportLocationSelect })
           : null,
+        loadRequestWorkflow(tx, auth.membership!.tenantId),
       ]);
-      return { categories: categories.map(({ category }) => category), location };
+      return {
+        categories: categories.map(({ category }) => category),
+        location,
+        statuses: bulkRequestStatuses(workflow),
+      };
     });
   }
 
