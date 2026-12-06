@@ -608,6 +608,7 @@ export class WorkOrdersController {
         },
         req.ip,
       );
+      await runAutomation(tx, { tenantId, entityType: 'work_order', entityId: id, trigger: 'updated' });
       return workOrderSummary(next);
     });
   }

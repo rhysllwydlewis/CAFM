@@ -16,6 +16,7 @@ export { seedDocuments } from './seed-documents';
 export { announceContractorChanges, evaluateContractors, type ContractorStatusChange } from './contractor-compliance';
 export { nextNumber } from './numbering';
 export { eligibleTechnician, JOB_LICENCES } from './eligibility';
+export { runAutomation } from './automation-run';
 export { generateComplianceJobs, type ComplianceGenerateResult } from './compliance-generator';
 export {
   generatePpm,

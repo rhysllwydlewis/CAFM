@@ -1,5 +1,5 @@
 import type { Queue } from 'bullmq';
-import { hasAllLocationAccess, withTenant, type PrismaClient, type Tx } from '@fmstead/db';
+import { hasAllLocationAccess, runAutomation, withTenant, type PrismaClient, type Tx } from '@fmstead/db';
 import { resolveEntitlements, WORK_ORDER_FINISHED, WORK_ORDER_STATUS_LABELS } from '@fmstead/shared';
 import { register } from '../handlers';
 import type { JobData } from '../index';
@@ -181,6 +181,10 @@ async function alertBatch(tx: Tx, tenantId: string, now: Date, after?: string) {
         await tx.outboxMessage.createMany({
           data: created.map(({ id }) => ({ tenantId, topic: 'notification.deliver', payload: { notificationId: id } })),
         });
+      // A newly missed target starts the organisation's "SLA breached" rules. The alert's stable key means
+      // only the first scan that sees it creates notifications, so the rules run once per missed target.
+      if (alert.level === 'breach' && created.length)
+        await runAutomation(tx, { tenantId, entityType: 'work_order', entityId: job.id, trigger: 'sla_breached' });
     }
   }
   return jobs;

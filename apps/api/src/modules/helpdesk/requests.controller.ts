@@ -606,6 +606,14 @@ export class RequestsController {
           entityId: next.id,
           trigger: 'status_changed',
         });
+      } else {
+        // A change that isn't a status move (assignee, classification or priority) starts the "updated" rules.
+        await runAutomation(tx, {
+          tenantId: next.tenantId,
+          entityType: 'request',
+          entityId: next.id,
+          trigger: 'updated',
+        });
       }
       return requestSummary(next);
     });
