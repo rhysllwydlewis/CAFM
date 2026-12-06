@@ -11,6 +11,7 @@ export function AdminMenu({
   canReadPeople,
   canReadAudit,
   canImport,
+  canManageRetention,
 }: {
   canManageSettings: boolean;
   canManagePeople: boolean;
@@ -18,6 +19,7 @@ export function AdminMenu({
   canReadPeople: boolean;
   canReadAudit: boolean;
   canImport: boolean;
+  canManageRetention: boolean;
 }) {
   const path = usePathname();
   const items = [
@@ -33,6 +35,7 @@ export function AdminMenu({
     canManageSettings && { href: '/app/admin/service-levels', label: 'Service levels' },
     canManageSettings && { href: '/app/admin/calendars', label: 'Business calendars' },
     canManageSettings && { href: '/app/admin/security', label: 'Security and sign-in' },
+    canManageRetention && { href: '/app/admin/retention', label: 'Data and retention' },
     canImport && { href: '/app/admin/import', label: 'Import and export' },
     canManageSettings && { href: '/app/admin/config-history', label: 'Configuration history' },
     canReadAudit && { href: '/app/admin/audit', label: 'Audit log' },

@@ -13,6 +13,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     !can(user, 'people.manage') &&
     !can(user, 'people.read') &&
     !can(user, 'audit.read') &&
+    !can(user, 'retention.manage') &&
     importable(user).length === 0 &&
     exportable(user).length === 0
   )
@@ -32,6 +33,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           canReadRoles={can(user, 'roles.read')}
           canReadPeople={can(user, 'people.read')}
           canReadAudit={can(user, 'audit.read')}
+          canManageRetention={can(user, 'retention.manage')}
           canImport={importable(user).length + exportable(user).length > 0}
         />
         <div className="stack g4">{children}</div>
