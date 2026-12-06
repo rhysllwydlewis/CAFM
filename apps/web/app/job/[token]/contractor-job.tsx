@@ -27,6 +27,12 @@ const STEP_LABELS: Record<string, string> = {
   completed: 'Job complete',
 };
 
+/** The organisation's own name for a move, or the short built-in wording while it is still the default name. */
+function stepLabel(move: { status: string; label: string }) {
+  const builtIn = WORK_ORDER_STATUS_LABELS[move.status as WorkOrderStatus];
+  return move.label === builtIn ? (STEP_LABELS[move.status] ?? move.label) : move.label;
+}
+
 /** One checklist step the contractor can answer from the link. */
 function Step({
   item,
@@ -154,7 +160,7 @@ function Step({
 /** The contractor's page: the job, what they can do next, and the notes so far. */
 export function ContractorJobView({ token, initial }: { token: string; initial: ContractorJob }) {
   const [job, setJob] = useState(initial);
-  const [status, setStatus] = useState<WorkOrderStatus | ''>('');
+  const [status, setStatus] = useState('');
   const [reason, setReason] = useState<WorkOrderPauseReason | ''>('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -201,7 +207,7 @@ export function ContractorJobView({ token, initial }: { token: string; initial: 
         <div className="row wrap g2">
           <span className="ref">{job.number}</span>
           <span className="badge primary">
-            {WORK_ORDER_STATUS_LABELS[job.status]}
+            {job.statusLabel}
             {job.pauseReason ? ' · ' + WORK_ORDER_PAUSE_LABELS[job.pauseReason] : ''}
           </span>
           <span className={'badge ' + (job.priority === 1 ? 'danger' : job.priority === 2 ? 'warning' : '')}>
@@ -301,12 +307,12 @@ export function ContractorJobView({ token, initial }: { token: string; initial: 
               className={styles.control}
               value={status}
               required
-              onChange={(event) => setStatus(event.target.value as WorkOrderStatus | '')}
+              onChange={(event) => setStatus(event.target.value)}
             >
               <option value="">Choose a step</option>
-              {job.nextStatuses.map((next) => (
-                <option key={next} value={next}>
-                  {STEP_LABELS[next] ?? WORK_ORDER_STATUS_LABELS[next]}
+              {job.moves.map((move) => (
+                <option key={move.status} value={move.status}>
+                  {stepLabel(move)}
                 </option>
               ))}
             </select>

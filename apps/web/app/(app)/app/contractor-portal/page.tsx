@@ -5,6 +5,8 @@ import {
   rateText,
   PORTAL_JOB_TABS,
   PORTAL_JOB_TAB_LABELS,
+  WORK_ORDER_STATUS_LABELS,
+  type WorkOrderStatus,
   type PortalJobTab,
   type PortalJob,
 } from '@fmstead/shared';
@@ -212,6 +214,9 @@ function JobRow({ job, priority, now }: { job: PortalJob; priority: string; now:
       <td>
         <span className="medium">{job.title}</span>
         {job.nteMinor !== null && <div className="sm muted">NTE {rateText(job.nteMinor, job.currency)}</div>}
+        {job.statusLabel !== WORK_ORDER_STATUS_LABELS[job.status as WorkOrderStatus] && (
+          <div className="sm muted">{job.statusLabel}</div>
+        )}
         {job.pauseReason && <div className="sm muted">Paused</div>}
       </td>
       <td>
@@ -224,7 +229,7 @@ function JobRow({ job, priority, now }: { job: PortalJob; priority: string; now:
       </td>
       <td>{until ? <span className={until.late ? styles.past : undefined}>{until.text}</span> : '—'}</td>
       <td>
-        <JobActions id={job.id} number={job.number} canRespond={job.canRespond} nextStatuses={job.nextStatuses} />
+        <JobActions id={job.id} number={job.number} canRespond={job.canRespond} moves={job.moves} />
         {(job.tab === 'accepted' || job.tab === 'awaiting') && <JobPhotos id={job.id} number={job.number} />}
       </td>
     </tr>

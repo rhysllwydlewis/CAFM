@@ -1,5 +1,10 @@
 import type { Tx } from '@fmstead/db';
-import { WORK_ORDER_STATUS_LABELS, workOrderNextStatuses, type WorkOrderStatus } from '@fmstead/shared';
+import {
+  WORK_ORDER_FIELD_STATUSES,
+  WORK_ORDER_STATUS_LABELS,
+  workOrderNextStatuses,
+  type WorkOrderStatus,
+} from '@fmstead/shared';
 import type { StateCategory } from '@fmstead/config-engine';
 
 /** One move a person can make from the job's current state. */
@@ -85,6 +90,21 @@ export function workOrderMoves(
     .filter((t) => t.from === current)
     .filter((t) => (t.permissions.length > 0 ? t.permissions.some((key) => permissions.has(key)) : field))
     .map((t) => ({ status: t.to, label: t.label, requireReason: t.requireReason, requiredFields: t.requiredFields }));
+}
+
+/**
+ * The moves someone doing the job (a contractor, with only the permission to close jobs) may make: the steps of
+ * doing the work. A move to a state the organisation added counts by that state's category, so an added "on site"
+ * state is a step and an added "verified" state is not.
+ */
+export function fieldMoves(
+  workflow: WorkOrderWorkflow | null,
+  current: string,
+  permissions: ReadonlySet<string>,
+): WorkOrderMove[] {
+  return workOrderMoves(workflow, current, permissions).filter((m) =>
+    WORK_ORDER_FIELD_STATUSES.includes(behaviourOf(workflow, m.status)),
+  );
 }
 
 /** The state a new job starts in under the saved workflow. */

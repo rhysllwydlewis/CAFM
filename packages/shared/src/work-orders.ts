@@ -323,9 +323,17 @@ export const assignContractorSchema = z
     path: ['contractorId'],
   });
 export const withdrawContractorSchema = z.object({ version }).strict();
+/** Built-in statuses that are never a contractor's step: they belong to staff. */
+const NOT_CONTRACTOR_STEPS: readonly WorkOrderStatus[] = ['logged', 'assigned', 'verified', 'closed', 'cancelled'];
 export const contractorStatusSchema = z
   .object({
-    status: z.enum(FIELD_STATUSES),
+    // A built-in step, or the key of a state the organisation added to its workflow (the API checks it is a move).
+    status: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .refine((key) => !NOT_CONTRACTOR_STEPS.includes(key as WorkOrderStatus), 'That step is for staff.'),
     pauseReason: z.enum(WORK_ORDER_PAUSE_REASONS).optional(),
     note: shortText(1200).optional(),
   })
@@ -351,7 +359,9 @@ export type ContractorJob = {
   number: string;
   title: string;
   description: string;
-  status: WorkOrderStatus;
+  /** The status key: a built-in one, or one the organisation added. */
+  status: string;
+  statusLabel: string;
   pauseReason: WorkOrderPauseReason | null;
   priority: number;
   location: { name: string; code: string; address: string | null };
@@ -359,7 +369,9 @@ export type ContractorJob = {
   attendDueAt: string | null;
   fixDueAt: string | null;
   expiresAt: string;
-  nextStatuses: WorkOrderStatus[];
+  nextStatuses: string[];
+  /** The same moves with the names the organisation gave them. */
+  moves: { status: string; label: string; requireReason: boolean }[];
   notes: { id: string; author: string; body: string; createdAt: string }[];
   checklists: Checklist[];
 };

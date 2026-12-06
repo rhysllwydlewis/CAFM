@@ -28,9 +28,7 @@ import {
   localDate,
   portalJobTab,
   PORTAL_JOB_TABS,
-  WORK_ORDER_FIELD_STATUSES,
   WORK_ORDER_UNASSIGNABLE,
-  workOrderNextStatuses,
   type PortalJob,
   type ContractorDocumentType,
   type PortalOverview,
@@ -55,11 +53,20 @@ import { scorecards } from '../contractors/contractor-scorecard';
 import { syncRequest } from './request-sync';
 import { assertChecklistsAllow } from './work-order-checklists';
 import { statusChange, statusEntryBody } from './work-order-records';
+import {
+  addedStatusKeys,
+  behaviourOf,
+  fieldMoves,
+  initialWorkOrderState,
+  loadWorkOrderWorkflow,
+  workOrderStatusLabel,
+  type WorkOrderWorkflow,
+} from './work-order-workflow';
 import { readPhotos } from './work-order-evidence.controller';
 import { withWorkOrderWrite } from './work-order-scope';
 
 /** What a contractor's own account may do to a job: the steps of doing it. */
-const PORTAL_PERMISSIONS = ['work_orders.close'];
+const PORTAL_PERMISSIONS_SET: ReadonlySet<string> = new Set(['work_orders.close']);
 const CLOSED: readonly WorkOrderStatus[] = ['closed', 'cancelled'];
 /** Jobs still to do are never cut short; of the finished ones, the most recent are listed and all of them are counted. */
 const ACTIVE_STATUSES: readonly WorkOrderStatus[] = ['assigned', 'accepted', 'travelling', 'on_site', 'paused'];
@@ -113,9 +120,12 @@ async function sitesFor(tx: Tx, tenantId: string, rows: JobRow[]): Promise<Map<s
   return sites;
 }
 
-function portalJob(job: JobRow, site: SiteInfo | undefined): PortalJob | null {
-  const status = job.status as WorkOrderStatus;
-  const tab = portalJobTab(status);
+function portalJob(job: JobRow, site: SiteInfo | undefined, workflow: WorkOrderWorkflow | null): PortalJob | null {
+  const status = job.status;
+  // A state the organisation added sits on the tab of the built-in status its category matches.
+  const behaves = behaviourOf(workflow, status);
+  const tab = portalJobTab(behaves);
+  const moves = fieldMoves(workflow, status, PORTAL_PERMISSIONS_SET);
   if (!tab) return null;
   // A job in a room, floor or building is at a site, so the contractor is told which, and where in it. Access notes are
   // kept on either, so both are shown.
@@ -128,6 +138,7 @@ function portalJob(job: JobRow, site: SiteInfo | undefined): PortalJob | null {
     number: job.number,
     title: job.title,
     status,
+    statusLabel: workOrderStatusLabel(workflow, status),
     pauseReason: job.pauseReason as WorkOrderPauseReason | null,
     tab,
     priority: job.priority,
@@ -138,10 +149,10 @@ function portalJob(job: JobRow, site: SiteInfo | undefined): PortalJob | null {
     currency: job.currency,
     respondBy: job.responseDueAt?.toISOString() ?? null,
     fixBy: job.fixDueAt?.toISOString() ?? null,
-    nextStatuses: workOrderNextStatuses(status, PORTAL_PERMISSIONS).filter((next) =>
-      WORK_ORDER_FIELD_STATUSES.includes(next),
-    ),
-    canRespond: status === 'assigned',
+    nextStatuses: moves.map((m) => m.status),
+    moves: moves.map((m) => ({ status: m.status, label: m.label, requireReason: m.requireReason })),
+    // Answering is accepting, so a workflow with no move from assigned to accepted leaves nothing to answer with.
+    canRespond: status === 'assigned' && moves.some((m) => m.status === 'accepted'),
   };
 }
 
@@ -183,27 +194,33 @@ export class ContractorPortalController {
       const company = await myCompany(tx, auth);
       const include = { location: { select: { name: true, restrictedAccess: true } } };
       const mine = { tenantId, contractorId: company.id };
+      const flow = await loadWorkOrderWorkflow(tx, tenantId);
+      // States the organisation added are listed with the built-in ones their category matches.
+      const activeKeys = [...ACTIVE_STATUSES, ...addedStatusKeys(flow, ['active', 'paused'])];
+      const finishedKeys = [...FINISHED_STATUSES, ...addedStatusKeys(flow, ['done'])];
       const active = await tx.workOrder.findMany({
-        where: { ...mine, status: { in: [...ACTIVE_STATUSES] } },
+        where: { ...mine, status: { in: activeKeys } },
         include,
         orderBy: [{ priority: 'asc' }, { fixDueAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
       });
       const finished = await tx.workOrder.findMany({
-        where: { ...mine, status: { in: [...FINISHED_STATUSES] } },
+        where: { ...mine, status: { in: finishedKeys } },
         include,
         orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
         take: FINISHED_LISTED,
       });
-      const finishedCount = await tx.workOrder.count({ where: { ...mine, status: { in: [...FINISHED_STATUSES] } } });
+      const finishedCount = await tx.workOrder.count({ where: { ...mine, status: { in: finishedKeys } } });
       const listed = [...active, ...finished];
       const sites = await sitesFor(tx, tenantId, listed);
       const jobs = listed
-        .map((job) => portalJob(job, sites.get(job.locationId)))
+        .map((job) => portalJob(job, sites.get(job.locationId), flow))
         .filter((job): job is PortalJob => job !== null);
       const counts = Object.fromEntries(PORTAL_JOB_TABS.map((tab) => [tab, 0])) as PortalOverview['counts'];
       for (const job of jobs) counts[job.tab] += 1;
       counts.completed = finishedCount;
-      counts.inProgress = jobs.filter((job) => job.status === 'travelling' || job.status === 'on_site').length;
+      counts.inProgress = jobs.filter((job) =>
+        ['travelling', 'on_site'].includes(behaviourOf(flow, job.status)),
+      ).length;
       const today = localDate(new Date(), PPM_TIME_ZONE);
       const everything = await tx.contractorDocument.findMany({
         where: { tenantId, contractorId: company.id },
@@ -393,8 +410,8 @@ export class ContractorPortalController {
       const { tenantId, id: memberId } = auth.membership!;
       const company = await myCompany(tx, auth);
       const job = await myJob(tx, auth, company.id, id);
-      const current = job.status as WorkOrderStatus;
-      if (!WORK_ORDER_UNASSIGNABLE.includes(current)) {
+      const flow = await loadWorkOrderWorkflow(tx, tenantId);
+      if (!WORK_ORDER_UNASSIGNABLE.includes(behaviourOf(flow, job.status))) {
         throw new UnprocessableEntityException('This job has been started, so it can’t be declined. Ask the team.');
       }
       const now = new Date();
@@ -404,7 +421,12 @@ export class ContractorPortalController {
       });
       await tx.workOrder.update({
         where: { id },
-        data: { status: 'logged', contractorId: null, version: { increment: 1 } },
+        data: {
+          // Back to the queue: the state a new job starts in under the saved workflow, or logged without one.
+          status: (flow && (await initialWorkOrderState(tx, tenantId))) || 'logged',
+          contractorId: null,
+          version: { increment: 1 },
+        },
       });
       await tx.workOrderEntry.create({
         data: {
@@ -434,26 +456,33 @@ export class ContractorPortalController {
   private move(
     req: Request,
     id: string,
-    input: { status: WorkOrderStatus; pauseReason?: WorkOrderPauseReason; note?: string },
+    input: { status: string; pauseReason?: WorkOrderPauseReason; note?: string },
     onlyNew: boolean,
   ) {
     return withWorkOrderWrite(this.db, req.auth!, 'work_orders.close', async (tx, auth) => {
       const { tenantId, id: memberId } = auth.membership!;
       const company = await myCompany(tx, auth);
       const job = await myJob(tx, auth, company.id, id);
-      const current = job.status as WorkOrderStatus;
-      if (CLOSED.includes(current) || (onlyNew && current !== 'assigned')) {
+      const current = job.status;
+      const flow = await loadWorkOrderWorkflow(tx, tenantId);
+      const from = behaviourOf(flow, current);
+      if (CLOSED.includes(from) || (onlyNew && current !== 'assigned')) {
         throw new UnprocessableEntityException('That status change is unavailable.');
       }
-      if (!workOrderNextStatuses(current, PORTAL_PERMISSIONS).includes(input.status)) {
-        throw new UnprocessableEntityException('That status change is unavailable.');
+      const move = fieldMoves(flow, current, PORTAL_PERMISSIONS_SET).find((m) => m.status === input.status);
+      if (!move) throw new UnprocessableEntityException('That status change is unavailable.');
+      if (move.requireReason && !input.note) {
+        throw new UnprocessableEntityException({ code: 'reason_required', message: 'Add a note saying why.' });
       }
-      await assertChecklistsAllow(tx, tenantId, id, current, input.status);
+      // A state the organisation added behaves as the built-in status its category matches, as for staff.
+      const to = input.status;
+      const effective = behaviourOf(flow, to);
+      await assertChecklistsAllow(tx, tenantId, id, from, effective);
       const now = new Date();
-      const { reopened, data, clockNote } = await statusChange(tx, job, current, input.status, input.pauseReason, now);
+      const { reopened, data, clockNote } = await statusChange(tx, job, from, effective, input.pauseReason, now);
       const next = await tx.workOrder.update({
         where: { id },
-        data: { ...data, version: { increment: 1 } },
+        data: { ...data, status: to, version: { increment: 1 } },
         include: { location: { select: { name: true, restrictedAccess: true } } },
       });
       await tx.workOrderEntry.create({
@@ -462,7 +491,7 @@ export class ContractorPortalController {
           workOrderId: id,
           authorId: memberId,
           kind: 'status',
-          body: statusEntryBody(input.status, input.pauseReason, input.note, clockNote),
+          body: statusEntryBody(workOrderStatusLabel(flow, to), input.pauseReason, input.note, clockNote),
         },
       });
       await audit(
@@ -474,7 +503,7 @@ export class ContractorPortalController {
           entityId: id,
           changes: {
             before: { status: current },
-            after: { status: input.status },
+            after: { status: to },
             sla: clockNote,
             via: 'contractor_portal',
             contractor: company.name,
@@ -482,13 +511,13 @@ export class ContractorPortalController {
         },
         req.ip,
       );
-      if (next.ppmScheduleAssetId && input.status === 'completed') {
+      if (next.ppmScheduleAssetId && effective === 'completed') {
         await recordPpmDone(tx, tenantId, next.ppmScheduleAssetId, localDate(now, PPM_TIME_ZONE));
       }
-      if (next.requestId && (input.status === 'completed' || reopened)) {
+      if (next.requestId && (effective === 'completed' || reopened)) {
         await syncRequest(tx, tenantId, next.requestId, null);
       }
-      return portalJob(next, (await sitesFor(tx, tenantId, [next])).get(next.locationId));
+      return portalJob(next, (await sitesFor(tx, tenantId, [next])).get(next.locationId), flow);
     });
   }
 }

@@ -25,7 +25,9 @@ export interface PortalJob {
   id: string;
   number: string;
   title: string;
-  status: WorkOrderStatus;
+  /** The status key: a built-in one, or one the organisation added. */
+  status: string;
+  statusLabel: string;
   pauseReason: WorkOrderPauseReason | null;
   tab: PortalJobTab;
   priority: number;
@@ -40,7 +42,9 @@ export interface PortalJob {
   respondBy: string | null;
   fixBy: string | null;
   /** The moves the contractor may make from here. */
-  nextStatuses: WorkOrderStatus[];
+  nextStatuses: string[];
+  /** The same moves with the names the organisation gave them. */
+  moves: { status: string; label: string; requireReason: boolean }[];
   canRespond: boolean;
 }
 

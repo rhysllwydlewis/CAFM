@@ -64,6 +64,10 @@ A person with the contractor role who is listed under a company (see People) see
 - **Working for** (top of **My jobs**, shown only to someone with more than one organisation): one button per organisation, the current one marked. Choosing another renews the session for that organisation (the same call as the sign-in picker) and opens its start page. People with a single organisation see no row.
 - Not built yet: invoices (they need purchase orders, P2B-04).
 
+## Statuses and your workflow
+
+When an administrator has saved a work order workflow, contractors see your status names and moves, in the portal and on the emailed link. They are offered only the steps of doing the work (accepting, starting, pausing, finishing) that your workflow allows from the job's current state and that need no more than the permission to close jobs, so sign-off and cancelling stay with staff. A move can ask for a note. A state you added counts by its category: an active state sits on the Accepted tab, a paused one on Awaiting info and a done one on Completed. A job a contractor declines, or staff take back, returns to the workflow's starting state. A job sitting in an open state you added while with a contractor does not show in the portal until it moves on.
+
 ## Requests for quotes
 
 Ask several approved contractors to price a piece of work, compare what comes back and award it to one. Managers (`rfq.manage`) raise a request: a title, what is wanted, an optional work order and closing time, and the companies to ask (up to 10; only approved companies). A request starts as a draft. **Open** it and the companies see it in their portal.
