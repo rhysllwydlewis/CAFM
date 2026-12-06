@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Workflows screen in Administration: change the statuses and moves for work orders and requests (names, order, what each counts as, who can make a move, reasons), see problems before saving, and put an earlier version back.
 - Administration has a Configuration history page: see every change to your fields, workflows, reference numbers, asset classes and request settings, compare each version with the one before, roll an earlier version back, and download or import a configuration file with a preview of what would change.
 - The work order list, board and phone app no longer show a fix-target countdown for a job in a done or cancelled state you added to your workflow.
 - Reports, the home page figures, planned maintenance counts, contractor open-job counts and SLA alerts follow your work order workflow: a done or cancelled state you added no longer counts a job as open or sends it late alerts, and the job page's SLA panel treats it as finished.
