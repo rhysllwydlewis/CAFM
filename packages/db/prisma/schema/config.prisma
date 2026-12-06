@@ -150,3 +150,61 @@ model AutomationRun {
   @@index([tenantId, ruleId, entityId, createdAt])
   @@map("automation_run")
 }
+
+/// An approval flow: ordered stages with approvers (membership ids), a mode and an optional spend threshold.
+/// Stages are validated JSON (config-engine). Tenant-owned (RLS).
+model ApprovalFlow {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  tenantId    String            @map("tenant_id") @db.Uuid
+  name        String
+  stages      Json              @default("[]")
+  enabled     Boolean           @default(true)
+  version     Int               @default(1)
+  createdById String?           @map("created_by_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant      Tenant            @relation(fields: [tenantId], references: [id])
+  requests    ApprovalRequest[]
+
+  @@unique([tenantId, id])
+  @@map("approval_flow")
+}
+
+/// One record sent for approval. `flow` is a copy of the flow's stages when it started, so later edits don't
+/// change an approval in progress. `state` holds the stage reached and every decision. Money is integer minor units.
+model ApprovalRequest {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  tenantId      String       @map("tenant_id") @db.Uuid
+  flowId        String       @map("flow_id") @db.Uuid
+  entityType    String       @map("entity_type")
+  entityId      String       @map("entity_id")
+  amountMinor   BigInt       @default(0) @map("amount_minor")
+  currency      String       @default("GBP")
+  status        String       @default("pending")
+  flow          Json
+  state         Json
+  requestedById String?      @map("requested_by_id") @db.Uuid
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant        Tenant       @relation(fields: [tenantId], references: [id])
+  approvalFlow  ApprovalFlow @relation(fields: [tenantId, flowId], references: [tenantId, id])
+
+  @@index([tenantId, status])
+  @@index([tenantId, entityType, entityId])
+  @@map("approval_request")
+}
+
+/// Approval authority handed to someone else, optionally between two dates (out of office).
+model ApprovalDelegation {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  fromMemberId String    @map("from_member_id") @db.Uuid
+  toMemberId   String    @map("to_member_id") @db.Uuid
+  startsAt     DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt       DateTime? @map("ends_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant       Tenant    @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, toMemberId])
+  @@map("approval_delegation")
+}

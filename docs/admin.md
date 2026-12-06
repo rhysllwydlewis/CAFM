@@ -182,3 +182,14 @@ Automation rules do something when a record changes: **when** it happens, **if**
 - **Loop protection:** a rule never runs twice in one chain, a chain stops after 3 rules, and a rule runs at most 5 times an hour on one record.
 - **Running:** rules run in the same transaction as the change, so a failure undoes both. Actions: `add_note` (internal, never shown to requesters), `notify` (the people named, or the assignee) and `set_field` (priority 1 to 4; work order assignee only to someone who can take jobs at the location, otherwise skipped and said so in the run). A rule that changes a record starts the `updated` rules; a rule never runs twice in a chain, chains stop after three steps and a rule runs at most five times on one record an hour. Triggers `updated` (from edits) and `sla_breached` are not fired yet.
 - Changes are audited (`automation.created`, `automation.saved`, `automation.deleted`, `automation.rolled_back`). An organisation can have up to 100 rules.
+
+## Approvals (API)
+
+Needs a plan with workflows. Approvers are people (memberships) in the organisation.
+
+- **Flows:** `GET/POST /api/approvals/flows`, `PUT/DELETE /api/approvals/flows/:id` need `settings.manage`. A flow has up to 8 stages. Each stage names its approvers (up to 20), a mode (`any`: the first approval passes the stage; `all`: everyone must approve) and an optional `thresholdMinor`, so the stage applies only when the amount reaches it. Thresholds can't fall from one stage to the next. Each save is a version. A flow that has been used can't be deleted; switch it off.
+- **Start:** `POST /api/approvals/requests` (`approvals.request`) with `flowId`, `entityType`, `entityId`, `amountMinor` (whole pence) and `currency`. The flow's stages are copied, so editing a flow later doesn't change an approval in progress. A record can have one pending approval at a time. If no stage applies to the amount, it is approved at once.
+- **Decide:** `POST /api/approvals/requests/:id/decide` with `approved` or `rejected` and an optional comment. Only an approver of the current stage, or someone they have delegated to, may decide (otherwise 403). A rejection at any stage ends the approval. A finished approval can't be decided again (409).
+- **List:** `GET /api/approvals/requests` shows requests you raised, decided or approve; administrators see all. `?mine=1` shows those waiting for you.
+- **Delegation:** `POST /api/approvals/delegations` hands your own approvals to another active person, optionally between `startsAt` and `endsAt` (out of office). `DELETE /api/approvals/delegations/:id` ends it. Decisions made through a delegation record who it was on behalf of.
+- Audit events: `approval_flow.created|saved|deleted`, `approval.requested|approved|rejected`, `approval_delegation.created|removed`.
