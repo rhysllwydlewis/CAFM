@@ -29,12 +29,12 @@ const LEVELS = [
 export function WorkOrderBulkBar({
   selected,
   permissions,
-  statuses = BUILT_IN,
+  statuses: saved = BUILT_IN,
   onDone,
 }: {
   selected: WorkOrderSummary[];
   permissions: readonly string[];
-  /** The statuses to choose from: the organisation's saved states, or the built-in ones. */
+  /** The organisation's saved states, or the built-in ones; built-in states the workflow lacks are added. */
   statuses?: StatusOption[];
   /** Called with the ids that were changed, so the table can untick them. */
   onDone: (changed: string[]) => void;
@@ -49,6 +49,8 @@ export function WorkOrderBulkBar({
     ...(canAssign ? [['assign', 'Assign to'] as const, ['unassign', 'Clear assignee'] as const] : []),
     ...(canEdit ? [['priority', 'Set priority'] as const] : []),
   ];
+  // Jobs still on a built-in status the saved workflow lacks keep the built-in moves, so offer those too.
+  const statuses = [...saved, ...BUILT_IN.filter(({ key }) => !saved.some((option) => option.key === key))];
   const [action, setAction] = useState<Action>(actions[0]?.[0] ?? 'status');
   const [status, setStatus] = useState<string>(
     statuses.find(({ key }) => key === 'assigned')?.key ?? statuses[0]?.key ?? 'assigned',
