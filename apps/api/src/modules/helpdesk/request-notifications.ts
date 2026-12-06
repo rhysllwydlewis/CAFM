@@ -109,7 +109,9 @@ export async function notifyLinkedRequesters(
     data: {
       updatedAt: new Date(),
       version: { increment: 1 },
-      ...(previous === 'completed' && status === 'in_progress' ? { rating: null, feedback: null, ratedAt: null } : {}),
+      ...(previous === 'completed' && status !== 'completed' && status !== 'closed'
+        ? { rating: null, feedback: null, ratedAt: null }
+        : {}),
     },
   });
   const linked = await tx.serviceRequest.findMany({

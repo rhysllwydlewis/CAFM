@@ -19,7 +19,6 @@ import type { Request } from 'express';
 import { Temporal } from '@js-temporal/polyfill';
 import { withTenant, type Prisma, type Tx } from '@fmstead/db';
 import {
-  acceptsRequestComments,
   bulkRequestSchema,
   changeRequestSchema,
   createRequestSchema,
@@ -27,8 +26,6 @@ import {
   mergeRequestSchema,
   requestCommentSchema,
   requestRatingSchema,
-  REQUEST_STATUS_LABELS,
-  REQUEST_TRANSITIONS,
   type BulkRequestResponse,
   type BulkRequestResult,
   type RequestPage,
@@ -59,6 +56,14 @@ import {
   requestSummary,
   requestTargets,
 } from './request-records';
+import {
+  finishedRequestKeys,
+  loadRequestWorkflow,
+  requestAcceptsComments,
+  requestBehaviourOf,
+  requestMoves,
+  requestStatusLabel,
+} from './request-workflow';
 import {
   missingRequest,
   reportAssetSelect,
@@ -302,19 +307,21 @@ export class RequestsController {
   private list(auth: AuthContext, query: unknown, own: boolean) {
     const input = parse(listRequestsSchema, query);
     const scope = requestScope(auth, own);
-    const open = { status: { notIn: CLOSED } };
-    const atRisk = { ...open, firstResponseAt: null, responseDueAt: { lte: new Date(Date.now() + AT_RISK_MS) } };
-    const filter: Prisma.ServiceRequestWhereInput = own
-      ? {}
-      : {
-          open,
-          mine: { ...open, assigneeId: auth.membership!.id },
-          unassigned: { ...open, assigneeId: null },
-          at_risk: atRisk,
-          all: {},
-        }[input.view];
-
     return withTenant(this.db, auth.membership!.tenantId, async (tx): Promise<RequestPage> => {
+      // States the organisation's workflow puts in done or cancelled are finished too.
+      const finished = finishedRequestKeys(await loadRequestWorkflow(tx, auth.membership!.tenantId), CLOSED);
+      const open = { status: { notIn: finished } };
+      const atRisk = { ...open, firstResponseAt: null, responseDueAt: { lte: new Date(Date.now() + AT_RISK_MS) } };
+      const filter: Prisma.ServiceRequestWhereInput = own
+        ? {}
+        : {
+            open,
+            mine: { ...open, assigneeId: auth.membership!.id },
+            unassigned: { ...open, assigneeId: null },
+            at_risk: atRisk,
+            all: {},
+          }[input.view];
+
       const where: Prisma.ServiceRequestWhereInput = {
         AND: [
           scope,
@@ -453,27 +460,42 @@ export class RequestsController {
       if (before.version !== input.version) throw staleRequest();
       const tenantId = before.tenantId;
       const current = before.status as RequestStatus;
+      const workflow = await loadRequestWorkflow(tx, tenantId);
+      // A state the organisation added behaves as the built-in status its category matches.
+      const behaves = requestBehaviourOf(workflow, current);
       const assigneeId = input.assigneeId === undefined ? before.assigneeId : input.assigneeId;
-      const status =
-        input.status ??
-        (current === 'new' && assigneeId
-          ? 'assigned'
-          : current === 'assigned' && assigneeId === null
-            ? 'new'
-            : current);
-      if (status !== current && !REQUEST_TRANSITIONS[current]?.includes(status)) {
+      // With a saved workflow the workflow owns the status: assigning someone leaves it as it is.
+      const status = (input.status ??
+        (workflow
+          ? current
+          : current === 'new' && assigneeId
+            ? 'assigned'
+            : current === 'assigned' && assigneeId === null
+              ? 'new'
+              : current)) as RequestStatus;
+      const move =
+        status !== current
+          ? requestMoves(workflow, current, auth.access!.permissions).find((m) => m.status === status)
+          : undefined;
+      if (status !== current && !move) {
         throw new UnprocessableEntityException('That status change is unavailable.');
       }
-      if (input.assigneeId !== undefined && CLOSED.includes(current)) {
+      const effective = requestBehaviourOf(workflow, status);
+      if (input.assigneeId !== undefined && CLOSED.includes(behaves)) {
         throw new UnprocessableEntityException('Reopen the request before assigning it.');
       }
-      if (status === 'new' && assigneeId)
+      if (!workflow && status === 'new' && assigneeId)
         throw new UnprocessableEntityException('Clear the assignee to return this request to New.');
-      if (status === 'assigned' && !assigneeId) throw new UnprocessableEntityException('Choose an assignee.');
+      if (!workflow && status === 'assigned' && !assigneeId)
+        throw new UnprocessableEntityException('Choose an assignee.');
       if (input.assigneeId && !(await eligibleAssignee(tx, tenantId, input.assigneeId, before.locationId))) {
         throw new NotFoundException('Available assignee not found.');
       }
-      if (status === 'rejected' && !input.note) throw new UnprocessableEntityException('Enter a reason for rejection.');
+      if (status !== current && !input.note && (effective === 'rejected' || move?.requireReason)) {
+        throw new UnprocessableEntityException(
+          effective === 'rejected' ? 'Enter a reason for rejection.' : 'Add a note saying why.',
+        );
+      }
       const workflowChanged = status !== current || assigneeId !== before.assigneeId;
       const triage = input.triage;
       const triageChanged =
@@ -484,7 +506,7 @@ export class RequestsController {
       if (!workflowChanged && !triageChanged) return requestSummary(before);
       let targets;
       if (triageChanged) {
-        if (CLOSED.includes(current)) throw new UnprocessableEntityException('Triage is available for open requests.');
+        if (CLOSED.includes(behaves)) throw new UnprocessableEntityException('Triage is available for open requests.');
         const type = await tx.requestType.findFirst({
           where: { tenantId, id: triageChanged.typeId, OR: [{ active: true }, { id: before.typeId }] },
           select: { id: true },
@@ -514,7 +536,7 @@ export class RequestsController {
           firstResponseAt: workflowChanged ? (before.firstResponseAt ?? new Date()) : before.firstResponseAt,
           ...triageChanged,
           ...targets,
-          ...(status === 'in_progress' && current === 'completed'
+          ...(effective !== 'completed' && effective !== 'closed' && behaves === 'completed'
             ? { rating: null, feedback: null, ratedAt: null }
             : {}),
           version: { increment: 1 },
@@ -533,7 +555,7 @@ export class RequestsController {
               ? assigneeId
                 ? 'Assignee changed'
                 : 'Assignment cleared'
-              : [REQUEST_STATUS_LABELS[status], input.note].filter(Boolean).join(' · '),
+              : [requestStatusLabel(workflow, status), input.note].filter(Boolean).join(' · '),
         },
       });
       await audit(
@@ -564,11 +586,11 @@ export class RequestsController {
         },
         req.ip,
       );
-      const event = status === 'completed' ? 'request.completed' : 'request.progress';
-      const label = REQUEST_STATUS_LABELS[status];
+      const event = effective === 'completed' ? 'request.completed' : 'request.progress';
+      const label = requestStatusLabel(workflow, status);
       if (workflowChanged) await notifyRequester(tx, next, event, entry.id, label);
       if (status !== current) {
-        await notifyLinkedRequesters(tx, next.tenantId, next.id, current, status);
+        await notifyLinkedRequesters(tx, next.tenantId, next.id, behaves, effective);
       }
       return requestSummary(next);
     });
@@ -620,6 +642,7 @@ export class RequestsController {
     const auth = req.auth!;
     return withTenant(this.db, auth.membership!.tenantId, async (tx) => {
       const row = await getRequest(tx, auth, id, false);
+      const workflow = await loadRequestWorkflow(tx, auth.membership!.tenantId);
       const window = row.type.duplicateWindowHours * 3_600_000;
       const matches = await tx.serviceRequest.findMany({
         where: {
@@ -629,7 +652,7 @@ export class RequestsController {
               id: { not: id },
               locationId: row.locationId,
               type: { category: row.type.category },
-              status: { notIn: CLOSED },
+              status: { notIn: finishedRequestKeys(workflow, CLOSED) },
               createdAt: {
                 gte: new Date(row.createdAt.getTime() - window),
                 lte: new Date(row.createdAt.getTime() + window),
@@ -656,9 +679,10 @@ export class RequestsController {
         getRequest(tx, auth, input.targetId, false),
       ]);
       if (source.version !== input.version || target.version !== input.targetVersion) throw staleRequest();
+      const finished = finishedRequestKeys(await loadRequestWorkflow(tx, source.tenantId), CLOSED);
       if (
-        CLOSED.includes(source.status) ||
-        CLOSED.includes(target.status) ||
+        finished.includes(source.status) ||
+        finished.includes(target.status) ||
         source.locationId !== target.locationId ||
         source.type.category !== target.type.category
       ) {
@@ -722,7 +746,7 @@ export class RequestsController {
     if (own && input.internal) throw new ForbiddenException();
     return withRequestWrite(this.db, req.auth!, own ? 'requests.create' : 'requests.manage', async (tx, auth) => {
       const row = await getRequest(tx, auth, id, own);
-      if (!acceptsRequestComments(row.status)) {
+      if (!(await requestAcceptsComments(tx, row.tenantId, row.status))) {
         throw new UnprocessableEntityException('This request is closed to new comments.');
       }
       const entry = await tx.requestEntry.create({
@@ -743,7 +767,8 @@ export class RequestsController {
           },
         });
       if (!own && !input.internal) {
-        await notifyRequester(tx, row, 'request.reply', entry.id, REQUEST_STATUS_LABELS[row.status as RequestStatus]);
+        const workflow = await loadRequestWorkflow(tx, row.tenantId);
+        await notifyRequester(tx, row, 'request.reply', entry.id, requestStatusLabel(workflow, row.status));
       }
       return { id: entry.id };
     });
@@ -755,7 +780,9 @@ export class RequestsController {
     const input = parse(requestRatingSchema, body);
     return withRequestWrite(this.db, req.auth!, 'requests.create', async (tx, auth) => {
       const row = await getRequest(tx, auth, id, true);
-      if (!['completed', 'closed'].includes(row.mergedInto?.status ?? row.status) || row.rating !== null) {
+      const workflow = await loadRequestWorkflow(tx, row.tenantId);
+      const shown = requestBehaviourOf(workflow, row.mergedInto?.status ?? row.status);
+      if (!['completed', 'closed'].includes(shown) || row.rating !== null) {
         throw new UnprocessableEntityException('A completed request can be rated once.');
       }
       await tx.serviceRequest.update({

@@ -10,7 +10,6 @@ import type { Prisma, Tx } from '@fmstead/db';
 import {
   DEFAULT_SITE_CALENDAR,
   defaultRequestPriority,
-  REQUEST_STATUS_LABELS,
   requestQuestionSchema,
   siteCalendarSchema,
   type CreateRequest,
@@ -26,6 +25,7 @@ import { reportAssetSelect, reportLocationSelect, reportLocations, requestScope 
 import { contractForLocation, contractLevel } from '../contracts/contract-service-levels';
 import { requestDeadline } from './request-sla';
 import { notifyRequester } from './request-notifications';
+import { initialRequestState, loadRequestWorkflow, requestMoves, requestStatusLabel } from './request-workflow';
 
 const memberLabel = { select: { account: { select: { name: true } } } } as const;
 export const requestRelations = {
@@ -80,7 +80,7 @@ export async function requestDetail(
   auth: AuthContext,
   staff: boolean,
 ): Promise<RequestRecord<FieldDefinition>> {
-  const [entries, fields, linkedPhotoReports] = await Promise.all([
+  const [entries, fields, linkedPhotoReports, workflow] = await Promise.all([
     tx.requestEntry.findMany({
       where: { tenantId: record.tenantId, requestId: record.id, ...(staff ? {} : { internal: false }) },
       include: { author: memberLabel },
@@ -94,6 +94,7 @@ export async function requestDetail(
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         })
       : [],
+    loadRequestWorkflow(tx, record.tenantId),
   ]);
   const questions = jsonQuestions.parse(record.type.questions);
   const answers = Array.isArray(record.answers)
@@ -105,6 +106,8 @@ export async function requestDetail(
   const custom = visibleCustom(record.custom, fields);
   return {
     ...requestSummary(record),
+    statusLabel: requestStatusLabel(workflow, record.status),
+    moves: staff ? requestMoves(workflow, record.status, auth.access!.permissions) : [],
     impact: record.impact,
     urgency: record.urgency,
     description: record.description,
@@ -244,7 +247,9 @@ export async function createRequest(
     !email && type.assigneeId && (await eligibleAssignee(tx, tenantId, type.assigneeId, location.id))
       ? type.assigneeId
       : null;
-  const status = assigneeId ? 'assigned' : 'new';
+  // With a saved workflow a new request starts in its first state and assigning someone leaves the status alone.
+  const workflow = await loadRequestWorkflow(tx, tenantId);
+  const status = workflow ? ((await initialRequestState(tx, tenantId)) ?? 'new') : assigneeId ? 'assigned' : 'new';
 
   const request = await tx.serviceRequest.create({
     data: {
@@ -286,7 +291,14 @@ export async function createRequest(
   };
   if (auth) await audit(tx, auth, event, ip);
   else await tx.auditEvent.create({ data: { tenantId, ...event } });
-  await notifyRequester(tx, request, 'request.received', entry.id, REQUEST_STATUS_LABELS[status], type.acknowledgement);
+  await notifyRequester(
+    tx,
+    request,
+    'request.received',
+    entry.id,
+    requestStatusLabel(workflow, status),
+    type.acknowledgement,
+  );
   return requestSummary(request);
 }
 

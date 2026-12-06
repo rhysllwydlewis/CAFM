@@ -95,6 +95,8 @@ async function write(tx: Tx, tenantId: string, input: WorkflowInput): Promise<Ro
 
 async function save(tx: Tx, auth: AuthContext, input: WorkflowInput, action: string, ip?: string) {
   const problems = validateWorkflow(input);
+  if (input.entityType === 'request' && input.states.some((s) => s.key === 'merged'))
+    problems.push('"merged" is reserved for merged requests. Choose another key.');
   for (const t of input.transitions)
     for (const key of t.permissions)
       if (!isPermission(key)) problems.push(`The move "${t.label}" needs "${key}", which is not a permission.`);

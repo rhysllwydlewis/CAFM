@@ -3,10 +3,11 @@ import type { Request } from 'express';
 import { Req } from '@nestjs/common';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { withTenant } from '@fmstead/db';
-import { acceptsRequestComments, incomingRequestSchema, resolveEntitlements } from '@fmstead/shared';
+import { incomingRequestSchema, resolveEntitlements } from '@fmstead/shared';
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
 import { createRequest } from './request-records';
+import { requestAcceptsComments } from './request-workflow';
 import { lockRequests } from './request-scope';
 
 function bearerMatch(actual: string | undefined, secret: string | undefined) {
@@ -75,7 +76,7 @@ export class InboundMailController {
         }
       }
       const original = requestId && (await tx.serviceRequest.findFirst({ where: { id: requestId, tenantId } }));
-      if (original && acceptsRequestComments(original.status)) {
+      if (original && (await requestAcceptsComments(tx, tenantId, original.status))) {
         await tx.serviceRequest.update({ where: { id: original.id }, data: { updatedAt: new Date() } });
         await tx.requestEntry.create({
           data: { tenantId, requestId: original.id, kind: 'comment', body: mail.text },

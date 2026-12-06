@@ -154,7 +154,11 @@ export type RequestTypeChoice = { id: string; category: string; name: string; ac
 export const changeRequestSchema = z
   .object({
     version,
-    status: z.enum(['new', 'assigned', 'in_progress', 'completed', 'closed', 'rejected']).optional(),
+    status: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{0,39}$/)
+      .refine((key) => key !== 'merged', 'Use the merge action to merge requests.')
+      .optional(),
     assigneeId: uuid.nullable().optional(),
     triage: requestTriageSchema.optional(),
     note: shortText(1200).optional(),
@@ -279,6 +283,10 @@ export type RequestSummary = {
   rating: number | null;
 };
 export type RequestRecord<CustomField = unknown> = RequestSummary & {
+  /** The status as the organisation's workflow names it. */
+  statusLabel: string;
+  /** The moves the signed-in person can make from the current state (empty for a requester). */
+  moves: { status: string; label: string; requireReason: boolean; requiredFields: string[] }[];
   impact: number;
   urgency: number;
   description: string;

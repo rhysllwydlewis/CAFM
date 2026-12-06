@@ -9,13 +9,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { withTenant, type Tx } from '@fmstead/db';
-import {
-  acceptsRequestComments,
-  ATTACHMENT_LIMIT,
-  DOCUMENT_VERSION_LIMIT,
-  type AttachmentItem,
-  type InspectionSection,
-} from '@fmstead/shared';
+import { ATTACHMENT_LIMIT, DOCUMENT_VERSION_LIMIT, type AttachmentItem, type InspectionSection } from '@fmstead/shared';
 import { audit } from '../../core/audit';
 import { PrismaService } from '../../core/prisma.service';
 import type { AuthContext } from '../../core/session';
@@ -29,6 +23,7 @@ import { assertLibraryAccess, missingDocument, withDocumentWrite } from '../docu
 import { getWorkOrder } from '../work-orders/work-order-records';
 import { assertCanWorkJob, withWorkOrderWrite } from '../work-orders/work-order-scope';
 import { missingRequest, requestScope, withRequestWrite } from '../helpdesk/request-scope';
+import { requestAcceptsComments } from '../helpdesk/request-workflow';
 import { type Upload, validateUpload } from './attachment-file';
 import { scanAttachment } from './attachment-scanner';
 import { AttachmentStore } from './attachment-store';
@@ -202,7 +197,7 @@ async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = 
       select: { status: true },
     });
     if (!request) throw missingRequest();
-    if (writing && !acceptsRequestComments(request.status)) {
+    if (writing && !(await requestAcceptsComments(tx, auth.membership!.tenantId, request.status))) {
       throw new UnprocessableEntityException('This request is closed to new photos.');
     }
   }

@@ -30,3 +30,17 @@ To offer browser push on a non-demo tenant, set `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH
 - Requesters list or upload photos at `/api/helpdesk/mine/:id/attachments`, through `GET` or multipart `PUT`. Staff list and download photos through `/api/helpdesk/requests/:id/attachments` and its `/:fileId` route.
 - Notifications are written with the request transaction. An outbox job attempts configured email and push independently and retries a failed channel without resending a channel already recorded as delivered. SMTP message IDs are stable on retries. A provider timeout can leave the delivery result uncertain.
 - Request-to-work-order conversion and technician lifecycle events connect to the Reactive Work Orders PR. See [Assets](assets.md#tags-and-labels) for issuing and printing the tags.
+
+## Request workflow
+
+On plans with workflows, an administrator can save a request workflow (`PUT /api/config/workflows/request`). Until one is saved, the built-in statuses above apply.
+
+With a saved workflow:
+
+- A new request starts in the workflow's starting state, and assigning someone doesn't change its status.
+- `moves` on the request are the workflow's moves from its current state, and `statusLabel` is the state's name. A move with no permissions listed needs `requests.manage`; otherwise the person needs one of the listed permissions. A move can require a note, and a move into a cancelled-category state always does.
+- A state the organisation adds behaves as the built-in status its category matches: open as New, active and paused as In progress, done as Completed (it can be rated, and leaves the open queue) and cancelled as Rejected.
+- Jobs raised from a request move it to the first active state, and finishing every job moves it to its done state.
+- Requests saved before the workflow, or in a state it has dropped, keep the built-in moves so they are never stuck.
+
+Not yet following the workflow: bulk status changes, queue counts, the web status buttons and the phone app.
