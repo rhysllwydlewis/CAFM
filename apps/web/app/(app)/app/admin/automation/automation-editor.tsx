@@ -67,6 +67,15 @@ const blank = (): Draft => ({
   enabled: false,
 });
 
+const ruleBody = (r: Draft) => ({
+  name: r.name,
+  entityType: r.entityType,
+  trigger: r.trigger,
+  match: r.match,
+  conditions: r.conditions,
+  actions: r.actions,
+});
+
 const asText = (v: Condition['value']) => (Array.isArray(v) ? v.join(', ') : v === null ? '' : String(v));
 
 /** Reads what was typed for a condition value, as the operator needs it. */
@@ -79,6 +88,8 @@ function toValue(operator: ConditionOperator, text: string): Condition['value'] 
       .filter(Boolean)
       .map((s) => (s !== '' && !Number.isNaN(Number(s)) ? Number(s) : s));
   if (operator === 'greater_than' || operator === 'less_than') return text.trim() === '' ? null : Number(text);
+  if ((operator === 'equals' || operator === 'not_equals') && (text === 'true' || text === 'false'))
+    return text === 'true';
   return text;
 }
 
@@ -93,6 +104,9 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
   const [runs, setRuns] = useState<Run[]>();
   const [sample, setSample] = useState('{\n  "priority": 1\n}');
   const [result, setResult] = useState<TestResult>();
+  // What was typed in list values, kept as typed so a comma survives until the next entry.
+  const [listText, setListText] = useState<Record<number, string>>({});
+  const [saved, setSaved] = useState<string>();
 
   const parsed = draft ? automationRuleInput.safeParse(draft) : undefined;
   const problems = !parsed
@@ -101,6 +115,8 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
       ? validateAutomationRule(parsed.data)
       : [...new Set(parsed.error.issues.map((i) => i.message))];
 
+  const dirty = !!draft?.id && saved !== JSON.stringify(ruleBody(draft));
+
   function edit(next: Draft) {
     setFeedback(undefined);
     setDraft(next);
@@ -108,6 +124,8 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
 
   function open(rule: SavedRule | undefined) {
     setDraft(rule ? JSON.parse(JSON.stringify(rule)) : blank());
+    setListText({});
+    setSaved(rule ? JSON.stringify(ruleBody(rule)) : undefined);
     setRuns(undefined);
     setResult(undefined);
     setFeedback(undefined);
@@ -147,6 +165,8 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
           : saved;
       upsert(final!);
       setDraft(JSON.parse(JSON.stringify(final)));
+      setListText({});
+      setSaved(JSON.stringify(ruleBody(final!)));
       setFeedback({
         text: `Saved as version ${final!.version}${final!.enabled ? ' and switched on' : ', switched off'}.`,
       });
@@ -280,6 +300,7 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
                     edit({
                       ...draft,
                       entityType: e.target.value as AutomationEntityType,
+                      trigger: draft.trigger === 'sla_breached' ? 'created' : draft.trigger,
                       actions: draft.actions.filter((a) => a.type !== 'set_field'),
                     })
                   }
@@ -334,6 +355,7 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
                     value={c.operator}
                     onChange={(e) => {
                       const operator = e.target.value as ConditionOperator;
+                      setListText((t) => ({ ...t, [i]: asText(c.value) }));
                       patchCondition(i, { operator, value: toValue(operator, asText(c.value)) });
                     }}
                   >
@@ -346,15 +368,21 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
                   {c.operator !== 'is_empty' && c.operator !== 'is_not_empty' && (
                     <TextInput
                       aria-label={`Value for condition ${i + 1}`}
-                      value={asText(c.value)}
-                      onChange={(e) => patchCondition(i, { value: toValue(c.operator, e.target.value) })}
+                      value={listText[i] ?? asText(c.value)}
+                      onChange={(e) => {
+                        setListText((t) => ({ ...t, [i]: e.target.value }));
+                        patchCondition(i, { value: toValue(c.operator, e.target.value) });
+                      }}
                     />
                   )}
                   <Button
                     type="button"
                     size="sm"
                     aria-label={`Remove condition ${i + 1}`}
-                    onClick={() => edit({ ...draft, conditions: draft.conditions.filter((_, j) => j !== i) })}
+                    onClick={() => {
+                      setListText({});
+                      edit({ ...draft, conditions: draft.conditions.filter((_, j) => j !== i) });
+                    }}
                   >
                     Remove
                   </Button>
@@ -514,8 +542,9 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
                     onChange={(e) => setSample(e.target.value)}
                   />
                 </label>
+                {dirty && <p className="muted">Save the rule first: a test run uses the saved version.</p>}
                 <div>
-                  <Button type="button" onClick={testRun} disabled={busy}>
+                  <Button type="button" onClick={testRun} disabled={busy || dirty}>
                     Test run
                   </Button>
                 </div>
