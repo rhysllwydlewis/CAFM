@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Switching organisations in the contractor portal: a contractor who works for more than one organisation sees a **Working for** row at the top of **My jobs** and moves between them in one click, landing on that organisation's start page.
 - Photos from the contractor portal: on an accepted job, contractors can add before, after or other photos with a caption. Staff see them on the work order.
 - Sharing documents outside the organisation: on a document's page, people who can share (FM Manager, Compliance, Administrator, Super User) make a link for a named recipient that works for 1 to 90 days. Anyone with the link can download the current file without signing in, and the link can be withdrawn at any time. The link is shown once when it is made; the page lists who has one, when it ends and how often it was downloaded.
 - Requests for documents: a **Requests for documents** page under Contractors lists every document asked of a contractor, overdue ones first, with the days overdue. People who manage contractors can **Chase** an open request, which emails the contact again (once a day at most).
