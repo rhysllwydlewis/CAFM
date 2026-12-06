@@ -99,6 +99,7 @@ export async function createTestTenant(db: PrismaClient, plan = 'starter') {
       await owner.documentType.deleteMany({ where });
       await owner.contract.deleteMany({ where });
       await owner.sorLibrary.deleteMany({ where });
+      await owner.automationRule.deleteMany({ where });
       await owner.workflowDefinition.deleteMany({ where });
       await owner.permit.deleteMany({ where });
       await owner.rams.deleteMany({ where });
