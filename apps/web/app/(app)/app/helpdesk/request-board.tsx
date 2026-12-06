@@ -3,12 +3,20 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@fmstead/ui';
-import { REQUEST_STATUS_LABELS, type RequestStatus as Status, type RequestSummary } from '@fmstead/shared';
+import type { RequestSummary } from '@fmstead/shared';
 import { PriorityBadge } from '../work-orders/work-order-parts';
-import { RequestSla } from './request-table';
+import { RequestSla, statusName } from './request-table';
 import styles from './helpdesk.module.css';
 
-const LANES: { title: string; statuses: Status[] }[] = [
+type Lane = { title: string; statuses: string[] };
+
+/** The organisation's saved workflow, as the queue-filters call describes it. */
+export type WorkflowView = {
+  labels: Record<string, string>;
+  lanes: { key: string; label: string; category: string }[];
+};
+
+const BUILT_IN_LANES: Lane[] = [
   { title: 'New', statuses: ['new'] },
   { title: 'Assigned', statuses: ['assigned'] },
   { title: 'In progress', statuses: ['in_progress'] },
@@ -16,11 +24,27 @@ const LANES: { title: string; statuses: Status[] }[] = [
   { title: 'Closed or rejected', statuses: ['closed', 'rejected', 'merged'] },
 ];
 
+/** One lane for each state of the saved workflow, or the built-in lanes. A status outside both gets an "Other" lane. */
+function lanesFor(workflow: WorkflowView | null, items: RequestSummary[]): Lane[] {
+  const lanes = workflow ? workflow.lanes.map(({ key, label }) => ({ title: label, statuses: [key] })) : BUILT_IN_LANES;
+  const known = new Set(lanes.flatMap((lane) => lane.statuses));
+  const other = [...new Set(items.map((item) => item.status as string).filter((status) => !known.has(status)))];
+  return other.length ? [...lanes, { title: 'Other', statuses: other }] : lanes;
+}
+
 /**
  * The requests board: one lane for each stage of a request. It is for reading the queue at a glance. A request
  * changes stage on its own page, where a rejection can be explained, or through the bulk actions on the list.
  */
-export function RequestBoard({ items, now }: { items: RequestSummary[]; now: number }) {
+export function RequestBoard({
+  items,
+  now,
+  workflow = null,
+}: {
+  items: RequestSummary[];
+  now: number;
+  workflow?: WorkflowView | null;
+}) {
   // Response deadlines keep counting while the board stays open, as they do on the list.
   const [clock, setClock] = useState(now);
   useEffect(() => {
@@ -29,7 +53,7 @@ export function RequestBoard({ items, now }: { items: RequestSummary[]; now: num
   }, []);
   return (
     <div className={styles.board} role="group" aria-label="Request board">
-      {LANES.map(({ title, statuses }) => {
+      {lanesFor(workflow, items).map(({ title, statuses }) => {
         const cards = items.filter(({ status }) => statuses.includes(status));
         return (
           <section key={title} className={styles.lane} aria-label={title}>
@@ -55,7 +79,9 @@ export function RequestBoard({ items, now }: { items: RequestSummary[]; now: num
                       <RequestSla item={item} now={clock} />
                       <span className="sm">{item.assigneeName ?? 'Unassigned'}</span>
                     </div>
-                    {statuses.length > 1 && <span className="sm muted">{REQUEST_STATUS_LABELS[item.status]}</span>}
+                    {statuses.length > 1 && (
+                      <span className="sm muted">{statusName(item.status, workflow?.labels)}</span>
+                    )}
                   </li>
                 ))}
               </ul>

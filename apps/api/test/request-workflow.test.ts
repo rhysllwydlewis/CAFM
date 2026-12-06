@@ -245,7 +245,9 @@ it('offers the workflow’s statuses to a bulk change and applies them row by ro
   const { t, agent, raise } = await setup();
   const other = await setup();
   try {
-    const builtIn = (await agent.get(helpdesk + '/queue-filters').expect(200)).body.statuses;
+    const builtInBody = (await agent.get(helpdesk + '/queue-filters').expect(200)).body;
+    const builtIn = builtInBody.statuses;
+    const builtInWorkflow = builtInBody.workflow;
     expect(builtIn.map((s: { status: string }) => s.status)).toEqual([
       'in_progress',
       'completed',
@@ -265,7 +267,13 @@ it('offers the workflow’s statuses to a bulk change and applies them row by ro
       { status: 'rejected', label: 'Rejected', requireReason: true },
     ]);
     // Another organisation does not see this organisation's statuses.
-    const foreign = (await other.agent.get(helpdesk + '/queue-filters').expect(200)).body.statuses;
+    const view = (await agent.get(helpdesk + '/queue-filters').expect(200)).body.workflow;
+    expect(view.labels.looking).toBe('Looking into it');
+    expect(view.lanes.map((l: { key: string }) => l.key)).toContain('looking');
+    expect(builtInWorkflow).toBeNull();
+    const foreignBody = (await other.agent.get(helpdesk + '/queue-filters').expect(200)).body;
+    expect(foreignBody.workflow).toBeNull();
+    const foreign = foreignBody.statuses;
     expect(foreign.map((s: { status: string }) => s.status)).toEqual([
       'in_progress',
       'completed',
