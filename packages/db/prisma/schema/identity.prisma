@@ -55,6 +55,7 @@ model Tenant {
   savedViews                 SavedView[]
   retentionPolicies          RetentionPolicy[]
   legalHolds                 LegalHold[]
+  apiKeys                    ApiKey[]
   ppmSchedules               PpmSchedule[]
   inspectionTemplates        InspectionTemplate[]
   inspections                Inspection[]

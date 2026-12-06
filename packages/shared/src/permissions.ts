@@ -85,6 +85,11 @@ export const PERMISSIONS = {
     label: 'Set data retention periods and place or release legal holds',
     admin: true,
   },
+  'api.manage': {
+    module: 'settings',
+    label: 'Create and revoke API keys for the public API',
+    admin: true,
+  },
 } as const satisfies Record<string, { module: string; label: string; admin?: boolean }>;
 
 export type Permission = keyof typeof PERMISSIONS;

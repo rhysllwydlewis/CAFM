@@ -268,6 +268,10 @@ Done in PRs #3–#8, #22 and #23. Each item notes where it lives.
   - [x] **P2A-08c** Subject access request: export everything held about a person, and erasure with anonymisation where records must stay. ([guide](admin.md#data-retention-and-legal-holds)) API only; the screen is P2A-08d.
   - [x] **P2A-08d** Screens: retention, legal holds and subject access requests in Administration (mockup `admin-18-retention`). Known: a hold needs the record id pasted in; there is no picker.
 - [ ] **P2A-09** Public REST API v1 + API keys + webhooks.
+  - [ ] **P2A-09a** API keys: data model, RLS, management API, key authentication with scopes, expiry, revoking and a rate limit, and the first read endpoints (`/api/v1/me`, `/api/v1/assets`). ([guide](api.md)) Left: re-authentication and an email to Super Users when a key is made (doc 03), which needs a re-authentication step the app does not have yet.
+  - [ ] **P2A-09b** Read endpoints for requests, work orders and sites, with OpenAPI 3.1 documentation.
+  - [ ] **P2A-09c** Webhooks: endpoints, signing, retries with backoff, delivery log and SSRF protection.
+  - [ ] **P2A-09d** Screens: API keys and webhooks in Administration (mockup first).
 - [ ] **P2A-10** Passkeys (WebAuthn); SMS notifications; Teams/Slack notifications.
 - [ ] **P2A-11** AI certificate reading (early AI feature, because it directly supports compliance).
 - [ ] **P2A-12** **Cyber Essentials** certification.

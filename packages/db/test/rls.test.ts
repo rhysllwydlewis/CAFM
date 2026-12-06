@@ -323,6 +323,46 @@ describe('every tenant table is protected', () => {
     }
   });
 
+  it('isolates API keys and finds a key by its hash only', async () => {
+    const tokenHash = `rls-${randomUUID()}`;
+    const key = await withTenant(db, demo, (tx) =>
+      tx.apiKey.create({
+        data: { tenantId: demo, name: 'rls test', prefix: 'fms_rls', tokenHash, scopes: ['assets:read'] },
+      }),
+    );
+    try {
+      expect(await withTenant(db, starter, (tx) => tx.apiKey.count({ where: { tokenHash } }))).toBe(0);
+      expect(
+        await withTenant(db, starter, (tx) => tx.apiKey.updateMany({ where: { id: key.id }, data: { name: 'x' } })),
+      ).toEqual({ count: 0 });
+      expect(await withTenant(db, starter, (tx) => tx.apiKey.deleteMany({ where: { id: key.id } }))).toEqual({
+        count: 0,
+      });
+      await expect(
+        withTenant(db, starter, (tx) =>
+          tx.apiKey.create({
+            data: { tenantId: demo, name: 'z', prefix: 'fms_z', tokenHash: `${tokenHash}-z`, scopes: ['assets:read'] },
+          }),
+        ),
+      ).rejects.toThrow(/row-level security/);
+      await expect(
+        withTenant(db, demo, (tx) =>
+          tx.apiKey.create({
+            data: { tenantId: demo, name: 'none', prefix: 'fms_n', tokenHash: `${tokenHash}-n`, scopes: [] },
+          }),
+        ),
+      ).rejects.toThrow(/api_key_scopes_check/);
+      // The lookup works with no organisation set, and only for the exact hash.
+      const found = await db.$queryRaw<
+        { id: string; tenant_id: string }[]
+      >`SELECT id, tenant_id FROM find_api_key(${tokenHash})`;
+      expect(found).toEqual([{ id: key.id, tenant_id: demo }]);
+      expect(await db.$queryRaw<unknown[]>`SELECT id FROM find_api_key(${tokenHash + 'x'})`).toEqual([]);
+    } finally {
+      await withTenant(db, demo, (tx) => tx.apiKey.deleteMany({ where: { id: key.id } }));
+    }
+  });
+
   it('has row-level security on every table with a tenant_id column', async () => {
     const rows = await db.$queryRaw<{ table_name: string; rls: boolean }[]>`
       SELECT c.table_name, cl.relrowsecurity AS rls

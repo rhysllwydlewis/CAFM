@@ -41,6 +41,7 @@ export async function resetDemo(
     db.capturedEmail.deleteMany({ where }),
     db.notification.deleteMany({ where }),
     db.legalHold.deleteMany({ where }),
+    db.apiKey.deleteMany({ where }),
     db.retentionPolicy.deleteMany({ where }),
     db.pushSubscription.deleteMany({ where }),
     db.notificationTemplate.deleteMany({ where }),
