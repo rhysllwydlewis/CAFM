@@ -5,6 +5,7 @@ import { eligibleTechnician, hasAllLocationAccess, type Prisma, type Tx } from '
 import {
   SLA_PAUSING_REASONS,
   WORK_ORDER_PAUSE_LABELS,
+  WORK_ORDER_FINISHED,
   WORK_ORDER_STATUS_LABELS,
   type WorkOrderPauseReason,
   type WorkOrderRecord,
@@ -305,7 +306,8 @@ export async function statusChange(
   pauseReason: WorkOrderPauseReason | undefined,
   now: Date,
 ) {
-  const reopened = to === 'on_site' && (current === 'completed' || current === 'verified');
+  // Going from a finished job back to any unfinished status reopens it (the built-in route is back on site).
+  const reopened = (current === 'completed' || current === 'verified') && !WORK_ORDER_FINISHED.includes(to);
   const stopsClock = to === 'paused' && !!pauseReason && SLA_PAUSING_REASONS.includes(pauseReason);
   const clock: Prisma.WorkOrderUpdateInput = {};
   let clockNote: string | null = null;

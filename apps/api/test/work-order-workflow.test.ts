@@ -38,6 +38,7 @@ const workflow = {
     move('checking', 'finished', 'Finish'),
     move('checking', 'parts', 'Wait for parts'),
     move('parts', 'checking', 'Resume'),
+    move('finished', 'checking', 'Reopen'),
     move('new', 'dropped', 'Drop it', { requireReason: true, permissions: ['work_orders.edit'] }),
   ],
 };
@@ -75,6 +76,9 @@ it('moves jobs through the organisation’s own workflow, and keeps the built-in
       .expect(422);
 
     await agent.put('/api/config/workflows/work_order').send(workflow).expect(200);
+    // A job from before the workflow was saved keeps the built-in moves, so it is never stuck.
+    const legacy = (await agent.get('/api/work-orders/' + plain.id).expect(200)).body;
+    expect(legacy.moves.length).toBeGreaterThan(0);
     const job = await raise();
     expect(job.status).toBe('new');
     const record = (await agent.get('/api/work-orders/' + job.id).expect(200)).body;
@@ -119,6 +123,14 @@ it('moves jobs through the organisation’s own workflow, and keeps the built-in
     ).body;
     expect(done.status).toBe('finished');
     expect(done.completedAt).not.toBeNull();
+    // Reopening a finished job clears its completion date.
+    const reopened = (
+      await agent
+        .post(`/api/work-orders/${job.id}/status`)
+        .send({ version: done.version, status: 'checking' })
+        .expect(201)
+    ).body;
+    expect(reopened.completedAt).toBeNull();
     const entries = (await agent.get('/api/work-orders/' + job.id).expect(200)).body.entries as { body: string }[];
     expect(entries.map((e) => e.body)).toEqual(
       expect.arrayContaining(['Being checked', 'Waiting for parts', 'Finished']),

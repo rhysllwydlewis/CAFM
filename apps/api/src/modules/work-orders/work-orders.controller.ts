@@ -664,7 +664,9 @@ export class WorkOrdersController {
       if (input.assigneeId === before.assigneeId) return workOrderSummary(before);
       // A state the organisation added counts as the built-in status its category matches.
       const behaves = behaviourOf(workflow, current);
-      if (input.assigneeId === null && !WORK_ORDER_UNASSIGNABLE.includes(behaves)) {
+      // With a saved workflow, an assigned job that is still in an open state can be unassigned too.
+      const unassignable = WORK_ORDER_UNASSIGNABLE.includes(behaves) || (!!workflow && behaves === 'logged');
+      if (input.assigneeId === null && !unassignable) {
         throw new UnprocessableEntityException('This work order can’t be unassigned now.');
       }
       if (input.assigneeId !== null && !WORK_ORDER_REASSIGNABLE.includes(behaves)) {

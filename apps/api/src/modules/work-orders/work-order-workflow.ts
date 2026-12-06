@@ -70,7 +70,8 @@ export function workOrderMoves(
   current: string,
   permissions: ReadonlySet<string>,
 ): WorkOrderMove[] {
-  if (!workflow) {
+  // Jobs saved before the workflow, or in a state it has since dropped, keep the built-in moves so they are never stuck.
+  if (!workflow || !(current in workflow.labels)) {
     return workOrderNextStatuses(current as WorkOrderStatus, permissions).map((status) => ({
       status,
       label: WORK_ORDER_STATUS_LABELS[status],

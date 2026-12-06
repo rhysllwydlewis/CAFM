@@ -4,6 +4,7 @@ import { audit } from '../../core/audit';
 import type { AuthContext } from '../../core/session';
 import { notifyLinkedRequesters, notifyRequester } from '../helpdesk/request-notifications';
 import { lockRequests } from '../helpdesk/request-scope';
+import { behaviourOf, loadWorkOrderWorkflow } from './work-order-workflow';
 
 /**
  * Keeps the Helpdesk request in step with its jobs. When every job that is still wanted has been
@@ -21,10 +22,13 @@ export async function syncRequest(
   // Closed, rejected and merged requests are left alone.
   if (!request || ['closed', 'rejected', 'merged'].includes(request.status)) return;
   const jobs = await tx.workOrder.findMany({
-    where: { tenantId, requestId, status: { not: 'cancelled' } },
+    where: { tenantId, requestId },
     select: { status: true },
   });
-  const done = jobs.length > 0 && jobs.every(({ status }) => ['completed', 'verified', 'closed'].includes(status));
+  // A state the organisation added counts as the built-in status its category matches.
+  const workflow = await loadWorkOrderWorkflow(tx, tenantId);
+  const counted = jobs.map(({ status }) => behaviourOf(workflow, status)).filter((status) => status !== 'cancelled');
+  const done = counted.length > 0 && counted.every((status) => ['completed', 'verified', 'closed'].includes(status));
   const next: string | null =
     done && request.status !== 'completed'
       ? 'completed'
