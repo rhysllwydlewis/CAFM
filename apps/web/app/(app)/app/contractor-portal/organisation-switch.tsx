@@ -29,6 +29,8 @@ export function OrganisationSwitch({
       const body = (await res.json()) as LoginResponse;
       router.push(body.status === 'signed_in' ? body.landingPage : '/login');
       router.refresh();
+      // The landing page can be this same route, which keeps this component mounted, so free the buttons again.
+      setBusy(null);
       return;
     }
     setBusy(null);
