@@ -6,7 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
-- Request and job status menus use your workflow: the triage and status forms on a request or work order list the moves and names from your saved workflow, and ask for a reason when the move needs one.
+- Request and job status menus use your workflow: the triage and status forms on a request or work order list the moves and names from your saved workflow, and ask for a reason when the move needs one. Changing the status of several requests at once offers the same statuses.
 - Work orders follow your own workflow: once an administrator saves a work order workflow, new jobs start in its starting state, the status buttons show its moves and names, a move can ask for a note, and a move limited to certain permissions is refused to everyone else. Without a saved workflow nothing changes. Requests follow their own saved workflow in the same way. The board, filters and the phone app still use the built-in statuses for now.
 - Switching organisations in the contractor portal: a contractor who works for more than one organisation sees a **Working for** row at the top of **My jobs** and moves between them in one click, landing on that organisation's start page.
 - Workflow definitions (data and API): on plans with workflows, administrators can save the states and moves for requests and work orders, with who may make each move and which fields it needs. The saved workflow is checked so every state can be reached and the work can finish, every save is a version, and any earlier version can be put back. Screens and the statuses themselves follow in later batches.

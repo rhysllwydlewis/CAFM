@@ -185,7 +185,10 @@ export const bulkRequestSchema = z.discriminatedUnion('action', [
     .object({
       action: z.literal('status'),
       items: bulkRequestItems,
-      status: z.enum(['in_progress', 'completed', 'closed', 'rejected']),
+      status: z
+        .string()
+        .regex(/^[a-z][a-z0-9_]{0,39}$/)
+        .refine((key) => key !== 'merged', 'Use the merge action to merge requests.'),
       note: shortText(1200).optional(),
     })
     .strict(),

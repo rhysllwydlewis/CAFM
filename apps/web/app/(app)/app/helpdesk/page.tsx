@@ -84,7 +84,11 @@ export default async function HelpdeskPage({
   const [data, types, queueFilters] = await Promise.all([
     requestPage('requests', '?' + apiQuery),
     operator && input.log === '1' ? catalogue() : null,
-    readHelpdesk<{ categories: string[]; location: ReportLocation | null }>('/queue-filters' + filterQuery),
+    readHelpdesk<{
+      categories: string[];
+      location: ReportLocation | null;
+      statuses: { status: string; label: string; requireReason: boolean }[];
+    }>('/queue-filters' + filterQuery),
   ]);
   const currentView = filters.view;
   const stats = data.counts;
@@ -252,6 +256,7 @@ export default async function HelpdeskPage({
             columns={input.cols}
             group={group}
             bulk={can(user, 'requests.manage')}
+            bulkStatuses={queueFilters.statuses}
           />
         )}
         {!board && (data.nextCursor || params.has('cursor')) && (

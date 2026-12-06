@@ -96,6 +96,27 @@ export function requestMoves(
     .map((t) => ({ status: t.to, label: t.label, requireReason: t.requireReason, requiredFields: t.requiredFields }));
 }
 
+/** The statuses a bulk change can choose from: every state a move leads to, or the four built-in ones. */
+export function bulkRequestStatuses(workflow: RequestWorkflow | null): Omit<RequestMove, 'requiredFields'>[] {
+  if (!workflow) {
+    return (['in_progress', 'completed', 'closed', 'rejected'] as const).map((status) => ({
+      status,
+      label: REQUEST_STATUS_LABELS[status],
+      requireReason: status === 'rejected',
+    }));
+  }
+  const seen = new Map<string, Omit<RequestMove, 'requiredFields'>>();
+  for (const t of workflow.transitions) {
+    const known = seen.get(t.to);
+    seen.set(t.to, {
+      status: t.to,
+      label: workflow.labels[t.to] ?? t.label,
+      requireReason: (known?.requireReason ?? false) || t.requireReason,
+    });
+  }
+  return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label, 'en-GB'));
+}
+
 /** Status keys that count as finished: the built-in ones plus any state the workflow puts in done or cancelled. */
 export function finishedRequestKeys(workflow: RequestWorkflow | null, builtIn: readonly string[]): string[] {
   if (!workflow) return [...builtIn];

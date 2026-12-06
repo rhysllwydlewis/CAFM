@@ -9,8 +9,12 @@ import { RecordPicker } from './record-picker';
 import styles from './helpdesk.module.css';
 
 type Action = 'status' | 'assign' | 'unassign' | 'priority';
-const STATUSES = ['in_progress', 'completed', 'closed', 'rejected'] as const;
-type Status = (typeof STATUSES)[number];
+type StatusOption = { status: string; label: string; requireReason: boolean };
+const BUILT_IN: StatusOption[] = (['in_progress', 'completed', 'closed', 'rejected'] as const).map((status) => ({
+  status,
+  label: REQUEST_STATUS_LABELS[status],
+  requireReason: status === 'rejected',
+}));
 const LEVELS = [
   ['1', 'High'],
   ['2', 'Medium'],
@@ -26,16 +30,19 @@ const ACTIONS: [Action, string][] = [
 /** What can be done to the ticked requests. Each is still checked by the API, so a refused one is reported, not hidden. */
 export function RequestBulkBar({
   selected,
+  statuses = BUILT_IN,
   onDone,
 }: {
   selected: RequestSummary[];
+  /** The statuses to choose from. The built-in four when the organisation has no saved workflow. */
+  statuses?: StatusOption[];
   /** Called with the ids that were changed, so the table can untick them. */
   onDone: (changed: string[]) => void;
 }) {
   const router = useRouter();
   const id = useId();
   const [action, setAction] = useState<Action>('status');
-  const [status, setStatus] = useState<Status>('in_progress');
+  const [status, setStatus] = useState(statuses[0]?.status ?? 'in_progress');
   const [note, setNote] = useState('');
   const [assignee, setAssignee] = useState<{ id: string; name: string } | null>(null);
   const [impact, setImpact] = useState('2');
@@ -44,6 +51,8 @@ export function RequestBulkBar({
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState<{ response: BulkRequestResponse; numbers: Map<string, string> }>();
 
+  const needsReason = statuses.find((option) => option.status === status)?.requireReason ?? false;
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!selected.length || busy) return;
@@ -51,8 +60,8 @@ export function RequestBulkBar({
       setError('Choose who to assign the requests to.');
       return;
     }
-    if (action === 'status' && status === 'rejected' && !note.trim()) {
-      setError('Enter a reason for rejection.');
+    if (action === 'status' && needsReason && !note.trim()) {
+      setError('Enter a reason.');
       return;
     }
     setBusy(true);
@@ -107,17 +116,17 @@ export function RequestBulkBar({
                   id={id + '-status'}
                   className={styles.control}
                   value={status}
-                  onChange={(event) => setStatus(event.target.value as Status)}
+                  onChange={(event) => setStatus(event.target.value)}
                 >
-                  {STATUSES.map((value) => (
-                    <option key={value} value={value}>
-                      {REQUEST_STATUS_LABELS[value]}
+                  {statuses.map((option) => (
+                    <option key={option.status} value={option.status}>
+                      {option.label}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="field" htmlFor={id + '-note'}>
-                <span className="label">{status === 'rejected' ? 'Reason' : 'Note (optional)'}</span>
+                <span className="label">{needsReason ? 'Reason' : 'Note (optional)'}</span>
                 <input
                   id={id + '-note'}
                   className={styles.control}

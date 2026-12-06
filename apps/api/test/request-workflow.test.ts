@@ -240,3 +240,67 @@ it('treats a custom cancelled state as closed for comments and merging, and lets
     await t.cleanup();
   }
 });
+
+it('offers the workflow’s statuses to a bulk change and applies them row by row', async () => {
+  const { t, agent, raise } = await setup();
+  const other = await setup();
+  try {
+    const builtIn = (await agent.get(helpdesk + '/queue-filters').expect(200)).body.statuses;
+    expect(builtIn.map((s: { status: string }) => s.status)).toEqual([
+      'in_progress',
+      'completed',
+      'closed',
+      'rejected',
+    ]);
+
+    await agent.put('/api/config/workflows/request').send(workflow).expect(200);
+    const options = (await agent.get(helpdesk + '/queue-filters').expect(200)).body.statuses;
+    expect(options).toEqual([
+      { status: 'declined', label: 'Declined', requireReason: true },
+      { status: 'fixed', label: 'Fixed', requireReason: false },
+      { status: 'looking', label: 'Looking into it', requireReason: false },
+    ]);
+    // Another organisation does not see this organisation's statuses.
+    const foreign = (await other.agent.get(helpdesk + '/queue-filters').expect(200)).body.statuses;
+    expect(foreign.map((s: { status: string }) => s.status)).toEqual([
+      'in_progress',
+      'completed',
+      'closed',
+      'rejected',
+    ]);
+
+    const [a, b] = [await raise(), await raise()];
+    const result = (
+      await agent
+        .post(helpdesk + '/requests/bulk')
+        .send({
+          action: 'status',
+          status: 'looking',
+          items: [
+            { id: a.id, version: a.version },
+            { id: b.id, version: b.version },
+          ],
+        })
+        .expect(201)
+    ).body;
+    expect(result.succeeded).toBe(2);
+    // A move the workflow does not have is reported for that row, and a request in another organisation is not found.
+    const again = (
+      await agent
+        .post(helpdesk + '/requests/bulk')
+        .send({ action: 'status', status: 'declined', note: 'No', items: [{ id: a.id, version: a.version + 1 }] })
+        .expect(201)
+    ).body;
+    expect(again.results[0]).toMatchObject({ ok: false, status: 422 });
+    const foreignRows = (
+      await other.agent
+        .post(helpdesk + '/requests/bulk')
+        .send({ action: 'status', status: 'looking', items: [{ id: a.id, version: a.version }] })
+        .expect(201)
+    ).body;
+    expect(foreignRows.results[0]).toMatchObject({ ok: false, status: 404 });
+  } finally {
+    await other.t.cleanup();
+    await t.cleanup();
+  }
+});
