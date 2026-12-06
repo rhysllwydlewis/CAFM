@@ -5,8 +5,8 @@ import { eligibleTechnician, hasAllLocationAccess, type Prisma, type Tx } from '
 import {
   SLA_PAUSING_REASONS,
   WORK_ORDER_PAUSE_LABELS,
+  WORK_ORDER_FINISHED,
   WORK_ORDER_STATUS_LABELS,
-  workOrderNextStatuses,
   type WorkOrderPauseReason,
   type WorkOrderRecord,
   type WorkOrderStatus,
@@ -14,6 +14,12 @@ import {
 } from '@fmstead/shared';
 import { activeCustomFields, nextNumber, visibleCustom } from '../../core/config';
 import type { AuthContext } from '../../core/session';
+import {
+  initialWorkOrderState,
+  loadWorkOrderWorkflow,
+  workOrderMoves,
+  workOrderStatusLabel,
+} from './work-order-workflow';
 import { missingWorkOrder, workOrderScope } from './work-order-scope';
 import { reportAssetSelect, reportLocationSelect } from '../helpdesk/request-scope';
 import { contractForLocation } from '../contracts/contract-service-levels';
@@ -82,6 +88,8 @@ export async function workOrderDetail(
   row: WorkOrderRow,
   auth: AuthContext,
 ): Promise<WorkOrderRecord<FieldDefinition>> {
+  const workflow = await loadWorkOrderWorkflow(tx, row.tenantId);
+  const moves = workOrderMoves(workflow, row.status, auth.access!.permissions);
   const [entries, fields] = await Promise.all([
     tx.workOrderEntry.findMany({
       where: {
@@ -135,7 +143,9 @@ export async function workOrderDetail(
       const value = custom[definition.key];
       return value == null ? [] : [{ definition, value }];
     }),
-    nextStatuses: workOrderNextStatuses(row.status as WorkOrderStatus, auth.access!.permissions),
+    nextStatuses: moves.map((m) => m.status) as WorkOrderStatus[],
+    moves,
+    statusLabel: workOrderStatusLabel(workflow, row.status),
     entries: entries.map(({ id, kind, body, internal, author, actorName, createdAt }) => ({
       id,
       kind,
@@ -203,7 +213,10 @@ export async function insertWorkOrder(tx: Tx, auth: AuthContext, input: NewWorkO
   const targets =
     input.from?.targets ??
     (await requestTargets(tx, tenantId, input.impact, input.urgency, start, site.ancestor.siteCalendar, contractId));
-  const status: WorkOrderStatus = input.assigneeId ? 'assigned' : 'logged';
+  // A saved workflow decides where a new job starts, and assigning someone doesn't move it.
+  const workflow = await loadWorkOrderWorkflow(tx, tenantId);
+  const initial = workflow ? await initialWorkOrderState(tx, tenantId) : null;
+  const status: string = initial ?? (input.assigneeId ? 'assigned' : 'logged');
   const row = await tx.workOrder.create({
     data: {
       tenantId,
@@ -245,12 +258,18 @@ const minutesText = (minutes: number) =>
 
 /** The timeline line for a status step, saying when the step also stopped or restarted the SLA clock. */
 export function statusEntryBody(
-  to: WorkOrderStatus,
+  /** A built-in status key, or the label of a state the organisation added. */
+  to: string,
   pauseReason: WorkOrderPauseReason | undefined,
   note: string | undefined,
   clockNote: string | null,
 ) {
-  return [WORK_ORDER_STATUS_LABELS[to], pauseReason ? WORK_ORDER_PAUSE_LABELS[pauseReason] : null, note, clockNote]
+  return [
+    WORK_ORDER_STATUS_LABELS[to as WorkOrderStatus] ?? to,
+    pauseReason ? WORK_ORDER_PAUSE_LABELS[pauseReason] : null,
+    note,
+    clockNote,
+  ]
     .filter(Boolean)
     .join(' · ');
 }
@@ -287,7 +306,8 @@ export async function statusChange(
   pauseReason: WorkOrderPauseReason | undefined,
   now: Date,
 ) {
-  const reopened = to === 'on_site' && (current === 'completed' || current === 'verified');
+  // Going from a finished job back to any unfinished status reopens it (the built-in route is back on site).
+  const reopened = (current === 'completed' || current === 'verified') && !WORK_ORDER_FINISHED.includes(to);
   const stopsClock = to === 'paused' && !!pauseReason && SLA_PAUSING_REASONS.includes(pauseReason);
   const clock: Prisma.WorkOrderUpdateInput = {};
   let clockNote: string | null = null;

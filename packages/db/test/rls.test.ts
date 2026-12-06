@@ -383,7 +383,7 @@ it('isolates work orders and their timeline and refuses foreign locations, reque
   await expect(make({ requestId: demoRequest })).rejects.toThrow(/Foreign key constraint/);
   await expect(make({ assigneeId: demoTechnician })).rejects.toThrow(/Foreign key constraint/);
   // The database refuses states the API never produces.
-  await expect(make({ status: 'nonsense' })).rejects.toThrow(/work_order_status_valid/);
+  await expect(make({ status: 'Not a key' })).rejects.toThrow(/work_order_status_valid/);
   await expect(make({ status: 'paused' })).rejects.toThrow(/work_order_pause_valid/);
   await expect(make({ priority: 9 })).rejects.toThrow(/work_order_levels_valid/);
   await expect(make({ title: '   ' })).rejects.toThrow(/work_order_text_valid/);

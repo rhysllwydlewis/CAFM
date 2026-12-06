@@ -214,15 +214,28 @@ export const changeWorkOrderSchema = z
 export const changeWorkOrderStatusSchema = z
   .object({
     version,
-    status: z.enum(WORK_ORDER_STATUSES),
+    // A built-in status or a state the organisation's workflow added; the API checks it against the workflow.
+    status: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[a-z][a-z0-9_]*$/),
     pauseReason: z.enum(WORK_ORDER_PAUSE_REASONS).optional(),
     note: shortText(1200).optional(),
   })
   .strict()
-  .refine((change) => (change.status === 'paused') === (change.pauseReason !== undefined), {
-    message: 'Choose why the job is paused.',
-    path: ['pauseReason'],
-  });
+  .refine(
+    // Only a built-in status other than paused can be told apart here; a state the organisation added is checked by its category in the API.
+    (change) =>
+      change.status === 'paused'
+        ? change.pauseReason !== undefined
+        : change.pauseReason === undefined || !(WORK_ORDER_STATUSES as readonly string[]).includes(change.status),
+    {
+      message: 'Choose why the job is paused.',
+      path: ['pauseReason'],
+    },
+  );
 
 export const assignWorkOrderSchema = z.object({ version, assigneeId: uuid.nullable() }).strict();
 
@@ -385,6 +398,10 @@ export type WorkOrderRecord<CustomField = unknown> = WorkOrderSummary & {
   contractor: WorkOrderContractorInfo | null;
   /** The statuses this person can move the job to now, given its state and their permissions. */
   nextStatuses: WorkOrderStatus[];
+  /** The same moves with the labels the organisation's workflow gives them. */
+  moves: { status: string; label: string; requireReason: boolean; requiredFields: string[] }[];
+  /** The job's current status as the organisation's workflow names it. */
+  statusLabel: string;
   entries: { id: string; kind: string; body: string; internal: boolean; author: string | null; createdAt: string }[];
 };
 export type WorkOrderPage = {

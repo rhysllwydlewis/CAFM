@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Work orders follow your own workflow: once an administrator saves a work order workflow, new jobs start in its starting state, the status buttons show its moves and names, a move can ask for a note, and a move limited to certain permissions is refused to everyone else. Without a saved workflow nothing changes. Requests, the board, filters and the phone app still use the built-in statuses for now.
 - Switching organisations in the contractor portal: a contractor who works for more than one organisation sees a **Working for** row at the top of **My jobs** and moves between them in one click, landing on that organisation's start page.
 - Workflow definitions (data and API): on plans with workflows, administrators can save the states and moves for requests and work orders, with who may make each move and which fields it needs. The saved workflow is checked so every state can be reached and the work can finish, every save is a version, and any earlier version can be put back. Screens and the statuses themselves follow in later batches.
 - Photos from the contractor portal: on an accepted job, contractors can add before, after or other photos with a caption. Staff see them on the work order.

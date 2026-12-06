@@ -32,7 +32,6 @@ import {
   WORK_ORDER_REASSIGNABLE,
   WORK_ORDER_UNASSIGNABLE,
   workOrderCommentSchema,
-  workOrderNextStatuses,
   type RequestStatus,
   type WorkOrderPage,
   type WorkOrderStatus,
@@ -51,6 +50,7 @@ import { activeCustomFields, mergeCustom } from '../../core/config';
 import { PrismaService } from '../../core/prisma.service';
 import type { AuthContext } from '../../core/session';
 import { parse } from '../../core/validation';
+import { behaviourOf, loadWorkOrderWorkflow, workOrderMoves, workOrderStatusLabel } from './work-order-workflow';
 import { CLOSED, requestRelations, requestTargets, slaSchedule } from '../helpdesk/request-records';
 import { requestDeadline } from '../helpdesk/request-sla';
 import { notifyLinkedRequesters, notifyRequester } from '../helpdesk/request-notifications';
@@ -592,19 +592,34 @@ export class WorkOrdersController {
     return withWorkOrderWrite(this.db, req.auth!, ['work_orders.edit', 'work_orders.close'], async (tx, auth) => {
       const before = await getWorkOrder(tx, auth, id);
       if (before.version !== input.version) throw staleWorkOrder();
-      const current = before.status as WorkOrderStatus;
-      if (!workOrderNextStatuses(current, auth.access!.permissions).includes(input.status)) {
-        throw new UnprocessableEntityException('That status change is unavailable.');
+      const current = before.status;
+      const workflow = await loadWorkOrderWorkflow(tx, auth.membership!.tenantId);
+      const move = workOrderMoves(workflow, current, auth.access!.permissions).find((m) => m.status === input.status);
+      if (!move) throw new UnprocessableEntityException('That status change is unavailable.');
+      if (move.requireReason && !input.note) {
+        throw new UnprocessableEntityException({ code: 'reason_required', message: 'Add a note saying why.' });
       }
       const to = input.status;
-      await assertChecklistsAllow(tx, auth.membership!.tenantId, id, current, to);
-      const { reopened, data, clockNote } = await statusChange(tx, before, current, to, input.pauseReason, new Date());
+      // A state the organisation added behaves as the built-in status its category matches.
+      const from = behaviourOf(workflow, current);
+      const effective = behaviourOf(workflow, to);
+      // The database allows a pause reason and a stopped SLA clock only on the built-in paused status, so a paused
+      // state the organisation added keeps the clock running and takes no reason.
+      const pauseReason = to === 'paused' ? input.pauseReason : undefined;
+      await assertChecklistsAllow(tx, auth.membership!.tenantId, id, from, effective);
+      const { reopened, data, clockNote } = await statusChange(tx, before, from, effective, pauseReason, new Date());
       const next = await tx.workOrder.update({
         where: { id },
         include: workOrderRelations,
-        data: { ...data, version: { increment: 1 } },
+        data: { ...data, status: to, version: { increment: 1 } },
       });
-      await entry(tx, before, auth, 'status', statusEntryBody(to, input.pauseReason, input.note, clockNote));
+      await entry(
+        tx,
+        before,
+        auth,
+        'status',
+        statusEntryBody(workOrderStatusLabel(workflow, to), pauseReason, input.note, clockNote),
+      );
       await audit(
         tx,
         auth,
@@ -614,7 +629,7 @@ export class WorkOrdersController {
           entityId: id,
           changes: {
             before: { status: current },
-            after: { status: to, pauseReason: input.pauseReason ?? null },
+            after: { status: to, pauseReason: pauseReason ?? null },
             sla: clockNote,
           },
         },
@@ -623,13 +638,13 @@ export class WorkOrdersController {
       // A visit raised from a PPM schedule tells the schedule it has been done, or dropped.
       if (next.ppmScheduleAssetId && next.scheduledFor) {
         const tenantId = auth.membership!.tenantId;
-        if (to === 'completed') {
+        if (effective === 'completed') {
           await recordPpmDone(tx, tenantId, next.ppmScheduleAssetId, localDate(new Date(), PPM_TIME_ZONE));
-        } else if (to === 'cancelled') {
+        } else if (effective === 'cancelled') {
           await recordPpmCancelled(tx, tenantId, next.ppmScheduleAssetId, next.scheduledFor.toISOString().slice(0, 10));
         }
       }
-      if (next.requestId && (to === 'completed' || reopened || to === 'cancelled')) {
+      if (next.requestId && (effective === 'completed' || reopened || effective === 'cancelled')) {
         await syncRequest(tx, auth.membership!.tenantId, next.requestId, { auth, ip: req.ip });
       }
       return workOrderSummary(next);
@@ -644,20 +659,31 @@ export class WorkOrdersController {
       const tenantId = auth.membership!.tenantId;
       const before = await getWorkOrder(tx, auth, id);
       if (before.version !== input.version) throw staleWorkOrder();
+      const workflow = await loadWorkOrderWorkflow(tx, tenantId);
       const current = before.status as WorkOrderStatus;
       if (input.assigneeId === before.assigneeId) return workOrderSummary(before);
-      if (input.assigneeId === null && !WORK_ORDER_UNASSIGNABLE.includes(current)) {
+      // A state the organisation added counts as the built-in status its category matches.
+      const behaves = behaviourOf(workflow, current);
+      // With a saved workflow, an assigned job that is still in an open state can be unassigned too.
+      const unassignable = WORK_ORDER_UNASSIGNABLE.includes(behaves) || (!!workflow && behaves === 'logged');
+      if (input.assigneeId === null && !unassignable) {
         throw new UnprocessableEntityException('This work order can’t be unassigned now.');
       }
-      if (input.assigneeId !== null && !WORK_ORDER_REASSIGNABLE.includes(current)) {
+      if (input.assigneeId !== null && !WORK_ORDER_REASSIGNABLE.includes(behaves)) {
         throw new UnprocessableEntityException('This work order can’t be reassigned now.');
       }
       if (input.assigneeId && !(await eligibleTechnician(tx, tenantId, input.assigneeId, before.locationId))) {
         throw new NotFoundException('Available assignee not found.');
       }
       // A new assignee has not accepted yet. A paused job stays paused.
-      const status: WorkOrderStatus =
-        input.assigneeId === null ? 'logged' : current === 'paused' ? 'paused' : 'assigned';
+      // Under a saved workflow, assigning someone leaves the status as it is.
+      const status: string = workflow
+        ? current
+        : input.assigneeId === null
+          ? 'logged'
+          : current === 'paused'
+            ? 'paused'
+            : 'assigned';
       const now = new Date();
       // Choosing a person takes the job back from a contractor, whose link stops working.
       if (input.assigneeId && before.contractors[0]) {
