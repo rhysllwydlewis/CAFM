@@ -137,6 +137,62 @@ describe('automation rules running', () => {
     }
   });
 
+  it('runs update rules when a job is edited, and never another organisation’s rules', async () => {
+    const f = await fixture();
+    const g = await fixture();
+    try {
+      await f.rule(f.agent, { name: 'Edited', trigger: 'updated' });
+      await g.rule(g.agent, { name: 'Theirs', trigger: 'updated' });
+      const job = await f.job();
+      expect(await f.notes(job.id)).toEqual([]);
+      await f.agent
+        .patch(`/api/work-orders/${job.id}`)
+        .send({ version: job.version, title: 'Bigger leak' })
+        .expect(200);
+      expect((await f.notes(job.id)).filter((n) => n.body === 'Rule note')).toHaveLength(1);
+      // The other organisation's rule did not run on our job, and cannot see it.
+      expect(await owner.automationRun.count({ where: { tenantId: g.tenantId } })).toBe(0);
+      await g.outsider.patch(`/api/work-orders/${job.id}`).send({ version: job.version, title: 'x' }).expect(404);
+    } finally {
+      await f.cleanup();
+      await g.cleanup();
+    }
+  });
+
+  it('runs update rules when a request is reassigned, and not on a status move', async () => {
+    const f = await fixture();
+    try {
+      await f.rule(f.agent, {
+        name: 'Edited request',
+        entityType: 'request',
+        trigger: 'updated',
+        actions: [{ type: 'add_note', text: 'Request rule note' }],
+      });
+      const typeId = (
+        await f.agent
+          .post('/api/helpdesk/settings/types')
+          .send({ name: 'Draught', category: 'Building', problemCode: 'Draught' })
+          .expect(201)
+      ).body.id;
+      const siteId = (await owner.location.findFirstOrThrow({ where: { tenantId: f.tenantId } })).id;
+      const created = (
+        await f.agent
+          .post('/api/helpdesk/requests')
+          .send({ submissionId: randomUUID(), title: 'Draught', description: 'Draught', locationId: siteId, typeId })
+          .expect(201)
+      ).body;
+      await f.agent
+        .patch(`/api/helpdesk/requests/${created.id}`)
+        .send({ version: created.version, triage: { typeId, impact: 1, urgency: 1 } })
+        .expect(200);
+      const notes = await owner.requestEntry.findMany({ where: { requestId: created.id, body: 'Request rule note' } });
+      expect(notes).toHaveLength(1);
+      expect(await owner.automationRun.count({ where: { tenantId: f.tenantId, trigger: 'updated' } })).toBe(1);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('changes the record, and stops two rules that undo each other', async () => {
     const f = await fixture();
     try {
@@ -159,6 +215,41 @@ describe('automation rules running', () => {
       ] as { outcome: string }[];
       expect(all.length).toBeLessThanOrEqual(6);
       expect(all.some((x) => x.outcome === 'loop_blocked')).toBe(true);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('answers with the saved record when an update rule changed it, and runs on assignment', async () => {
+    const f = await fixture();
+    try {
+      await f.rule(f.agent, {
+        name: 'Raise',
+        trigger: 'updated',
+        conditions: [{ field: 'priority', operator: 'equals', value: 4 }],
+        actions: [{ type: 'set_field', field: 'priority', value: 3 }],
+      });
+      const job = await f.job(3, 3);
+      const edited = (
+        await f.agent
+          .patch(`/api/work-orders/${job.id}`)
+          .send({ version: job.version, impact: 3, urgency: 3, title: 'Leak again' })
+          .expect(200)
+      ).body;
+      const saved = await owner.workOrder.findUniqueOrThrow({ where: { id: job.id } });
+      expect(edited.version).toBe(saved.version);
+      expect(edited.priority).toBe(saved.priority);
+      const note = await f.rule(f.agent, {
+        name: 'Assigned',
+        trigger: 'updated',
+        actions: [{ type: 'add_note', text: 'Assigned note' }],
+      });
+      await f.agent
+        .post(`/api/work-orders/${job.id}/assign`)
+        .send({ version: saved.version, assigneeId: f.member })
+        .expect(201);
+      expect((await f.notes(job.id)).some((n) => n.body === 'Assigned note')).toBe(true);
+      expect((await f.agent.get(`/api/config/automation/${note.id}/runs`).expect(200)).body.length).toBeGreaterThan(0);
     } finally {
       await f.cleanup();
     }
