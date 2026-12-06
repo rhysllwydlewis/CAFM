@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
         '/m/',
         '/portal/',
         '/job/',
+        '/shared/',
         '/asset-qr/',
         '/location-qr/',
         '/t/',

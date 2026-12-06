@@ -64,6 +64,7 @@ model Document {
   type           DocumentType?      @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict)
   versions       DocumentVersion[]
   links          DocumentLink[]
+  shares         DocumentShare[]
   files          RecordAttachment[]
 
   @@unique([tenantId, id])
@@ -108,4 +109,27 @@ model DocumentLink {
   @@unique([tenantId, documentId, recordType, recordId])
   @@index([tenantId, recordType, recordId])
   @@map("document_link")
+}
+
+/// An expiring link that lets someone outside the organisation download a document's current file. Only a hash of
+/// the token is stored; the token itself is shown once, when the link is made.
+model DocumentShare {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  documentId     String    @map("document_id") @db.Uuid
+  /// Who it was shared with, for the record (a name or an email address); it is never used to send anything.
+  recipient      String
+  tokenHash      String    @unique @map("token_hash")
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  downloadCount  Int       @default(0) @map("download_count")
+  lastDownloadAt DateTime? @map("last_download_at") @db.Timestamptz(3)
+  createdById    String?   @map("created_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant         Tenant    @relation(fields: [tenantId], references: [id])
+  document       Document  @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, documentId, createdAt])
+  @@map("document_share")
 }

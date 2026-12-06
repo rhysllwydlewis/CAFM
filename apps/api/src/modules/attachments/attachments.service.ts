@@ -377,6 +377,43 @@ export class AttachmentsService {
       if (!record) throw new NotFoundException('Attachment not found.');
       return record;
     });
+    return this.serve(tenantId, id, file, options);
+  }
+
+  /**
+   * One stored file for an external share link. There is no session: the caller has already proved the link and
+   * its organisation, so this reads one attachment of that organisation and nothing else.
+   */
+  async downloadForShare(tenantId: string, id: string) {
+    const file = await withTenant(this.db, tenantId, async (tx) => {
+      const record = await tx.recordAttachment.findFirst({
+        where: { tenantId, id },
+        select: {
+          filename: true,
+          mediaType: true,
+          checksum: true,
+          byteLength: true,
+          storage: { select: { data: true } },
+        },
+      });
+      if (!record) throw new NotFoundException('Attachment not found.');
+      return record;
+    });
+    return this.serve(tenantId, id, file, {});
+  }
+
+  private async serve(
+    tenantId: string,
+    id: string,
+    file: {
+      filename: string;
+      mediaType: string;
+      checksum: string;
+      byteLength: number;
+      storage: { data: Uint8Array } | null;
+    },
+    options: { inline?: boolean },
+  ) {
     const data = file.storage ? Buffer.from(file.storage.data) : await this.store.get(tenantId, id, file.byteLength);
     if (data.byteLength !== file.byteLength || digest(data) !== file.checksum) {
       throw new ServiceUnavailableException('File data could not be verified.');
