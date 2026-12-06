@@ -367,6 +367,7 @@ export class ContractorPortalController {
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('Content-Security-Policy', "default-src 'none'; sandbox")
   photo(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Param('fileId', ParseUUIDPipe) fileId: string) {
+    assertAccess(req.auth!.access, 'work_orders');
     return this.files.download(req, { type: 'portalJob', id }, fileId);
   }
 

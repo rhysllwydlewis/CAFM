@@ -32,6 +32,8 @@ export function JobPhotos({ id, number }: { id: string; number: string }) {
   function toggle() {
     const next = !open;
     setOpen(next);
+    // The file input is unmounted with the panel, so a chosen file must not outlive its display.
+    if (!next) setFile(null);
     if (next && photos === null) void load();
   }
 
