@@ -172,7 +172,7 @@ Administrators with the **Set data retention periods and place or release legal 
 
 ## Automation rules
 
-Automation rules do something when a record changes: **when** it happens, **if** the record looks a certain way, **then** do this. Switched-on rules run when a request or work order is created or changes status (the `created` and `status_changed` triggers); the screen comes next.
+Automation rules do something when a record changes: **when** it happens, **if** the record looks a certain way, **then** do this. Switched-on rules run when a request or work order is created, changes status, is edited (assignee, triage or details: the `updated` trigger) or, for a work order, first misses a service level target (`sla_breached`, checked every five minutes by the worker, once per missed target, and only when someone is told about the breach). The screen comes next.
 
 - A rule is for work orders or requests, starts on a trigger (created, updated, status changed or service level breached), has conditions (all or any must hold) and one or more actions (set the priority or assignee, notify people, add a note). New rules are **switched off**.
 - `GET/POST /api/config/automation`, `GET/PUT/DELETE /api/config/automation/:id` need `settings.manage` and a plan with workflows. Every save is a version; `POST /:id/rollback` puts one back, switched off.

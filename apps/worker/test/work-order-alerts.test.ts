@@ -381,3 +381,102 @@ it('sends no alerts for an organisation whose plan does not include work orders'
     await owner.tenant.delete({ where: { id: tenant.id } });
   }
 });
+
+it('runs the SLA breached rules once for a newly missed target', async () => {
+  const tenant = await owner.tenant.create({
+    data: { slug: 'sla-rules-' + randomUUID(), name: 'SLA rules test', plan: 'professional' },
+  });
+  const where = { tenantId: tenant.id };
+  const accountIds: string[] = [];
+  try {
+    await owner.role.create({
+      data: {
+        ...where,
+        key: 'supervisor',
+        name: 'Supervisor',
+        permissions: ['work_orders.read', 'work_orders.assign'],
+        scope: 'all',
+      },
+    });
+    const account = await owner.account.create({
+      data: { name: 'Boss', email: randomUUID() + '@test.example', passwordHash: 'fixture' },
+    });
+    accountIds.push(account.id);
+    await owner.membership.create({
+      data: {
+        ...where,
+        role: 'supervisor',
+        locationScoped: false,
+        status: 'active',
+        licence: 'full',
+        accountId: account.id,
+      },
+    });
+    const site = await owner.location.create({ data: { ...where, name: 'Main site', code: 'M', kind: 'site' } });
+    await owner.locationPath.create({ data: { ...where, ancestorId: site.id, descendantId: site.id } });
+    await owner.automationRule.create({
+      data: {
+        ...where,
+        name: 'Missed',
+        entityType: 'work_order',
+        trigger: 'sla_breached',
+        enabled: true,
+        conditions: [],
+        actions: [{ type: 'add_note', text: 'Missed target' }],
+      } as never,
+    });
+    const now = new Date('2026-11-23T12:00:00Z');
+    const job = await owner.workOrder.create({
+      data: {
+        ...where,
+        number: 'WO-1',
+        title: 'Late job',
+        description: 'Test',
+        locationId: site.id,
+        impact: 2,
+        urgency: 2,
+        priority: 3,
+        status: 'logged',
+        submissionKey: randomUUID(),
+        submissionHash: 'test',
+        createdAt: minutes(now, -600),
+        fixDueAt: minutes(now, -15),
+      } as never,
+    });
+    await notifyWorkOrderSla(db, tenant.id, now);
+    // Someone else is made a supervisor after the first scan: they are told, but the rules do not run again.
+    const late = await owner.account.create({
+      data: { name: 'Late', email: randomUUID() + '@test.example', passwordHash: 'fixture' },
+    });
+    accountIds.push(late.id);
+    await owner.membership.create({
+      data: {
+        ...where,
+        role: 'supervisor',
+        locationScoped: false,
+        status: 'active',
+        licence: 'full',
+        accountId: late.id,
+      },
+    });
+    await notifyWorkOrderSla(db, tenant.id, minutes(now, 5));
+    expect(await owner.notification.count({ where: { workOrderId: job.id, recipientId: { not: undefined } } })).toBe(2);
+    const notes = await owner.workOrderEntry.findMany({ where: { workOrderId: job.id, body: 'Missed target' } });
+    expect(notes).toHaveLength(1);
+    expect(await owner.automationRun.count({ where: { ...where, trigger: 'sla_breached', outcome: 'matched' } })).toBe(
+      1,
+    );
+  } finally {
+    await owner.automationRun.deleteMany({ where });
+    await owner.automationRule.deleteMany({ where });
+    await owner.outboxMessage.deleteMany({ where });
+    await owner.notification.deleteMany({ where });
+    await owner.workOrderEntry.deleteMany({ where });
+    await owner.workOrder.deleteMany({ where });
+    await owner.location.deleteMany({ where });
+    await owner.membership.deleteMany({ where });
+    await owner.role.deleteMany({ where });
+    await owner.account.deleteMany({ where: { id: { in: accountIds } } });
+    await owner.tenant.delete({ where: { id: tenant.id } });
+  }
+});
