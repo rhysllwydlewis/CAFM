@@ -168,14 +168,24 @@ export function RetentionManager({
   async function download(person: AdminUser) {
     setPersonFeedback(undefined);
     try {
-      const data = await adminRead<unknown>(`/admin/retention/subjects/${person.membershipId}/export`);
+      const data = await adminRead<Record<string, unknown>>(`/admin/retention/subjects/${person.membershipId}/export`);
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url;
       link.download = `data-held-about-${person.membershipId}.json`;
       link.click();
       URL.revokeObjectURL(url);
-      setPersonFeedback({ text: `Downloaded the data held about ${person.name}.` });
+      const cut = Object.entries(data)
+        .filter(([, v]) => typeof v === 'object' && v !== null && (v as { truncated?: unknown }).truncated === true)
+        .map(([key]) => key);
+      setPersonFeedback(
+        cut.length > 0
+          ? {
+              text: `Downloaded, but the file is incomplete: ${cut.join(', ')} had too many records to include in full. Do not send it as a complete subject access response.`,
+              error: true,
+            }
+          : { text: `Downloaded the data held about ${person.name}.` },
+      );
     } catch (e) {
       setPersonFeedback(message(e, 'Could not download the data.'));
     }
