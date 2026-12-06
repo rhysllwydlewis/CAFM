@@ -75,15 +75,15 @@ model WorkflowDefinition {
 
 /// A state a record can be in. `category` keeps reports and SLA clocks meaningful whatever the label.
 model WorkflowState {
-  id           String             @id @default(uuid(7)) @db.Uuid
-  tenantId     String             @map("tenant_id") @db.Uuid
-  workflowId   String             @map("workflow_id") @db.Uuid
-  key          String
-  label        String
-  category     String
-  initial      Boolean            @default(false)
-  position     Int                @default(0)
-  workflow     WorkflowDefinition @relation(fields: [tenantId, workflowId], references: [tenantId, id], onDelete: Cascade)
+  id         String             @id @default(uuid(7)) @db.Uuid
+  tenantId   String             @map("tenant_id") @db.Uuid
+  workflowId String             @map("workflow_id") @db.Uuid
+  key        String
+  label      String
+  category   String
+  initial    Boolean            @default(false)
+  position   Int                @default(0)
+  workflow   WorkflowDefinition @relation(fields: [tenantId, workflowId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([workflowId, key])
   @@map("workflow_state")
@@ -104,4 +104,49 @@ model WorkflowTransition {
 
   @@unique([workflowId, fromKey, toKey])
   @@map("workflow_transition")
+}
+
+/// A "when, if, then" rule on a record type. Conditions and actions are validated JSON (config-engine).
+/// New rules start switched off. Tenant-owned (RLS).
+model AutomationRule {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  tenantId    String          @map("tenant_id") @db.Uuid
+  name        String
+  entityType  String          @map("entity_type")
+  trigger     String
+  match       String          @default("all")
+  conditions  Json            @default("[]")
+  actions     Json            @default("[]")
+  enabled     Boolean         @default(false)
+  version     Int             @default(1)
+  createdById String?         @map("created_by_id") @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  runs        AutomationRun[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, entityType, trigger, enabled])
+  @@map("automation_rule")
+}
+
+/// One evaluation of a rule: a real run or a test run. Kept for the run history and loop protection.
+model AutomationRun {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  ruleId     String         @map("rule_id") @db.Uuid
+  mode       String
+  entityType String         @map("entity_type")
+  entityId   String?        @map("entity_id")
+  trigger    String
+  outcome    String
+  depth      Int            @default(0)
+  details    Json           @default("{}")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant     Tenant         @relation(fields: [tenantId], references: [id])
+  rule       AutomationRule @relation(fields: [tenantId, ruleId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, ruleId, createdAt])
+  @@index([tenantId, ruleId, entityId, createdAt])
+  @@map("automation_run")
 }

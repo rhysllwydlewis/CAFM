@@ -79,6 +79,7 @@ export async function resetDemo(
     db.complianceType.deleteMany({ where }),
     db.asset.deleteMany({ where }),
     db.assetClass.deleteMany({ where }),
+    db.automationRule.deleteMany({ where }),
     db.team.deleteMany({ where }),
     db.moduleSetting.deleteMany({ where }),
     db.termOverride.deleteMany({ where }),

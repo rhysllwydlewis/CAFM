@@ -164,3 +164,13 @@ Administrators with the **Set data retention periods and place or release legal 
 - **Moves:** each move has a from and a to status, the button label, who can make it and whether a reason is needed.
 - The screen lists problems in plain words (a status nobody can reach, one with no way out, no done status) and holds Save back until they are fixed. The API checks again.
 - Every save is a new version. **Version history** lists them and **Put back** saves an earlier one as a new version. Changes also show in Configuration history and the audit log.
+
+## Automation rules
+
+Automation rules do something when a record changes: **when** it happens, **if** the record looks a certain way, **then** do this. This batch gives the rules and their API; running them on real records, and the screen, come next.
+
+- A rule is for work orders or requests, starts on a trigger (created, updated, status changed or service level breached), has conditions (all or any must hold) and one or more actions (set the priority or assignee, notify people, add a note). New rules are **switched off**.
+- `GET/POST /api/config/automation`, `GET/PUT/DELETE /api/config/automation/:id` need `settings.manage` and a plan with workflows. Every save is a version; `POST /:id/rollback` puts one back, switched off.
+- **Test run:** `POST /api/config/automation/:id/test` with a sample record says which conditions held and what would happen. It changes nothing and is kept in the run history (`GET /:id/runs`).
+- **Loop protection:** a rule never runs twice in one chain, a chain stops after 3 rules, and a rule runs at most 5 times an hour on one record.
+- Changes are audited (`automation.created`, `automation.saved`, `automation.deleted`, `automation.rolled_back`). An organisation can have up to 100 rules.

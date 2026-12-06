@@ -2722,3 +2722,52 @@ it('isolates workflow definitions, states and transitions between organisations'
   // Deleting the definition removes its states and moves.
   expect(await withTenant(db, demo, (tx) => tx.workflowState.count({ where: { workflowId: wf.id } }))).toBe(0);
 });
+
+it('isolates automation rules and their run history between organisations', async () => {
+  const rule = await withTenant(db, demo, (tx) =>
+    tx.automationRule.create({
+      data: {
+        tenantId: demo,
+        name: 'RLS rule',
+        entityType: 'work_order',
+        trigger: 'created',
+        actions: [{ type: 'add_note', text: 'x' }],
+      },
+    }),
+  );
+  await withTenant(db, demo, (tx) =>
+    tx.automationRun.create({
+      data: {
+        tenantId: demo,
+        ruleId: rule.id,
+        mode: 'test',
+        entityType: 'work_order',
+        trigger: 'created',
+        outcome: 'matched',
+      },
+    }),
+  );
+  try {
+    expect(await withTenant(db, starter, (tx) => tx.automationRule.count())).toBe(0);
+    expect(await withTenant(db, starter, (tx) => tx.automationRun.count())).toBe(0);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.automationRule.updateMany({ where: { id: rule.id }, data: { enabled: true } }),
+      ),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.automationRule.deleteMany({ where: { id: rule.id } }))).toEqual({
+      count: 0,
+    });
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.automationRule.create({
+          data: { tenantId: demo, name: 'planted', entityType: 'request', trigger: 'created' },
+        }),
+      ),
+    ).rejects.toThrow();
+  } finally {
+    await withTenant(db, demo, (tx) => tx.automationRule.deleteMany({ where: { id: rule.id } }));
+  }
+  // Deleting the rule removes its history.
+  expect(await withTenant(db, demo, (tx) => tx.automationRun.count({ where: { ruleId: rule.id } }))).toBe(0);
+});

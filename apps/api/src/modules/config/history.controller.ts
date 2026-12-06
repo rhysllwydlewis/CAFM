@@ -24,6 +24,10 @@ const KINDS = {
       return typeof type === 'string' ? `/api/config/workflows/${type}/rollback` : null;
     },
   },
+  automation_rule: {
+    label: 'Automation rule',
+    rollback: (id: string, _data: unknown) => `/api/config/automation/${id}/rollback`,
+  },
   number_sequence: {
     label: 'Reference numbers',
     rollback: (id: string, _data: unknown) => `/api/config/numbering/${id}/rollback`,
