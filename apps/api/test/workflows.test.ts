@@ -70,8 +70,11 @@ describe('workflow definitions', () => {
         .send(workflow('Bad', [orphan]))
         .expect(422);
       expect(res.body.problems).toContain('The state "Stuck" cannot be reached.');
-      const unknown = workflow('Unknown permission');
-      unknown.transitions[0]!.permissions = ['made.up'];
+      const base = workflow('Unknown permission');
+      const unknown = {
+        ...base,
+        transitions: [{ ...base.transitions[0]!, permissions: ['made.up'] }, ...base.transitions.slice(1)],
+      };
       const bad = await agent.put('/api/config/workflows/work_order').send(unknown).expect(422);
       expect(bad.body.problems).toContain('The move "Start" needs "made.up", which is not a permission.');
       await agent.put('/api/config/workflows/request').send(workflow('Mismatch')).expect(422);
