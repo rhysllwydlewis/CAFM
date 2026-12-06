@@ -61,6 +61,7 @@ export function RequestTable({
   columns: chosen,
   group,
   bulk = false,
+  bulkStatuses,
 }: {
   items: RequestSummary[];
   now: number;
@@ -72,6 +73,8 @@ export function RequestTable({
   group?: string;
   /** Lets rows be ticked for a bulk action. Only for people who manage requests. */
   bulk?: boolean;
+  /** The statuses a bulk change can choose from, as the organisation's workflow names them. */
+  bulkStatuses?: { status: string; label: string; requireReason: boolean }[];
 }) {
   const priorityName = usePriorityName();
   const GROUP_LABELS = groupLabels(priorityName);
@@ -125,6 +128,7 @@ export function RequestTable({
       {bulk && (
         <RequestBulkBar
           selected={selected}
+          statuses={bulkStatuses}
           onDone={(changed) => setTicked((current) => new Set([...current].filter((id) => !changed.includes(id))))}
         />
       )}
