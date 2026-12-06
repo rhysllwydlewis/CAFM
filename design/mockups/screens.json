@@ -752,6 +752,14 @@
     "file": "09-insights-admin.js"
   },
   {
+    "id": "admin-17-workflow-states",
+    "group": "Super User administration",
+    "title": "Workflow statuses and moves",
+    "viewport": "desktop",
+    "theme": "light",
+    "file": "09-insights-admin.js"
+  },
+  {
     "id": "admin-05-forms",
     "group": "Super User administration",
     "title": "Fields & form designer",

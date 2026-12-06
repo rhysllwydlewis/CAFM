@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createTenant, PrismaClient } from '@fmstead/db';
 
 async function signInAs(page: Page, persona: string) {
@@ -312,6 +312,92 @@ test('business calendars say what a missing calendar means and page through a la
     await db.$transaction(async (tx) => {
       await tx.session.deleteMany({ where });
       await tx.location.deleteMany({ where });
+      await tx.auditEvent.deleteMany({ where });
+      await tx.invite.deleteMany({ where });
+      await tx.outboxMessage.deleteMany({ where });
+      await tx.membership.deleteMany({ where });
+      await tx.role.deleteMany({ where });
+      await tx.authEvent.deleteMany({ where: account ? { accountId: account.id } : where });
+      if (account) await tx.account.delete({ where: { id: account.id } });
+      await tx.tenant.delete({ where: { id: where.tenantId } });
+    });
+    await db.$disconnect();
+  }
+});
+
+test('an administrator saves work order statuses and puts an earlier version back', async ({ page }) => {
+  test.setTimeout(60_000);
+  const suffix = randomUUID().slice(0, 8);
+  const email = 'workflows-' + suffix + '@test.example';
+  const password = 'Pw-' + randomUUID();
+  const db = new PrismaClient({
+    datasourceUrl: process.env.DATABASE_URL ?? 'postgresql://cafm:cafm@localhost:5432/cafm_dev',
+  });
+  const tenant = await createTenant(db, {
+    name: 'Workflows test estate',
+    slug: 'workflows-' + suffix,
+    plan: 'professional',
+    adminEmail: email,
+    appUrl: 'http://localhost:3000',
+  });
+  const where = { tenantId: tenant.tenantId };
+  try {
+    const token = tenant.inviteUrl.split('/').at(-1);
+    expect(
+      (
+        await page.request.post('/api/auth/invites/' + token + '/accept', {
+          data: { name: 'Test administrator', password, acceptTerms: true },
+        })
+      ).ok(),
+    ).toBe(true);
+    // Pressed by keyboard: on a phone the administration menu can cover a pointer click.
+    const press = async (button: Locator) => {
+      await button.focus();
+      await page.keyboard.press('Enter');
+    };
+    await page.goto('/app/admin/workflows');
+    await expect(page.getByRole('heading', { name: 'Statuses and moves', level: 2 })).toBeVisible();
+    await expect(page.getByText('Using the standard statuses.')).toBeVisible();
+    await assertAccessible(page);
+
+    // A new status with no way in or out is a problem, and saving is held back until it is fixed.
+    await press(page.getByRole('button', { name: 'Add status' }));
+    await expect(page.getByRole('alert').filter({ hasText: 'cannot be reached' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save workflow' })).toBeDisabled();
+    await press(page.getByRole('button', { name: 'Add move' }));
+    const lastMove = page.getByRole('row').last();
+    await lastMove.getByLabel(/^From status/).selectOption({ label: 'Paused' });
+    await lastMove.getByLabel(/^To status/).selectOption({ label: 'New status 11' });
+    await press(page.getByRole('button', { name: 'Add move' }));
+    const outMove = page.getByRole('row').last();
+    await outMove.getByLabel(/^From status/).selectOption({ label: 'New status 11' });
+    await outMove.getByLabel(/^To status/).selectOption({ label: 'Paused' });
+    const added = page.getByLabel(/^Name of status status_/);
+    await expect(added).toHaveCount(1);
+    await added.fill('Awaiting parts');
+    await expect(page.getByRole('alert').filter({ hasText: 'problem' })).toHaveCount(0);
+
+    await press(page.getByRole('button', { name: 'Save workflow' }));
+    await expect(page.getByText('Work orders workflow saved as version 1.')).toBeVisible();
+    expect(await db.workflowState.count({ where: { ...where, key: { startsWith: 'status_' } } })).toBe(1);
+
+    await added.fill('Waiting for parts');
+    await press(page.getByRole('button', { name: 'Save workflow' }));
+    await expect(page.getByText('Work orders workflow saved as version 2.')).toBeVisible();
+
+    await press(page.getByRole('button', { name: 'Version history' }));
+    await press(page.getByRole('row', { name: /v1/ }).getByRole('button', { name: 'Put back' }));
+    await expect(page.getByText('Put back version 1 as a new version.')).toBeVisible();
+    await expect(added).toHaveValue('Awaiting parts');
+    await assertAccessible(page);
+  } finally {
+    const account = await db.account.findUnique({ where: { email } });
+    await db.$transaction(async (tx) => {
+      await tx.session.deleteMany({ where });
+      await tx.workflowTransition.deleteMany({ where });
+      await tx.workflowState.deleteMany({ where });
+      await tx.workflowDefinition.deleteMany({ where });
+      await tx.configVersion.deleteMany({ where });
       await tx.auditEvent.deleteMany({ where });
       await tx.invite.deleteMany({ where });
       await tx.outboxMessage.deleteMany({ where });

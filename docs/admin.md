@@ -148,3 +148,12 @@ Anyone can turn on two-step verification from the name at the foot of the side m
 - **Safeguards:** a code can be used once (the app's code for the same 30 seconds is refused a second time), five wrong codes end the sign-in attempt and the person starts again from the password, and the secret is stored encrypted. Set `MFA_ENCRYPTION_KEY` (a long random value) on any real deployment; the API refuses to enrol anyone in production without it.
 
 API (all for the signed-in person): `GET /api/auth/mfa`, `POST /api/auth/mfa/enrol`, `/confirm`, `/recovery-codes` and `/disable`; the sign-in step is `POST /api/auth/mfa/verify`. An administrator's reset is `POST /api/people/:membershipId/mfa/reset` (`people.manage`). Passkeys come in Phase 2A and SMS codes are not offered (SIM-swap risk).
+
+## Workflows: statuses and moves
+
+**Administration > Workflows** (Administrator and Super User, on plans with workflows) edits the statuses and moves for work orders and for requests. Until you save, the standard statuses are in use. Saving them unchanged keeps today's behaviour.
+
+- **Statuses:** rename, reorder, add and remove. Each counts as open, in progress, paused, done or cancelled, so reports and service level clocks work whatever you call it. Exactly one status is where new records start.
+- **Moves:** each move has a from and a to status, the button label, who can make it and whether a reason is needed.
+- The screen lists problems in plain words (a status nobody can reach, one with no way out, no done status) and holds Save back until they are fixed. The API checks again.
+- Every save is a new version. **Version history** lists them and **Put back** saves an earlier one as a new version. Changes also show in Configuration history and the audit log.
