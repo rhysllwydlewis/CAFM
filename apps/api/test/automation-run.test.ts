@@ -220,6 +220,41 @@ describe('automation rules running', () => {
     }
   });
 
+  it('answers with the saved record when an update rule changed it, and runs on assignment', async () => {
+    const f = await fixture();
+    try {
+      await f.rule(f.agent, {
+        name: 'Raise',
+        trigger: 'updated',
+        conditions: [{ field: 'priority', operator: 'equals', value: 4 }],
+        actions: [{ type: 'set_field', field: 'priority', value: 3 }],
+      });
+      const job = await f.job(3, 3);
+      const edited = (
+        await f.agent
+          .patch(`/api/work-orders/${job.id}`)
+          .send({ version: job.version, impact: 3, urgency: 3, title: 'Leak again' })
+          .expect(200)
+      ).body;
+      const saved = await owner.workOrder.findUniqueOrThrow({ where: { id: job.id } });
+      expect(edited.version).toBe(saved.version);
+      expect(edited.priority).toBe(saved.priority);
+      const note = await f.rule(f.agent, {
+        name: 'Assigned',
+        trigger: 'updated',
+        actions: [{ type: 'add_note', text: 'Assigned note' }],
+      });
+      await f.agent
+        .post(`/api/work-orders/${job.id}/assign`)
+        .send({ version: saved.version, assigneeId: f.member })
+        .expect(201);
+      expect((await f.notes(job.id)).some((n) => n.body === 'Assigned note')).toBe(true);
+      expect((await f.agent.get(`/api/config/automation/${note.id}/runs`).expect(200)).body.length).toBeGreaterThan(0);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('lets a rule name the same person in two notify actions', async () => {
     const f = await fixture();
     try {

@@ -598,22 +598,17 @@ export class RequestsController {
       const event = effective === 'completed' ? 'request.completed' : 'request.progress';
       const label = requestStatusLabel(workflow, status);
       if (workflowChanged) await notifyRequester(tx, next, event, entry.id, label);
-      if (status !== current) {
-        await notifyLinkedRequesters(tx, next.tenantId, next.id, behaves, effective);
-        await runAutomation(tx, {
-          tenantId: next.tenantId,
-          entityType: 'request',
-          entityId: next.id,
-          trigger: 'status_changed',
-        });
-      } else {
-        // A change that isn't a status move (assignee, classification or priority) starts the "updated" rules.
-        await runAutomation(tx, {
-          tenantId: next.tenantId,
-          entityType: 'request',
-          entityId: next.id,
-          trigger: 'updated',
-        });
+      if (status !== current) await notifyLinkedRequesters(tx, next.tenantId, next.id, behaves, effective);
+      // A change that isn't a status move (assignee, classification or priority) starts the "updated" rules.
+      const rulesChanged = await runAutomation(tx, {
+        tenantId: next.tenantId,
+        entityType: 'request',
+        entityId: next.id,
+        trigger: status !== current ? 'status_changed' : 'updated',
+      });
+      if (rulesChanged) {
+        // A rule changed the record, so answer with what was saved, not what was read before.
+        return requestSummary(await tx.serviceRequest.findUniqueOrThrow({ where: { id }, include: requestRelations }));
       }
       return requestSummary(next);
     });

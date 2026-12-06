@@ -608,7 +608,10 @@ export class WorkOrdersController {
         },
         req.ip,
       );
-      await runAutomation(tx, { tenantId, entityType: 'work_order', entityId: id, trigger: 'updated' });
+      if (await runAutomation(tx, { tenantId, entityType: 'work_order', entityId: id, trigger: 'updated' })) {
+        // A rule changed the record, so answer with what was saved, not what was read before.
+        return workOrderSummary(await tx.workOrder.findUniqueOrThrow({ where: { id }, include: workOrderRelations }));
+      }
       return workOrderSummary(next);
     });
   }
@@ -757,6 +760,9 @@ export class WorkOrdersController {
         },
         req.ip,
       );
+      if (await runAutomation(tx, { tenantId, entityType: 'work_order', entityId: id, trigger: 'updated' })) {
+        return workOrderSummary(await tx.workOrder.findUniqueOrThrow({ where: { id }, include: workOrderRelations }));
+      }
       return workOrderSummary(next);
     });
   }

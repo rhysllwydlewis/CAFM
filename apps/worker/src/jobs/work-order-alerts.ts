@@ -172,6 +172,14 @@ async function alertBatch(tx: Tx, tenantId: string, now: Date, after?: string) {
             : `Work order ${job.number} is close to its ${label} target`,
         body: `${job.title} at ${job.location.name}. The ${label} target ${alert.level === 'breach' ? 'was' : 'is'} ${when}.`,
       }));
+      // Recipients come and go (a reassignment, a new supervisor), so whether this miss was already seen is
+      // read from any earlier alert for the same target and deadline, whoever it went to.
+      const firstBreach =
+        alert.level === 'breach' &&
+        !(await tx.notification.findFirst({
+          where: { tenantId, eventKey: { startsWith: slaEventKey(job.id, alert, '') } },
+          select: { id: true },
+        }));
       const created = await tx.notification.createManyAndReturn({
         data: rows,
         skipDuplicates: true,
@@ -182,8 +190,8 @@ async function alertBatch(tx: Tx, tenantId: string, now: Date, after?: string) {
           data: created.map(({ id }) => ({ tenantId, topic: 'notification.deliver', payload: { notificationId: id } })),
         });
       // A newly missed target starts the organisation's "SLA breached" rules. The alert's stable key means
-      // only the first scan that sees it creates notifications, so the rules run once per missed target.
-      if (alert.level === 'breach' && created.length)
+      // the rules run once per missed target and deadline, whoever is told.
+      if (firstBreach)
         await runAutomation(tx, { tenantId, entityType: 'work_order', entityId: job.id, trigger: 'sla_breached' });
     }
   }

@@ -444,7 +444,23 @@ it('runs the SLA breached rules once for a newly missed target', async () => {
       } as never,
     });
     await notifyWorkOrderSla(db, tenant.id, now);
+    // Someone else is made a supervisor after the first scan: they are told, but the rules do not run again.
+    const late = await owner.account.create({
+      data: { name: 'Late', email: randomUUID() + '@test.example', passwordHash: 'fixture' },
+    });
+    accountIds.push(late.id);
+    await owner.membership.create({
+      data: {
+        ...where,
+        role: 'supervisor',
+        locationScoped: false,
+        status: 'active',
+        licence: 'full',
+        accountId: late.id,
+      },
+    });
     await notifyWorkOrderSla(db, tenant.id, minutes(now, 5));
+    expect(await owner.notification.count({ where: { workOrderId: job.id, recipientId: { not: undefined } } })).toBe(2);
     const notes = await owner.workOrderEntry.findMany({ where: { workOrderId: job.id, body: 'Missed target' } });
     expect(notes).toHaveLength(1);
     expect(await owner.automationRun.count({ where: { ...where, trigger: 'sla_breached', outcome: 'matched' } })).toBe(
