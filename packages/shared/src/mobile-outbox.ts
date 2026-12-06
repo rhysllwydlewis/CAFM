@@ -31,15 +31,15 @@ const size = (n: number) =>
   n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 
 /** One line for the "Waiting to sync" list. */
-export function describeOutboxEntry(entry: OutboxEntry): string {
+export function describeOutboxEntry(entry: OutboxEntry, labels?: Record<string, string> | null): string {
   const { change } = entry;
   if (change.type === 'photo') return `Photo (${size(change.bytes)})`;
   if (change.type === 'signature') return change.role === 'customer' ? 'Customer signature' : 'Technician signature';
   const { item } = change;
   switch (item.kind) {
     case 'status': {
-      const status = item.payload.status as WorkOrderStatus;
-      return 'Status → ' + (WORK_ORDER_STATUS_LABELS[status] ?? 'changed');
+      const status = String(item.payload.status ?? '');
+      return 'Status → ' + (labels?.[status] ?? WORK_ORDER_STATUS_LABELS[status as WorkOrderStatus] ?? 'changed');
     }
     case 'note':
       return 'Note';

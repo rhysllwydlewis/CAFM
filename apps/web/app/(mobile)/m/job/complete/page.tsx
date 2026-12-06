@@ -15,8 +15,13 @@ import { SignaturePad } from '../../signature-pad';
 import { useJob } from '../../use-job';
 
 function Complete() {
-  const id = useSearchParams().get('id') ?? '';
-  const { job, status, checklists, queueChange, changeStatus } = useJob(id);
+  const params = useSearchParams();
+  const id = params.get('id') ?? '';
+  const { job, status, workflow, checklists, queueChange, changeStatus } = useJob(id);
+  // Under the organisation's own workflow the finishing state is the one the person chose; otherwise it is "completed".
+  const wanted = params.get('to') ?? 'completed';
+  const finishing = workflow?.moves.find((move) => move.from === status && move.to === wanted);
+  const target = workflow ? (finishing ? wanted : 'completed') : 'completed';
   const pad = useRef<HTMLCanvasElement | null>(null);
   const [drawn, setDrawn] = useState(false);
   const [name, setName] = useState('');
@@ -86,6 +91,10 @@ function Complete() {
       setError('Enter the time on the job as whole minutes, for example 45.');
       return;
     }
+    if (finishing?.requireReason && !note.trim()) {
+      setError('Add a note saying why.');
+      return;
+    }
     setError('');
     // A second tap while saving would queue the sign-off and the status change twice.
     setSaving(true);
@@ -124,14 +133,14 @@ function Complete() {
         { type: 'signature', role: 'customer', signerName: name.trim() },
         { image: canvas.toDataURL('image/png') },
       );
-      await changeStatus('completed', note.trim() || undefined);
+      await changeStatus(target, note.trim() || undefined);
       setDone(true);
     } finally {
       setSaving(false);
     }
   }
 
-  if (done || status === 'completed') {
+  if (done || status === target) {
     return (
       <>
         {back}

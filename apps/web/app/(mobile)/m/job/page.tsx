@@ -3,14 +3,23 @@
 import { Suspense, useState, type ChangeEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Icon } from '@fmstead/ui';
-import { ATTACHMENT_MAX_BYTES, PHOTO_MEDIA_TYPES, WORK_ORDER_STATUS_LABELS } from '@fmstead/shared';
+import {
+  ATTACHMENT_MAX_BYTES,
+  mobileMovesFrom,
+  mobileStatusLabel,
+  PHOTO_MEDIA_TYPES,
+  WORK_ORDER_STATUS_LABELS,
+} from '@fmstead/shared';
 import { FixSla, PriorityBadge, StatusBadge } from '@/app/(app)/app/work-orders/work-order-parts';
 import { ChecklistSteps } from './../checklist-steps';
 import { useJob } from './../use-job';
 
 function JobDetail() {
   const id = useSearchParams().get('id') ?? '';
-  const { job, queue, status, checklists, queueChange, changeStatus } = useJob(id);
+  const { job, queue, status, workflow, checklists, queueChange, changeStatus } = useJob(id);
+  const [moveTo, setMoveTo] = useState<string | null>(null);
+  const [moveNote, setMoveNote] = useState('');
+  const [moveError, setMoveError] = useState('');
   const [photoError, setPhotoError] = useState('');
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
@@ -52,7 +61,7 @@ function JobDetail() {
     await queueChange(
       {
         type: 'photo',
-        phase: status === 'completed' ? 'after' : 'other',
+        phase: status === 'completed' || (status && workflow?.categories[status] === 'done') ? 'after' : 'other',
         caption: null,
         filename: file.name || 'photo.jpg',
         bytes: file.size,
@@ -97,6 +106,22 @@ function JobDetail() {
     );
   }
 
+  // A job in one of the organisation's own states shows the moves its workflow allows; a job still in a built-in
+  // state the workflow lacks keeps the built-in buttons.
+  const followsWorkflow = !!workflow && !!status && status in workflow.labels;
+  const moves = followsWorkflow ? mobileMovesFrom(workflow, status) : [];
+  const finishes = (to: string) => workflow?.categories[to] === 'done';
+  async function sendMove() {
+    if (!moveNote.trim()) {
+      setMoveError('Add a note saying why.');
+      return;
+    }
+    await changeStatus(moveTo!, moveNote.trim());
+    setMoveTo(null);
+    setMoveNote('');
+    setMoveError('');
+  }
+
   const photos = queue.filter((record) => record.change.type === 'photo' && record.state === 'pending').length;
   const waiting = queue.filter((record) => record.state === 'pending').length;
   const failed = queue.filter((record) => record.state === 'failed').length;
@@ -119,7 +144,13 @@ function JobDetail() {
       </div>
       <div className="m-body" style={{ overflow: 'visible' }}>
         <div className="row" style={{ gap: 8 }}>
-          <StatusBadge item={status && status !== job.status ? { ...job, status } : job} />
+          <StatusBadge
+            item={{
+              ...job,
+              status: status ?? job.status,
+              statusLabel: mobileStatusLabel(workflow, status ?? job.status),
+            }}
+          />
           <FixSla item={job} now={Date.now()} />
         </div>
         {(waiting > 0 || failed > 0) && (
@@ -218,7 +249,58 @@ function JobDetail() {
             </div>
           )}
         </div>
-        {status === 'assigned' && (
+        {followsWorkflow && (
+          <div className="m-card">
+            <div className="medium sm">Next step</div>
+            {moves.length === 0 && <div className="sm faint">There is nothing more for you to do on this job.</div>}
+            {moves.map((move) =>
+              finishes(move.to) ? (
+                <a
+                  key={move.to}
+                  href={'/m/job/complete?id=' + job.id + '&to=' + encodeURIComponent(move.to)}
+                  className="m-btn primary"
+                  style={{ textDecoration: 'none' }}
+                >
+                  {move.label}
+                </a>
+              ) : (
+                <button
+                  key={move.to}
+                  type="button"
+                  className="m-btn secondary"
+                  onClick={() => (move.requireReason ? setMoveTo(move.to) : void changeStatus(move.to))}
+                >
+                  {move.label}
+                </button>
+              ),
+            )}
+            {moveTo && (
+              <div className="stack g2">
+                <label className="medium sm" htmlFor="move-reason">
+                  Why? ({moves.find((move) => move.to === moveTo)?.label})
+                </label>
+                <div className="input lg">
+                  <input
+                    id="move-reason"
+                    value={moveNote}
+                    maxLength={500}
+                    onChange={(e) => setMoveNote(e.target.value)}
+                    aria-invalid={moveError ? true : undefined}
+                  />
+                </div>
+                {moveError && (
+                  <div className="sm" role="alert" style={{ color: 'var(--danger-text)' }}>
+                    {moveError}
+                  </div>
+                )}
+                <button type="button" className="m-btn primary" onClick={() => void sendMove()}>
+                  Save
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {!followsWorkflow && status === 'assigned' && (
           <div className="m-card">
             <div className="medium sm">New job</div>
             <button type="button" className="m-btn primary" onClick={() => void changeStatus('accepted')}>
@@ -254,12 +336,12 @@ function JobDetail() {
             )}
           </div>
         )}
-        {next && (
+        {!followsWorkflow && next && (
           <button type="button" className="m-btn secondary" onClick={() => void changeStatus(next)}>
             Start work ({WORK_ORDER_STATUS_LABELS[next]})
           </button>
         )}
-        {status === 'on_site' && (
+        {!followsWorkflow && status === 'on_site' && (
           <a href={'/m/job/complete?id=' + job.id} className="m-btn primary" style={{ textDecoration: 'none' }}>
             Complete job
           </a>

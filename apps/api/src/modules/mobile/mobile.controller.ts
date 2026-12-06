@@ -10,10 +10,13 @@ import { parse } from '../../core/validation';
 import { MobileMutations } from './mobile-mutations';
 import { readChecklists } from '../work-orders/work-order-checklists';
 import { workOrderScope } from '../work-orders/work-order-scope';
+import { addedStatusKeys, loadWorkOrderWorkflow, mobileWorkflowView } from '../work-orders/work-order-workflow';
 import { workOrderRelations, workOrderSummary } from '../work-orders/work-order-records';
 
 /** Jobs that are still being worked. Closed and cancelled jobs drop out of the pack. */
 const ACTIVE = { notIn: ['closed', 'cancelled'] };
+/** A state the organisation added counts as finished (done or cancelled) too. */
+const activeFor = (finished: string[]) => ({ notIn: [...ACTIVE.notIn, ...finished] });
 /** The most jobs a pack holds, so a phone is never sent an unbounded list. */
 export const WORK_PACK_LIMIT = 200;
 
@@ -34,7 +37,8 @@ function readToken(value: string): Date {
 
 async function packJobs(tx: Tx, auth: AuthContext, changedSince: Date | null) {
   const tenantId = auth.membership!.tenantId;
-  const base = { ...workOrderScope(auth), status: ACTIVE };
+  const flow = await loadWorkOrderWorkflow(tx, tenantId);
+  const base = { ...workOrderScope(auth), status: activeFor(addedStatusKeys(flow, ['done', 'cancelled'])) };
   const where = changedSince
     ? {
         ...base,
@@ -128,6 +132,10 @@ export class MobileController {
       syncToken: tokenFor(at),
       generatedAt: at.toISOString(),
       limit: WORK_PACK_LIMIT,
+      workflow: mobileWorkflowView(
+        await loadWorkOrderWorkflow(tx, auth.membership!.tenantId),
+        auth.access!.permissions,
+      ),
       jobs: await packJobs(tx, auth, null),
     }));
   }
@@ -145,13 +153,20 @@ export class MobileController {
     const at = new Date();
     return withTenant(this.db, auth.membership!.tenantId, async (tx) => {
       const jobs = await packJobs(tx, auth, sinceAt);
+      const flow = await loadWorkOrderWorkflow(tx, auth.membership!.tenantId);
       const current = await tx.workOrder.findMany({
-        where: { ...workOrderScope(auth), status: ACTIVE },
+        where: { ...workOrderScope(auth), status: activeFor(addedStatusKeys(flow, ['done', 'cancelled'])) },
         select: { id: true },
         orderBy: [{ priority: 'asc' }, { scheduledFor: 'asc' }, { id: 'asc' }],
         take: WORK_PACK_LIMIT,
       });
-      return { syncToken: tokenFor(at), generatedAt: at.toISOString(), jobs, jobIds: current.map((job) => job.id) };
+      return {
+        syncToken: tokenFor(at),
+        generatedAt: at.toISOString(),
+        workflow: mobileWorkflowView(flow, auth.access!.permissions),
+        jobs,
+        jobIds: current.map((job) => job.id),
+      };
     });
   }
 

@@ -118,3 +118,28 @@ export function addedStatusKeys(workflow: WorkOrderWorkflow | null, categories: 
     .filter(([key, category]) => !(key in WORK_ORDER_STATUS_LABELS) && categories.includes(category))
     .map(([key]) => key);
 }
+
+/**
+ * What a phone keeps to follow the saved workflow offline: the names, the categories and every move this person
+ * may make, including the built-in moves for jobs still in a state the workflow lacks. Null with no saved workflow.
+ */
+export function mobileWorkflowView(
+  workflow: WorkOrderWorkflow | null,
+  permissions: ReadonlySet<string>,
+): {
+  labels: Record<string, string>;
+  categories: Record<string, StateCategory>;
+  moves: { from: string; to: string; label: string; requireReason: boolean }[];
+} | null {
+  if (!workflow) return null;
+  const keys = [...new Set([...Object.keys(workflow.labels), ...Object.keys(WORK_ORDER_STATUS_LABELS)])];
+  const moves = keys.flatMap((from) =>
+    workOrderMoves(workflow, from, permissions).map((m) => ({
+      from,
+      to: m.status,
+      label: m.label,
+      requireReason: m.requireReason,
+    })),
+  );
+  return { labels: workflow.labels, categories: workflow.categories, moves };
+}

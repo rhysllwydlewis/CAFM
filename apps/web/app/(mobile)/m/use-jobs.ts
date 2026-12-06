@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { MobilePackJob } from '@fmstead/shared';
+import type { MobilePackJob, MobileWorkflow } from '@fmstead/shared';
 import { clearIfNotOwner, clearStore, readJobs, readSync } from '@/lib/mobile-store';
 import { useMembershipId } from './mobile-shell';
 import { flushOutbox, syncJobs, type SyncResult } from '@/lib/mobile-sync-client';
@@ -12,13 +12,16 @@ export function useJobs() {
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
   const [result, setResult] = useState<SyncResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [workflow, setWorkflow] = useState<MobileWorkflow | null>(null);
   const owner = useMembershipId();
 
   const load = useCallback(async () => {
     // Jobs saved for someone else on this browser are removed before anything is shown.
     await clearIfNotOwner(owner);
     setJobs(await readJobs());
-    setSyncedAt((await readSync())?.syncedAt ?? null);
+    const held = await readSync();
+    setSyncedAt(held?.syncedAt ?? null);
+    setWorkflow(held?.workflow ?? null);
   }, [owner]);
 
   const sync = useCallback(async () => {
@@ -48,7 +51,7 @@ export function useJobs() {
     return () => window.removeEventListener('online', onOnline);
   }, [sync]);
 
-  return { jobs, syncedAt, result, busy, sync, reload: load };
+  return { jobs, workflow, syncedAt, result, busy, sync, reload: load };
 }
 
 export function syncedText(syncedAt: string | null, result: SyncResult | null): string {
