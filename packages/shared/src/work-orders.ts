@@ -426,6 +426,8 @@ export type WorkOrderRecord<CustomField = unknown> = WorkOrderSummary & {
   moves: { status: string; label: string; requireReason: boolean; requiredFields: string[] }[];
   /** The job's current status as the organisation's workflow names it. */
   statusLabel: string;
+  /** Whether the job is finished: a built-in finished status, or a done or cancelled state the workflow added. */
+  finished: boolean;
   entries: { id: string; kind: string; body: string; internal: boolean; author: string | null; createdAt: string }[];
 };
 export type WorkOrderPage = {

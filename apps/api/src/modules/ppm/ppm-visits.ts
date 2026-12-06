@@ -2,13 +2,13 @@ import type { Tx } from '@fmstead/db';
 import {
   addInterval,
   nextOccurrenceAfter,
-  WORK_ORDER_FINISHED,
   type PpmCalendarUnit,
   type PpmCompliance,
   type PpmVisitState,
 } from '@fmstead/shared';
 import type { AuthContext } from '../../core/session';
 import { assetScope } from '../assets/asset-scope';
+import { finishedStatusKeys } from '../work-orders/work-order-workflow';
 
 /** The parts of a schedule that decide where its visits fall. */
 export interface VisitSchedule {
@@ -73,6 +73,7 @@ export async function loadVisits(
 ): Promise<Visit[]> {
   const tenantId = auth.membership!.tenantId;
   if (!schedules.length) return [];
+  const finished = await finishedStatusKeys(tx, tenantId);
   const ids = schedules.map((schedule) => schedule.id);
   const byId = new Map(schedules.map((schedule) => [schedule.id, schedule]));
   const [rows, jobs] = await Promise.all([
@@ -95,7 +96,7 @@ export async function loadVisits(
         asset: assetScope(auth),
         OR: [
           { scheduledFor: { gte: new Date(from + 'T00:00:00Z'), lte: new Date(to + 'T00:00:00Z') } },
-          { scheduledFor: { lt: new Date(from + 'T00:00:00Z') }, status: { notIn: [...WORK_ORDER_FINISHED] } },
+          { scheduledFor: { lt: new Date(from + 'T00:00:00Z') }, status: { notIn: finished } },
         ],
       },
       select: {
@@ -133,7 +134,7 @@ export async function loadVisits(
       where: {
         tenantId,
         ppmScheduleAssetId: { in: waiting.map((row) => row.id) },
-        status: { notIn: [...WORK_ORDER_FINISHED] },
+        status: { notIn: finished },
       },
       select: { ppmScheduleAssetId: true, scheduledFor: true },
     });

@@ -1,4 +1,4 @@
-import { WORK_ORDER_FINISHED, type WorkOrderSummary } from '@fmstead/shared';
+import { WORK_ORDER_FINISHED, type WorkOrderSummary, type WorkOrderWorkflowView } from '@fmstead/shared';
 import { DAY_MS, MonthCalendar, ukDay, type CalendarEvent } from '@/components/month-calendar';
 
 /** A job due within this long is shown as due soon. */
@@ -7,6 +7,7 @@ const SOON_MS = 2 * DAY_MS;
 /** The month calendar for work orders: each job sits on the day its fix is due and links to the job. */
 export function WorkOrderCalendar({
   items,
+  workflow = null,
   month,
   now,
   prevHref,
@@ -14,17 +15,22 @@ export function WorkOrderCalendar({
   dayHref,
 }: {
   items: WorkOrderSummary[];
+  workflow?: WorkOrderWorkflowView | null;
   month: string;
   now: number;
   prevHref: string;
   nextHref: string;
   dayHref: (day: string) => string;
 }) {
+  // States the organisation added to its workflow count as finished by their category.
+  const endedStates = new Set<string>(
+    workflow?.lanes.filter((lane) => lane.category === 'done' || lane.category === 'cancelled').map((lane) => lane.key),
+  );
   const events: CalendarEvent[] = [];
   for (const item of items) {
     if (!item.fixDueAt) continue;
     const due = new Date(item.fixDueAt).getTime();
-    const open = !WORK_ORDER_FINISHED.includes(item.status);
+    const open = !WORK_ORDER_FINISHED.includes(item.status) && !endedStates.has(item.status);
     events.push({
       id: item.id,
       day: ukDay(due),

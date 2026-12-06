@@ -1,6 +1,7 @@
 import type { Tx } from '@fmstead/db';
 import {
   WORK_ORDER_FIELD_STATUSES,
+  WORK_ORDER_FINISHED,
   WORK_ORDER_STATUS_LABELS,
   workOrderNextStatuses,
   type WorkOrderStatus,
@@ -162,4 +163,13 @@ export function mobileWorkflowView(
     })),
   );
   return { labels: workflow.labels, categories: workflow.categories, moves };
+}
+
+/**
+ * Status keys that mean a job is finished: the built-in finished ones plus any done or cancelled state the saved
+ * workflow adds. Use it wherever open jobs are counted so added states are treated by their category.
+ */
+export async function finishedStatusKeys(tx: Tx, tenantId: string): Promise<string[]> {
+  const workflow = await loadWorkOrderWorkflow(tx, tenantId);
+  return [...WORK_ORDER_FINISHED, ...addedStatusKeys(workflow, ['done', 'cancelled'])];
 }

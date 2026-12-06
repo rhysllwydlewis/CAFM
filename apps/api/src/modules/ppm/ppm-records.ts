@@ -1,7 +1,6 @@
 import { hasAllLocationAccess, PPM_TIME_ZONE, type Prisma, type Tx } from '@fmstead/db';
 import {
   localDate,
-  WORK_ORDER_FINISHED,
   type ChecklistItemInput,
   type PpmCalendarUnit,
   type PpmCriticality,
@@ -17,6 +16,7 @@ import {
 import type { AuthContext } from '../../core/session';
 import { assetScope } from '../assets/asset-scope';
 import { missingSchedule } from './ppm-scope';
+import { finishedStatusKeys } from '../work-orders/work-order-workflow';
 
 const memberLabel = { select: { account: { select: { name: true } } } } as const;
 const dayOf = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
@@ -53,12 +53,13 @@ function frequencyOf(row: ScheduleRow): PpmFrequency {
 /** The rows of a schedule that this person can see, with the jobs they have open. */
 async function visibleRows(tx: Tx, auth: AuthContext, scheduleIds: string[]) {
   const tenantId = auth.membership!.tenantId;
+  const finished = await finishedStatusKeys(tx, tenantId);
   return tx.ppmScheduleAsset.findMany({
     where: { tenantId, scheduleId: { in: scheduleIds }, active: true, asset: assetScope(auth) },
     include: {
       asset: { select: { id: true, number: true, name: true, location: { select: { id: true, name: true } } } },
       workOrders: {
-        where: { status: { notIn: [...WORK_ORDER_FINISHED] } },
+        where: { status: { notIn: finished } },
         orderBy: [{ scheduledFor: 'asc' }],
         select: { id: true, number: true, status: true, scheduledFor: true },
       },
