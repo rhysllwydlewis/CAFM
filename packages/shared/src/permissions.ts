@@ -80,6 +80,11 @@ export const PERMISSIONS = {
   'time.record': { module: 'work_orders', label: 'Record time on work orders' },
   'reports.read': { module: 'reports', label: 'See reports and dashboards' },
   'views.share': { module: 'views', label: 'Share saved list views with everyone' },
+  'retention.manage': {
+    module: 'settings',
+    label: 'Set data retention periods and place or release legal holds',
+    admin: true,
+  },
 } as const satisfies Record<string, { module: string; label: string; admin?: boolean }>;
 
 export type Permission = keyof typeof PERMISSIONS;

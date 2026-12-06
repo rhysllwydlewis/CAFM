@@ -277,6 +277,52 @@ describe('every tenant table is protected', () => {
   // list needs a reason in review.
   const PLATFORM_TABLES = ['auth_event', 'captured_email', 'session'];
 
+  it('isolates retention policies and legal holds, and allows one active hold per record', async () => {
+    const dataType = `rls-${randomUUID()}`;
+    const entityId = randomUUID();
+    const policy = await withTenant(db, demo, (tx) =>
+      tx.retentionPolicy.create({ data: { tenantId: demo, dataType, retentionDays: 400 } }),
+    );
+    const hold = await withTenant(db, demo, (tx) =>
+      tx.legalHold.create({ data: { tenantId: demo, entityType: 'asset', entityId, reason: 'rls test' } }),
+    );
+    try {
+      expect(await withTenant(db, starter, (tx) => tx.retentionPolicy.count({ where: { dataType } }))).toBe(0);
+      expect(await withTenant(db, starter, (tx) => tx.legalHold.count({ where: { entityId } }))).toBe(0);
+      expect(
+        await withTenant(db, starter, (tx) =>
+          tx.legalHold.updateMany({ where: { id: hold.id }, data: { reason: 'x' } }),
+        ),
+      ).toEqual({ count: 0 });
+      expect(await withTenant(db, starter, (tx) => tx.legalHold.deleteMany({ where: { id: hold.id } }))).toEqual({
+        count: 0,
+      });
+      expect(
+        await withTenant(db, starter, (tx) => tx.retentionPolicy.deleteMany({ where: { id: policy.id } })),
+      ).toEqual({ count: 0 });
+      await expect(
+        withTenant(db, starter, (tx) =>
+          tx.legalHold.create({ data: { tenantId: demo, entityType: 'asset', entityId, reason: 'z' } }),
+        ),
+      ).rejects.toThrow(/row-level security/);
+      await expect(
+        withTenant(db, demo, (tx) =>
+          tx.legalHold.create({ data: { tenantId: demo, entityType: 'asset', entityId, reason: 'again' } }),
+        ),
+      ).rejects.toThrow(/Unique constraint/);
+      await expect(
+        withTenant(db, demo, (tx) =>
+          tx.retentionPolicy.create({ data: { tenantId: demo, dataType, retentionDays: 1 } }),
+        ),
+      ).rejects.toThrow(/Unique constraint/);
+    } finally {
+      await withTenant(db, demo, async (tx) => {
+        await tx.legalHold.deleteMany({ where: { id: hold.id } });
+        await tx.retentionPolicy.deleteMany({ where: { id: policy.id } });
+      });
+    }
+  });
+
   it('has row-level security on every table with a tenant_id column', async () => {
     const rows = await db.$queryRaw<{ table_name: string; rls: boolean }[]>`
       SELECT c.table_name, cl.relrowsecurity AS rls

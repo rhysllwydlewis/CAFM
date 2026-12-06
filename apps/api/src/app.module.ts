@@ -21,6 +21,7 @@ import { SafetyModule } from './modules/safety/safety.module';
 import { ContractsModule } from './modules/contracts/contracts.module';
 import { PpmModule } from './modules/ppm/ppm.module';
 import { ViewsModule } from './modules/views/views.module';
+import { RetentionModule } from './modules/retention/retention.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { PeopleModule } from './modules/people/people.module';
 import { RolesModule } from './modules/roles/roles.module';
@@ -49,6 +50,7 @@ import { InspectionsModule } from './modules/inspections/inspections.module';
     SafetyModule,
     ContractsModule,
     ViewsModule,
+    RetentionModule,
     ReportsModule,
   ],
   controllers: [HealthController],
