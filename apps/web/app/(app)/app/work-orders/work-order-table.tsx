@@ -3,17 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@fmstead/ui';
-import {
-  formatMinor,
-  groupRows,
-  visibleColumns,
-  WORK_ORDER_STATUS_LABELS,
-  type WorkOrderSummary,
-} from '@fmstead/shared';
+import { formatMinor, groupRows, visibleColumns, type WorkOrderSummary } from '@fmstead/shared';
 import { WORK_ORDER_COLUMNS } from './work-order-columns';
 import { GroupRows } from '@/components/list-display';
 import { WorkOrderBulkBar } from './work-order-bulk-bar';
-import { FixSla, PriorityBadge, StatusBadge } from './work-order-parts';
+import { FixSla, PriorityBadge, StatusBadge, workOrderStatusName } from './work-order-parts';
 import { usePriorityName } from '@/components/priority-names';
 import styles from './work-orders.module.css';
 
@@ -29,8 +23,9 @@ export function useClock(now: number) {
 
 const groupLabels = (
   priorityName: (priority: number) => string,
+  labels?: Record<string, string> | null,
 ): Record<string, (item: WorkOrderSummary) => string> => ({
-  status: (item) => WORK_ORDER_STATUS_LABELS[item.status] ?? item.status,
+  status: (item) => workOrderStatusName(item.status, labels),
   priority: (item) => priorityName(item.priority),
   assignee: (item) => item.assigneeName ?? 'Unassigned',
   location: (item) => item.location.name + ' · ' + item.location.code,
@@ -42,6 +37,7 @@ export function WorkOrderTable({
   columns: chosen,
   group,
   permissions = [],
+  statusLabels,
 }: {
   items: WorkOrderSummary[];
   now: number;
@@ -50,9 +46,11 @@ export function WorkOrderTable({
   group?: string;
   /** What the signed-in person may do. Decides whether rows can be ticked for a bulk action. */
   permissions?: readonly string[];
+  /** The names the organisation's workflow gives its statuses. */
+  statusLabels?: Record<string, string> | null;
 }) {
   const clock = useClock(now);
-  const GROUP_LABELS = groupLabels(usePriorityName());
+  const GROUP_LABELS = groupLabels(usePriorityName(), statusLabels);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   // The cost column is there only for people who may see costs.
   const bulk = ['work_orders.edit', 'work_orders.close', 'work_orders.assign'].some((key) => permissions.includes(key));
@@ -147,7 +145,7 @@ export function WorkOrderTable({
                     )}
                     {has('status') && (
                       <td>
-                        <StatusBadge item={item} />
+                        <StatusBadge item={item} labels={statusLabels} />
                       </td>
                     )}
                     {has('assignee') && <td>{item.assigneeName ?? 'Unassigned'}</td>}

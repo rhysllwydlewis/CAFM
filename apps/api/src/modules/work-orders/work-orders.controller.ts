@@ -49,7 +49,14 @@ import { activeCustomFields, mergeCustom } from '../../core/config';
 import { PrismaService } from '../../core/prisma.service';
 import type { AuthContext } from '../../core/session';
 import { parse } from '../../core/validation';
-import { behaviourOf, loadWorkOrderWorkflow, workOrderMoves, workOrderStatusLabel } from './work-order-workflow';
+import {
+  addedStatusKeys,
+  behaviourOf,
+  loadWorkOrderWorkflow,
+  workOrderMoves,
+  workOrderStatusLabel,
+  workOrderWorkflowView,
+} from './work-order-workflow';
 import { CLOSED, requestRelations, requestTargets, slaSchedule } from '../helpdesk/request-records';
 import { requestDeadline } from '../helpdesk/request-sla';
 import {
@@ -121,22 +128,25 @@ export class WorkOrdersController {
     const auth = req.auth!;
     const input = parse(listWorkOrdersSchema, query);
     const scope = workOrderScope(auth);
-    const open = { status: { notIn: CLOSED_STATUSES } };
-    // A job whose clock is stopped by a pause is not running late.
-    const overdue = {
-      status: { notIn: [...WORK_ORDER_FINISHED] },
-      slaPausedAt: null,
-      fixDueAt: { lt: new Date() },
-    };
-    const filter: Prisma.WorkOrderWhereInput = {
-      open,
-      mine: { ...open, assigneeId: auth.membership!.id },
-      unassigned: { status: 'logged' },
-      overdue,
-      all: {},
-    }[input.view];
 
     return withTenant(this.db, auth.membership!.tenantId, async (tx): Promise<WorkOrderPage> => {
+      // States the organisation's workflow adds count as closed (cancelled) or finished (done or cancelled) too.
+      const workflow = await loadWorkOrderWorkflow(tx, auth.membership!.tenantId);
+      const open = { status: { notIn: [...CLOSED_STATUSES, ...addedStatusKeys(workflow, ['cancelled'])] } };
+      // A job whose clock is stopped by a pause is not running late.
+      const overdue = {
+        status: { notIn: [...WORK_ORDER_FINISHED, ...addedStatusKeys(workflow, ['done', 'cancelled'])] },
+        slaPausedAt: null,
+        fixDueAt: { lt: new Date() },
+      };
+      const filter: Prisma.WorkOrderWhereInput = {
+        open,
+        mine: { ...open, assigneeId: auth.membership!.id },
+        // A saved workflow leaves the status alone when someone is assigned, so unassigned means nobody is assigned.
+        unassigned: workflow ? { ...open, assigneeId: null } : { status: 'logged' },
+        overdue,
+        all: {},
+      }[input.view];
       const where: Prisma.WorkOrderWhereInput = {
         AND: [
           scope,
@@ -213,11 +223,17 @@ export class WorkOrdersController {
       );
       const [openCount, unassigned, late, completedToday] = await Promise.all([
         tx.workOrder.count({ where: { AND: [scope, open] } }),
-        tx.workOrder.count({ where: { AND: [scope, { status: 'logged' }] } }),
+        tx.workOrder.count({
+          where: { AND: [scope, workflow ? { ...open, assigneeId: null } : { status: 'logged' }] },
+        }),
         tx.workOrder.count({ where: { AND: [scope, overdue] } }),
         tx.workOrder.count({ where: { AND: [scope, { completedAt: { gte: today } }] } }),
       ]);
-      return { ...page, counts: { open: openCount, unassigned, overdue: late, completedToday } };
+      return {
+        ...page,
+        counts: { open: openCount, unassigned, overdue: late, completedToday },
+        workflow: workOrderWorkflowView(workflow),
+      };
     });
   }
 

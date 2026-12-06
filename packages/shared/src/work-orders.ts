@@ -169,7 +169,8 @@ const ukDate = z
 
 export const listWorkOrdersSchema = z.object({
   view: z.enum(WORK_ORDER_VIEWS).default('open'),
-  status: z.enum(WORK_ORDER_STATUSES).optional(),
+  /** A built-in status or a state key from the organisation's saved workflow. */
+  status: z.string().trim().min(1).max(60).optional(),
   q: z.string().trim().max(160).optional(),
   locationId: uuid.optional(),
   assetId: uuid.optional(),
@@ -409,4 +410,11 @@ export type WorkOrderPage = {
   nextCursor: string | null;
   cursorReset?: boolean;
   counts?: { open: number; unassigned: number; overdue: number; completedToday: number };
+  /** The organisation's saved statuses, sent with the first page; absent while the built-in statuses are in use. */
+  workflow?: WorkOrderWorkflowView | null;
+};
+
+export type WorkOrderWorkflowView = {
+  labels: Record<string, string>;
+  lanes: { key: string; label: string; category: string }[];
 };

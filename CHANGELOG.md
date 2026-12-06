@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- The work orders list and board use your workflow: with a saved work order workflow, the board shows a lane for each state, the status filter, status names, grouping and the open, unassigned and overdue views follow it, and a state you add as cancelled or done leaves the open list. Cards on the board have no move menu then, because the moves depend on the job; use the job page. Bulk status change still lists the built-in statuses.
 - The requests board and list use your workflow: once an administrator saves a request workflow, the board shows a lane for each of its states and the list, grouping and request page show your status names. Table filters, counts and the phone app still use the built-in statuses for now.
 - Configuration import for administrators (API): load a configuration export into another organisation (or back into this one), see a preview of every field, reference number format and workflow that would be created or changed, then apply it all at once. A file that goes over your plan or has a mistake in it is refused with the reasons, and nothing is changed. Reference number formats can now be rolled back from the history, like custom fields and workflows.
 - Configuration history and export for administrators (API): see every stored version of a custom field, workflow or other setting with who changed it and what changed, and download your custom fields, reference numbers and workflows as one JSON file. Screens and import come next.
