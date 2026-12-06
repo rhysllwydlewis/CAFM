@@ -145,6 +145,21 @@ describe('public API v1', () => {
     await v1('/me', made.key).expect(403);
   });
 
+  it('does not let the demo organisation make a key while the demo guard rails are on', async () => {
+    const demo = await signIn(app, 'superuser@demo.example');
+    const original = process.env.DEMO_MODE;
+    process.env.DEMO_MODE = 'true';
+    try {
+      await demo.agent
+        .post('/api/admin/api-keys')
+        .send({ name: 'Test', scopes: ['assets:read'] })
+        .expect(403);
+    } finally {
+      if (original === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = original;
+    }
+  });
+
   it('needs the scope for each list, pages through assets and keeps organisations apart', async () => {
     const f = await fixture();
     const seed = async (tenantId: string, count: number) =>
