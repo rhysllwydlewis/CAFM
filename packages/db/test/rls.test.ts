@@ -2771,3 +2771,53 @@ it('isolates automation rules and their run history between organisations', asyn
   // Deleting the rule removes its history.
   expect(await withTenant(db, demo, (tx) => tx.automationRun.count({ where: { ruleId: rule.id } }))).toBe(0);
 });
+
+it('isolates approval flows, requests and delegations between organisations', async () => {
+  const flow = await withTenant(db, demo, (tx) =>
+    tx.approvalFlow.create({
+      data: { tenantId: demo, name: 'RLS flow', stages: [{ name: 'One', mode: 'any', approverIds: ['x'] }] },
+    }),
+  );
+  const request = await withTenant(db, demo, (tx) =>
+    tx.approvalRequest.create({
+      data: {
+        tenantId: demo,
+        flowId: flow.id,
+        entityType: 'work_order',
+        entityId: 'wo-1',
+        amountMinor: 12_500n,
+        flow: [],
+        state: {},
+      },
+    }),
+  );
+  const delegation = await withTenant(db, demo, (tx) =>
+    tx.approvalDelegation.create({
+      data: { tenantId: demo, fromMemberId: flow.id, toMemberId: request.id },
+    }),
+  );
+  try {
+    expect(await withTenant(db, starter, (tx) => tx.approvalFlow.count())).toBe(0);
+    expect(await withTenant(db, starter, (tx) => tx.approvalRequest.count())).toBe(0);
+    expect(await withTenant(db, starter, (tx) => tx.approvalDelegation.count())).toBe(0);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.approvalRequest.updateMany({ where: { id: request.id }, data: { status: 'approved' } }),
+      ),
+    ).toEqual({ count: 0 });
+    expect(
+      await withTenant(db, starter, (tx) => tx.approvalDelegation.deleteMany({ where: { id: delegation.id } })),
+    ).toEqual({ count: 0 });
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.approvalFlow.create({ data: { tenantId: demo, name: 'planted', stages: [] } }),
+      ),
+    ).rejects.toThrow();
+  } finally {
+    await withTenant(db, demo, async (tx) => {
+      await tx.approvalDelegation.deleteMany({ where: { id: delegation.id } });
+      await tx.approvalRequest.deleteMany({ where: { id: request.id } });
+      await tx.approvalFlow.deleteMany({ where: { id: flow.id } });
+    });
+  }
+});

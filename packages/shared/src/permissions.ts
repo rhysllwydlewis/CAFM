@@ -17,6 +17,7 @@ export const PERMISSIONS = {
   'roles.manage': { module: 'roles', label: 'Create and edit roles', admin: true },
   'audit.read': { module: 'audit', label: 'See the audit log', admin: true },
   'settings.manage': { module: 'settings', label: 'Change organisation settings', admin: true },
+  'approvals.request': { module: 'approvals', label: 'Ask for approval on a record' },
   'billing.manage': { module: 'billing', label: 'Manage the subscription and billing', admin: true },
   // Phase 1 modules (registered now so roles can be set up ahead of them)
   'locations.read': { module: 'locations', label: 'See sites, buildings and rooms' },
@@ -157,6 +158,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
       'work_orders.edit',
       'work_orders.assign',
       'work_orders.close',
+      'approvals.request',
       'time.record',
       'ppm.manage',
       'inspections.manage',
