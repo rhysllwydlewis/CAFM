@@ -257,7 +257,7 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
 
         {draft && (
           <div className="stack g3" role="group" aria-label={`Rule: ${draft.name}`}>
-            <div className="row g2">
+            <div className={styles.ruleRow}>
               <label className="stack g1">
                 <span>Name</span>
                 <TextInput
@@ -268,9 +268,9 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
               </label>
             </div>
 
-            <div className="callout info">
+            <div className={`callout info ${styles.ruleBox}`}>
               <b>When</b>
-              <div className="row g2">
+              <div className={styles.ruleRow}>
                 <select
                   className={styles.control}
                   aria-label="Record type"
@@ -307,9 +307,9 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
               </div>
             </div>
 
-            <div className="callout info">
+            <div className={`callout info ${styles.ruleBox}`}>
               <b>If</b>
-              <div className="row g2">
+              <div className={styles.ruleRow}>
                 <select
                   className={styles.control}
                   aria-label="Match"
@@ -321,7 +321,7 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
                 </select>
               </div>
               {draft.conditions.map((c, i) => (
-                <div className="row g2" key={i}>
+                <div className={styles.ruleRow} key={i}>
                   <TextInput
                     aria-label={`Field for condition ${i + 1}`}
                     placeholder="priority or custom.floor"
@@ -377,10 +377,10 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
               </div>
             </div>
 
-            <div className="callout info">
+            <div className={`callout info ${styles.ruleBox}`}>
               <b>Then</b>
               {draft.actions.map((a, i) => (
-                <div className="row g2" key={i}>
+                <div className={styles.ruleRow} key={i}>
                   <select
                     className={styles.control}
                     aria-label={`Action ${i + 1}`}
