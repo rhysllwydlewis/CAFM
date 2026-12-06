@@ -197,3 +197,46 @@ it('completes a request into its workflow’s done state when its job finishes, 
     await t.cleanup();
   }
 });
+
+it('treats a custom cancelled state as closed for comments and merging, and lets a dropped state be recovered', async () => {
+  const { t, agent, raise } = await setup();
+  try {
+    await agent.put('/api/config/workflows/request').send(workflow).expect(200);
+    const first = await raise();
+    const second = await raise();
+    const declined = (
+      await agent
+        .patch(helpdesk + '/requests/' + first.id)
+        .send({ version: first.version, status: 'declined', note: 'Not ours' })
+        .expect(200)
+    ).body;
+    await agent
+      .post(helpdesk + '/requests/' + first.id + '/comments')
+      .send({ body: 'Hello', internal: false })
+      .expect(422);
+    await agent
+      .post(helpdesk + '/requests/' + second.id + '/merge')
+      .send({ version: second.version, targetId: first.id, targetVersion: declined.version })
+      .expect(422);
+
+    // The key `merged` is reserved.
+    await agent
+      .put('/api/config/workflows/request')
+      .send({ ...workflow, states: [{ ...workflow.states[0], key: 'merged' }, ...workflow.states.slice(1)] })
+      .expect(422);
+
+    // Dropping a state the request is in leaves it with the built-in moves.
+    await agent
+      .put('/api/config/workflows/request')
+      .send({
+        ...workflow,
+        states: workflow.states.filter((s) => s.key !== 'declined'),
+        transitions: workflow.transitions.filter((m) => m.to !== 'declined'),
+      })
+      .expect(200);
+    const orphan = (await agent.get(helpdesk + '/requests/' + first.id).expect(200)).body;
+    expect(orphan.moves.map((m: { status: string }) => m.status)).toContain('in_progress');
+  } finally {
+    await t.cleanup();
+  }
+});

@@ -1,5 +1,10 @@
 import type { Tx } from '@fmstead/db';
-import { REQUEST_STATUS_LABELS, REQUEST_TRANSITIONS, type RequestStatus } from '@fmstead/shared';
+import {
+  acceptsRequestComments,
+  REQUEST_STATUS_LABELS,
+  REQUEST_TRANSITIONS,
+  type RequestStatus,
+} from '@fmstead/shared';
 import type { StateCategory } from '@fmstead/config-engine';
 
 /** One move a person can make from the request's current state. */
@@ -73,7 +78,11 @@ export function requestMoves(
   // Requests saved before the workflow, or in a state it has since dropped, keep the built-in moves so they are never stuck.
   if (!workflow || !(current in workflow.labels)) {
     if (!permissions.has('requests.manage')) return [];
-    return (REQUEST_TRANSITIONS[current as RequestStatus] ?? []).map((status) => ({
+    // A custom state the workflow has since dropped gets the moves of a new request, so it can be recovered.
+    const builtIn =
+      REQUEST_TRANSITIONS[current as RequestStatus] ??
+      (current in REQUEST_STATUS_LABELS ? [] : REQUEST_TRANSITIONS.new);
+    return (builtIn ?? []).map((status) => ({
       status,
       label: REQUEST_STATUS_LABELS[status],
       requireReason: status === 'rejected',
@@ -113,4 +122,10 @@ export function stateForSync(workflow: RequestWorkflow | null, want: 'completed'
   if (!workflow || want in workflow.labels) return want;
   const category: StateCategory = want === 'completed' ? 'done' : 'active';
   return Object.entries(workflow.categories).find(([, c]) => c === category)?.[0] ?? want;
+}
+
+/** Whether comments, photos and email replies can still be added to a request in this status, by the behaviour its state follows. */
+export async function requestAcceptsComments(tx: Tx, tenantId: string, status: string): Promise<boolean> {
+  const workflow = await loadRequestWorkflow(tx, tenantId);
+  return acceptsRequestComments(requestBehaviourOf(workflow, status));
 }

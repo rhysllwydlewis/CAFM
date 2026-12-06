@@ -19,7 +19,6 @@ import type { Request } from 'express';
 import { Temporal } from '@js-temporal/polyfill';
 import { withTenant, type Prisma, type Tx } from '@fmstead/db';
 import {
-  acceptsRequestComments,
   bulkRequestSchema,
   changeRequestSchema,
   createRequestSchema,
@@ -60,6 +59,7 @@ import {
 import {
   finishedRequestKeys,
   loadRequestWorkflow,
+  requestAcceptsComments,
   requestBehaviourOf,
   requestMoves,
   requestStatusLabel,
@@ -679,9 +679,10 @@ export class RequestsController {
         getRequest(tx, auth, input.targetId, false),
       ]);
       if (source.version !== input.version || target.version !== input.targetVersion) throw staleRequest();
+      const finished = finishedRequestKeys(await loadRequestWorkflow(tx, source.tenantId), CLOSED);
       if (
-        CLOSED.includes(source.status) ||
-        CLOSED.includes(target.status) ||
+        finished.includes(source.status) ||
+        finished.includes(target.status) ||
         source.locationId !== target.locationId ||
         source.type.category !== target.type.category
       ) {
@@ -745,7 +746,7 @@ export class RequestsController {
     if (own && input.internal) throw new ForbiddenException();
     return withRequestWrite(this.db, req.auth!, own ? 'requests.create' : 'requests.manage', async (tx, auth) => {
       const row = await getRequest(tx, auth, id, own);
-      if (!acceptsRequestComments(row.status)) {
+      if (!(await requestAcceptsComments(tx, row.tenantId, row.status))) {
         throw new UnprocessableEntityException('This request is closed to new comments.');
       }
       const entry = await tx.requestEntry.create({
