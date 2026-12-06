@@ -116,9 +116,16 @@ describe('demo reset', () => {
         ],
       });
 
+      await db.retentionPolicy.create({ data: { tenantId: tenant.id, dataType: 'notifications', retentionDays: 90 } });
+      await db.legalHold.create({
+        data: { tenantId: tenant.id, entityType: 'asset', entityId: company.id, reason: 'Visitor hold' },
+      });
+
       const result = await resetDemo(db, { tenantIds: [tenant.id], reseed: false });
 
       expect(result).toEqual({ tenants: 1, removedAccounts: 1 });
+      expect(await db.retentionPolicy.count({ where: { tenantId: tenant.id } })).toBe(0);
+      expect(await db.legalHold.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.rfq.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.rfqQuoteLine.count({ where: { tenantId: tenant.id } })).toBe(0);
       expect(await db.account.findUnique({ where: { id: visitor.id } })).toBeNull();

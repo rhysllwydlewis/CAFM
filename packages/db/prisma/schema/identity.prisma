@@ -53,6 +53,8 @@ model Tenant {
   checklistTemplates         ChecklistTemplate[]
   ppmTaskTemplates           PpmTaskTemplate[]
   savedViews                 SavedView[]
+  retentionPolicies          RetentionPolicy[]
+  legalHolds                 LegalHold[]
   ppmSchedules               PpmSchedule[]
   inspectionTemplates        InspectionTemplate[]
   inspections                Inspection[]

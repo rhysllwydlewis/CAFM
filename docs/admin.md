@@ -149,6 +149,13 @@ Anyone can turn on two-step verification from the name at the foot of the side m
 
 API (all for the signed-in person): `GET /api/auth/mfa`, `POST /api/auth/mfa/enrol`, `/confirm`, `/recovery-codes` and `/disable`; the sign-in step is `POST /api/auth/mfa/verify`. An administrator's reset is `POST /api/people/:membershipId/mfa/reset` (`people.manage`). Passkeys come in Phase 2A and SMS codes are not offered (SIM-swap risk).
 
+## Data retention and legal holds
+
+Administrators with the **Set data retention periods and place or release legal holds** permission (Administrator and Super User) manage how long data is kept (UK GDPR storage limitation).
+
+- **Retention periods** (`/api/admin/retention/policies`): each kind of data has a shortest period you may choose, so records the law or the audit trail needs are kept. Choose a number of days, or keep the data indefinitely. Saving a period is recorded in the audit log.
+- **Legal holds** (`/api/admin/retention/holds`): hold one request, work order, asset, contractor or document. A held record is never deleted or purged. Release a hold with a reason. Released holds stay in the history, and a record can be held again.
+- Still to come: the purge job that deletes data past its period, subject access request export and erasure, and the screens.
 ## Workflows: statuses and moves
 
 **Administration > Workflows** (Administrator and Super User, on plans with workflows) edits the statuses and moves for work orders and for requests. Until you save, the standard statuses are in use. Saving them unchanged keeps today's behaviour.
