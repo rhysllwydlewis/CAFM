@@ -76,7 +76,38 @@ export function startApproval(flow: ApprovalFlowInput, amountMinor = 0): Approva
   return { status: 'pending', stage: stages[0]!, amountMinor, decisions: [] };
 }
 
-/** Who may decide at the current stage right now, directly or through a delegation that is in force. */
+/**
+ * Every approver the person can decide as at the current stage right now: themselves, then anyone who has
+ * delegated to them with the delegation in force. Approvers who have already decided at this stage are left out.
+ */
+export function actingForAll(
+  flow: ApprovalFlowInput,
+  state: ApprovalState,
+  userId: string,
+  delegations: Delegation[],
+  now: string,
+): string[] {
+  if (state.status !== 'pending' || state.stage === null) return [];
+  const stage = state.stage;
+  const approvers = flow.stages[stage]!.approverIds;
+  const t = Date.parse(now);
+  const candidates = [
+    ...(approvers.includes(userId) ? [userId] : []),
+    ...delegations
+      .filter(
+        (d) =>
+          d.toUserId === userId &&
+          approvers.includes(d.fromUserId) &&
+          (!d.startsAt || Date.parse(d.startsAt) <= t) &&
+          (!d.endsAt || t <= Date.parse(d.endsAt)),
+      )
+      .map((d) => d.fromUserId),
+  ];
+  const decided = new Set(state.decisions.filter((d) => d.stage === stage).map((d) => d.onBehalfOf ?? d.userId));
+  return [...new Set(candidates)].filter((c) => !decided.has(c));
+}
+
+/** The approver the person would decide as now, or null when they cannot decide (or have already decided). */
 export function actingFor(
   flow: ApprovalFlowInput,
   state: ApprovalState,
@@ -84,18 +115,7 @@ export function actingFor(
   delegations: Delegation[],
   now: string,
 ): string | null {
-  if (state.status !== 'pending' || state.stage === null) return null;
-  const approvers = flow.stages[state.stage]!.approverIds;
-  if (approvers.includes(userId)) return userId;
-  const t = Date.parse(now);
-  const live = delegations.find(
-    (d) =>
-      d.toUserId === userId &&
-      approvers.includes(d.fromUserId) &&
-      (!d.startsAt || Date.parse(d.startsAt) <= t) &&
-      (!d.endsAt || t <= Date.parse(d.endsAt)),
-  );
-  return live ? live.fromUserId : null;
+  return actingForAll(flow, state, userId, delegations, now)[0] ?? null;
 }
 
 export class ApprovalError extends Error {}
@@ -114,10 +134,15 @@ export function decide(
 ): ApprovalState {
   if (state.status !== 'pending' || state.stage === null) throw new ApprovalError('This approval is already finished.');
   const owner = actingFor(flow, state, input.userId, input.delegations ?? [], input.at);
-  if (!owner) throw new ApprovalError('You are not an approver at this stage.');
+  if (!owner) {
+    const decidedHere = state.decisions.some(
+      (d) => d.stage === state.stage && (d.userId === input.userId || d.onBehalfOf === input.userId),
+    );
+    throw new ApprovalError(
+      decidedHere ? 'That approver has already decided at this stage.' : 'You are not an approver at this stage.',
+    );
+  }
   const stage = state.stage;
-  if (state.decisions.some((d) => d.stage === stage && (d.onBehalfOf ?? d.userId) === owner))
-    throw new ApprovalError('That approver has already decided at this stage.');
   const entry: ApprovalDecision = {
     stage,
     userId: input.userId,

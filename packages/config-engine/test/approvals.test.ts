@@ -52,6 +52,16 @@ describe('approvals engine', () => {
     const done = decide(flow, s, { userId: 'd1', decision: 'approved', at, delegations });
     expect(done.decisions[0]).toMatchObject({ userId: 'd1', onBehalfOf: 'm1' });
   });
+  it('lets an approver who is also a delegate decide for the person who delegated to them', () => {
+    const delegations = [{ fromUserId: 'f2', toUserId: 'f1' }];
+    let s = startApproval(flow, 250000);
+    s = decide(flow, s, { userId: 'm1', decision: 'approved', at });
+    s = decide(flow, s, { userId: 'f1', decision: 'approved', at, delegations });
+    expect(s.status).toBe('pending');
+    s = decide(flow, s, { userId: 'f1', decision: 'approved', at, delegations });
+    expect(s.status).toBe('approved');
+    expect(s.decisions.slice(1).map((d) => d.onBehalfOf ?? d.userId)).toEqual(['f1', 'f2']);
+  });
   it('validates flows and does not mutate state', () => {
     const bad = approvalFlowInput.parse({
       name: 'x',
