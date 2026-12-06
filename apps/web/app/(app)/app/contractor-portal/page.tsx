@@ -17,6 +17,7 @@ import ModulePage from '../[module]/page';
 import styles from '../contracts/contracts.module.css';
 import { CertificateForm } from './certificate-form';
 import { JobActions } from './job-actions';
+import { JobPhotos } from './job-photos';
 import { ScorecardTiles } from '../contractors/scorecard-tiles';
 
 export const metadata: Metadata = { title: 'My jobs' };
@@ -213,6 +214,7 @@ function JobRow({ job, priority, now }: { job: PortalJob; priority: string; now:
       <td>{until ? <span className={until.late ? styles.past : undefined}>{until.text}</span> : '—'}</td>
       <td>
         <JobActions id={job.id} number={job.number} canRespond={job.canRespond} nextStatuses={job.nextStatuses} />
+        {(job.tab === 'accepted' || job.tab === 'awaiting') && <JobPhotos id={job.id} number={job.number} />}
       </td>
     </tr>
   );

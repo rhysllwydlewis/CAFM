@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Photos from the contractor portal: on an accepted job, contractors can add before, after or other photos with a caption. Staff see them on the work order.
 - Requests for documents: a **Requests for documents** page under Contractors lists every document asked of a contractor, overdue ones first, with the days overdue. People who manage contractors can **Chase** an open request, which emails the contact again (once a day at most).
 - Document preview and reminders: images and PDFs open in the browser from a document's versions list, and people who manage documents are told 30, 14 and 7 days before a document runs out or is due for review, and once it has. Office files stay download-only for now.
 - Contractor scorecard screens: each contractor's page shows its five figures against target and an overall score, the directory has rank, attendance, first-time fix and rating columns, and contractors see their own performance at the top of **My jobs**.
