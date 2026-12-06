@@ -213,7 +213,10 @@ it('lists jobs by the organisation’s own statuses: filter, open, unassigned an
     const kept = await raise();
     const dropped = await raise();
     const checking = await raise();
-    await agent.post(`/api/work-orders/${checking.id}/status`).send({ version: checking.version, status: 'checking' });
+    await agent
+      .post(`/api/work-orders/${checking.id}/status`)
+      .send({ version: checking.version, status: 'checking' })
+      .expect(201);
     await agent
       .post(`/api/work-orders/${dropped.id}/status`)
       .send({ version: dropped.version, status: 'dropped', note: 'Raised twice' })
