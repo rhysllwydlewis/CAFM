@@ -173,6 +173,29 @@ const importExport = admin('Import & export', 'Import & export', 'Bring estate d
   card('Export to CSV', `<div class="row wrap g2">${btn('Locations', { icon: 'download' })}${btn('Assets', { icon: 'download' })}${btn('People', { icon: 'download' })}${btn('PPM schedules', { icon: 'download' })}</div><div class="xs faint" style="margin-top:8px">Exports hold only what you can already see, up to 5,000 rows, and are recorded in the audit log.</div>`),
 ]);
 
+// ── Configuration history, export and import ──
+const configHistory = admin('Import & export', 'Configuration history', 'Every change to your settings is kept as a version. See who changed what, put an earlier version back, or move settings between organisations.', [btn('Export configuration', { icon: 'download' })], [
+  card('Changes', `<div class="stack g3">
+    ${seg([['All', 'history'], ['Fields', 'files'], ['Workflows', 'workflow'], ['Reference numbers', 'edit'], ['Asset classes', 'asset'], ['Request settings', 'helpdesk']], 0)}
+    ${table(['Record', 'Kind', ['Version', { num: 1 }], 'Changed by', 'When', ''], [[`<span class="medium">Reactive work order</span>`, 'Workflow', 'v13', 'Alex Rowe', 'Today 09:14', btn('View changes', { sm: true, icon: 'view' })], [`<span class="medium">Funding source</span>`, 'Field', 'v2', 'Alex Rowe', 'Yesterday 16:40', btn('View changes', { sm: true, icon: 'view' })], [`<span class="medium">Work order numbers</span>`, 'Reference number', 'v3', 'Sam Sutton', '3 Dec 11:02', btn('View changes', { sm: true, icon: 'view' })], [`<span class="medium">Boilers</span>`, 'Asset class', 'v4', 'Sam Sutton', '1 Dec 08:30', btn('View changes', { sm: true, icon: 'view' })]], { dense: true })}
+  </div>`),
+  card('Reactive work order · version 13', `<div class="stack g3">
+    <div class="row between sm"><span>Changed by <b>Alex Rowe</b> · today 09:14 · compared with version 12</span></div>
+    ${table(['What changed', 'Before', 'After'], [['<span class="mono">states.on_hold.label</span>', 'On hold', 'Waiting for parts'], ['<span class="mono">moves.in_progress.waiting.permission</span>', '<span class="faint">(none)</span>', '<span class="mono">workorders.update</span>']], { dense: true })}
+    <div class="row g2"><span class="grow"></span>${btn('Show all versions', { icon: 'history' })}${btn('Roll back to version 12', { icon: 'undo' })}</div>
+    <div class="xs faint">Rolling back saves version 12 as a new version, so nothing is lost. It is recorded in the audit log.</div>
+  </div>`),
+  card('Move settings between organisations', `<div class="stack g3">
+    <div class="grid g-2">
+      <div class="stack g2"><span class="medium">Export</span><span class="sm muted">A file of your custom fields, reference number formats and workflows. It holds settings only, never records, people or secrets.</span><div>${btn('Download configuration', { icon: 'download' })}</div></div>
+      <div class="stack g2"><span class="medium">Import</span><span class="sm muted">Choose a file from an export. You see what would change before anything is saved. Nothing is ever deleted.</span><div class="row g2 wrap">${btn('Choose file', { icon: 'upload' })}<span class="mono sm">demo-config.json</span></div></div>
+    </div>
+    ${callout('<b>2 changes.</b> 1 field would be created and 1 workflow updated. Nothing is saved until you import.', { icon: 'info' })}
+    ${table(['Kind', 'Name', 'Action', 'What changes'], [['Field', 'Funding source', badge('Create', 'success'), '<span class="faint">New field</span>'], ['Workflow', 'Reactive work order', badge('Update', 'primary'), '1 state label'], ['Reference number', 'Work order numbers', badge('No change', ''), '']], { dense: true })}
+    <div class="row g2"><span class="grow"></span>${btn('Check file', { icon: 'refresh' })}${btn('Import 2 changes', { v: 'primary' })}</div>
+  </div>`),
+]);
+
 export default [
   { id: 'reports-01-builder', group: 'Reports & AI', title: 'Report builder', html: reportBuilder },
   { id: 'ai-01-ask-the-estate', group: 'Reports & AI', title: 'Ask the estate (AI assistant)', html: ai },
@@ -191,6 +214,7 @@ export default [
   { id: 'admin-14-users-paged', group: 'Super User administration', title: 'Users in a big organisation', desc: 'The people table shows 50 at a time. A search form (name, email or username, with an Include deactivated box) asks the server, and Show more people loads the next 50 under the table. Pickers elsewhere on the screen (View as user, Site access, resetting a username-only password) start with the first 25 people and a search box above the list that narrows it as you type.', html: pagedUsers },
   { id: 'admin-15-calendars', group: 'Super User administration', title: 'Business calendars', html: calendars },
   { id: 'admin-14-import', group: 'Super User administration', title: 'Import & export', html: importExport },
+  { id: 'admin-16-config-history', group: 'Super User administration', title: 'Configuration history, export and import', html: configHistory },
   { id: 'admin-12-subscription', group: 'Super User administration', title: 'Subscription & billing', html: sub },
   { id: 'platform-01-tenants', group: 'Platform (vendor) admin', title: 'Tenant management', html: platform },
 ];

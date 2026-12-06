@@ -27,4 +27,6 @@ Import reads an export file (`format: "fmstead-config-1"`) and brings its custom
 
 A field is matched by record type and key. Its type can't change, and a deactivated field in the file is brought back, taking a slot on the plan. A file is refused if it would go over the plan's custom field limit, or holds workflows on a plan without them. Nothing is ever deleted: fields and workflows that aren't in the file stay as they are.
 
-History screens and the import screen are still to come (P2A-07d).
+## The screen
+
+Administration, Configuration history (`/app/admin/config-history`, needs `settings.manage`). Filter the changes by kind, choose View changes to see each version and what it changed, and roll an earlier version back with a confirmation. Below it, download your configuration file, or choose a file and read what it would change before importing. It is drawn in `admin-16-config-history`.
