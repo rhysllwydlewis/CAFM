@@ -68,7 +68,7 @@ export class ApiKeyGuard implements CanActivate {
     if (!key || !key.startsWith(API_KEY_PREFIX) || !KEY_SHAPE.test(key)) throw refused();
     const [found] = await this.db.$queryRaw<
       { id: string; tenant_id: string }[]
-    >`SELECT id, tenant_id FROM find_api_key(${hashToken(key)})`;
+    >`SELECT id, tenant_id FROM find_api_key(${hashToken(key.slice(API_KEY_PREFIX.length))})`;
     if (!found) throw refused();
     const keyId = found.id;
     if (limiter.isBlocked(keyId)) {

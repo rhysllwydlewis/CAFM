@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { hashToken, newToken, withTenant, type Tx } from '@fmstead/db';
+import { newToken, withTenant, type Tx } from '@fmstead/db';
 import {
   API_KEY_LIMIT,
   API_KEY_PREFIX,
@@ -98,7 +98,7 @@ export class ApiKeysController {
     const { tenantId, id: memberId, tenant } = auth.membership!;
     // In the demo, nobody can make a key that could reach the shared data from outside (doc 06).
     assertNotDemoLocked(tenant.demo);
-    const { token } = newToken();
+    const { token, tokenHash } = newToken();
     const key = `${API_KEY_PREFIX}${token}`;
     return withTenant(this.db, tenantId, async (tx) => {
       const live = await tx.apiKey.count({
@@ -114,7 +114,7 @@ export class ApiKeysController {
           tenantId,
           name: input.name,
           prefix: key.slice(0, PREFIX_LENGTH),
-          tokenHash: hashToken(key),
+          tokenHash,
           scopes: input.scopes,
           expiresAt: input.expiresInDays === null ? null : new Date(Date.now() + input.expiresInDays * DAY_MS),
           createdById: memberId,
