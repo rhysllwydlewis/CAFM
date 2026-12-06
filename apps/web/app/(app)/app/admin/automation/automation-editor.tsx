@@ -403,7 +403,10 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
                       </option>
                     ))}
                   </select>
-                  {a.type === 'set_field' && (
+                  {a.type === 'set_field' && a.field !== 'priority' && (
+                    <span className="muted">Set {a.field} (made through the API; kept as it is)</span>
+                  )}
+                  {a.type === 'set_field' && a.field === 'priority' && (
                     <select
                       className={styles.control}
                       aria-label={`Priority for action ${i + 1}`}
@@ -418,6 +421,9 @@ export function AutomationEditor({ initial }: { initial: SavedRule[] }) {
                         </option>
                       ))}
                     </select>
+                  )}
+                  {a.type === 'notify' && a.recipients.length > 0 && (
+                    <span className="muted">Tells {a.recipients.length} named people (made through the API)</span>
                   )}
                   {a.type === 'notify' && (
                     <TextInput
