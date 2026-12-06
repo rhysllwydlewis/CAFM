@@ -206,6 +206,29 @@ const configHistory = admin('Import & export', 'Configuration history', 'Every c
   </div>`),
 ]);
 
+// ── Data retention, legal holds and subject access ──
+const retRow = (label, days, note, custom) => [`<span class="medium">${label}</span>`, days, note, custom ? badge('Your setting', 'primary') : badge('Standard', ''), btn('Change', { sm: true, icon: 'edit' })];
+const retention = admin('Data & retention', 'Data & retention', 'How long records are kept, which records are on legal hold, and requests from people for the data held about them.', [], [
+  card('Retention periods', `<div class="stack g3">
+    <p class="muted sm">Records past their period are deleted overnight, unless a legal hold covers them. Leave a period empty to keep that data until you choose one.</p>
+    ${table(['Data', ['Kept for', { num: 1 }], 'Shortest allowed', 'Source', ''], [retRow('Closed requests', 'Kept indefinitely', '365 days', false), retRow('Completed and cancelled work orders', '2,555 days (7 years)', '365 days', true), retRow('Notifications', '180 days', '30 days', false), retRow('Contractor site sign-in records', '365 days', '30 days', false), retRow('Audit log', 'Kept indefinitely', '365 days', false)])}
+    <div class="grid g-2">${field('Kept for (days)', input('2555'), { hint: 'Work orders: 365 days or more, up to 9,125 (25 years).' })}<div class="row g2" style="align-items:end">${btn('Keep indefinitely')}<span class="grow"></span>${btn('Save period', { v: 'primary' })}</div></div>
+  </div>`),
+  card('Legal holds', `<div class="stack g3">
+    <p class="muted sm">A held record is never deleted, by the overnight job or by hand, until the hold is released.</p>
+    ${table(['Record', 'Kind', 'Reason', 'Placed', 'Status', ''], [[`<span class="mono">4f1c…9a2e</span>`, 'Work order', 'Insurance claim, boiler house fire', 'Alex Rowe · 2 Dec', badge('On hold', 'warning', { dot: true }), btn('Release', { sm: true, icon: 'locked' })], [`<span class="mono">b07d…31c8</span>`, 'Contractor', 'Dispute with supplier', 'Sam Sutton · 14 Nov', badge('On hold', 'warning', { dot: true }), btn('Release', { sm: true, icon: 'locked' })], [`<span class="mono">91aa…e0f4</span>`, 'Request', 'Complaint under review', 'Alex Rowe · 1 Oct', badge('Released 9 Nov', '', { dot: true }), '']], { dense: true })}
+    <div class="grid g-3">${field('Kind of record', select('Work order'))}${field('Record id', input('Paste the id from the record', { ph: true }), { hint: 'It is in the address of the record’s page.' })}${field('Reason', input('Why is it on hold?', { ph: true }))}</div>
+    <div class="row g2"><span class="grow"></span>${btn('Place hold', { v: 'primary', icon: 'locked' })}</div>
+  </div>`),
+  card('Subject access requests', `<div class="stack g3">
+    <p class="muted sm">Find a person, download everything this organisation holds about them, or erase it. Erasing keeps the records that must stay but removes who they were about. It cannot be undone.</p>
+    <div class="row wrap g2">${search('Name, email or username', 280)}${btn('Search')}</div>
+    ${table(['Person', 'Status', ''], [[who('Jamie Fox', 'jamie.fox@example.org'), badge('Deactivated', '', { dot: true }), `<span class="row g2">${btn('Download data', { sm: true, icon: 'download' })}${btn('Erase data', { sm: true, v: 'danger', icon: 'delete' })}</span>`], [who('Tom Price', 'tom.price@demo.example'), badge('Active', 'success', { dot: true }), `<span class="row g2">${btn('Download data', { sm: true, icon: 'download' })}<span class="xs faint">Deactivate first to erase</span></span>`]], { dense: true })}
+    ${callout('<b>Erase data for Jamie Fox?</b> Notifications, saved views and push subscriptions are deleted, and their name is removed from notes. This cannot be undone. Give a reason for the audit log.', { tone: 'danger', icon: 'warning' })}
+    <div class="row g2">${field('Reason', input('For example, request received 3 Dec', { ph: true }))}<span class="grow"></span>${btn('Cancel')}${btn('Erase data', { v: 'danger' })}</div>
+  </div>`),
+]);
+
 export default [
   { id: 'reports-01-builder', group: 'Reports & AI', title: 'Report builder', html: reportBuilder },
   { id: 'ai-01-ask-the-estate', group: 'Reports & AI', title: 'Ask the estate (AI assistant)', html: ai },
@@ -226,6 +249,7 @@ export default [
   { id: 'admin-15-calendars', group: 'Super User administration', title: 'Business calendars', html: calendars },
   { id: 'admin-14-import', group: 'Super User administration', title: 'Import & export', html: importExport },
   { id: 'admin-16-config-history', group: 'Super User administration', title: 'Configuration history, export and import', html: configHistory },
+  { id: 'admin-18-retention', group: 'Super User administration', title: 'Data retention, legal holds and subject access', html: retention },
   { id: 'admin-12-subscription', group: 'Super User administration', title: 'Subscription & billing', html: sub },
   { id: 'platform-01-tenants', group: 'Platform (vendor) admin', title: 'Tenant management', html: platform },
 ];
