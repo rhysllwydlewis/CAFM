@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Rollback for asset classes and request settings (API): put an asset class, request type, priority rule, mailbox or notification template back as it was at an earlier version, from the configuration history. The earlier version is checked against today's rules (for example, a type can't be retired while an active mailbox uses it) and the rollback is saved as a new version.
 - Configuration import for administrators (API): load a configuration export into another organisation (or back into this one), see a preview of every field, reference number format and workflow that would be created or changed, then apply it all at once. A file that goes over your plan or has a mistake in it is refused with the reasons, and nothing is changed. Reference number formats can now be rolled back from the history, like custom fields and workflows.
 - Configuration history and export for administrators (API): see every stored version of a custom field, workflow or other setting with who changed it and what changed, and download your custom fields, reference numbers and workflows as one JSON file. Screens and import come next.
 - Request and job status menus use your workflow: the triage and status forms on a request or work order list the moves and names from your saved workflow, and ask for a reason when the move needs one. Changing the status of several requests at once offers the same statuses.

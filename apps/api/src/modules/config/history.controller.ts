@@ -28,11 +28,26 @@ const KINDS = {
     label: 'Reference numbers',
     rollback: (id: string, _data: unknown) => `/api/config/numbering/${id}/rollback`,
   },
-  asset_class: { label: 'Asset class', rollback: () => null },
-  request_type: { label: 'Request type', rollback: () => null },
-  request_priority: { label: 'Request priority', rollback: () => null },
-  request_mailbox: { label: 'Request mailbox', rollback: () => null },
-  notification_template: { label: 'Notification template', rollback: () => null },
+  asset_class: {
+    label: 'Asset class',
+    rollback: (id: string, _data: unknown) => `/api/asset-classes/${id}/rollback`,
+  },
+  request_type: {
+    label: 'Request type',
+    rollback: (id: string, _data: unknown) => `/api/helpdesk/settings/rollback/request_type/${id}`,
+  },
+  request_priority: {
+    label: 'Request priority',
+    rollback: (id: string, _data: unknown) => `/api/helpdesk/settings/rollback/request_priority/${id}`,
+  },
+  request_mailbox: {
+    label: 'Request mailbox',
+    rollback: (id: string, _data: unknown) => `/api/helpdesk/settings/rollback/request_mailbox/${id}`,
+  },
+  notification_template: {
+    label: 'Notification template',
+    rollback: (id: string, _data: unknown) => `/api/helpdesk/settings/rollback/notification_template/${id}`,
+  },
 } as const;
 type Kind = keyof typeof KINDS;
 
