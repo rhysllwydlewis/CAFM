@@ -63,14 +63,19 @@ export function useJob(id: string) {
   );
 
   const changeStatus = useCallback(
-    (to: WorkOrderStatus | string, note?: string) =>
+    (to: WorkOrderStatus | string, note?: string, pauseReason?: string) =>
       queueChange({
         type: 'mutation',
         item: {
           key: '',
           kind: 'status',
           workOrderId: job!.id,
-          payload: { version: nextStatusVersion(job!, queue), status: to, ...(note ? { note } : {}) },
+          payload: {
+            version: nextStatusVersion(job!, queue),
+            status: to,
+            ...(note ? { note } : {}),
+            ...(pauseReason ? { pauseReason } : {}),
+          },
         },
       }),
     [job, queue, queueChange],

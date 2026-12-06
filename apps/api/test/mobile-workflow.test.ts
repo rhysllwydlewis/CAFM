@@ -147,3 +147,39 @@ it('never sends one organisation’s workflow or jobs to another’s technician'
     await b.cleanup();
   }
 });
+
+it('accepts a sign-off in a state the organisation added when its category is active', async () => {
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const drawing = 'data:image/png;base64,' + png.toString('base64');
+  const t = await tenantWithTech();
+  try {
+    await t.boss.put('/api/config/workflows/work_order').send(workflow).expect(200);
+    const id = await t.raise('Sign me');
+    const sign = () =>
+      t.tech
+        .post(`/api/work-orders/${id}/signatures`)
+        .send({ role: 'customer', signerName: 'A Customer', image: drawing });
+    // "New" is an open state: not yet.
+    expect((await sign()).status).toBe(422);
+    const pack = (await t.tech.get('/api/mobile/work-pack').expect(200)).body;
+    await t.tech
+      .post('/api/mobile/mutations')
+      .send({
+        mutations: [
+          {
+            key: randomUUID(),
+            kind: 'status',
+            workOrderId: id,
+            payload: { version: pack.jobs[0].version, status: 'checking' },
+          },
+        ],
+      })
+      .expect(201);
+    expect((await sign()).status).toBe(201);
+  } finally {
+    await t.cleanup();
+  }
+});

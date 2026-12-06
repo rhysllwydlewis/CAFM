@@ -38,6 +38,7 @@ import { parse } from '../../core/validation';
 import { type Upload, uploadOptions } from '../attachments/attachment-file';
 import { AttachmentsService } from '../attachments/attachments.service';
 import { getWorkOrder } from './work-order-records';
+import { behaviourOf, loadWorkOrderWorkflow } from './work-order-workflow';
 import { assertCanWorkJob } from './work-order-scope';
 
 const downloadHeaders = {
@@ -185,7 +186,9 @@ export class WorkOrderSignaturesController {
     // Checked before anything is stored, so a refused signature leaves nothing behind.
     await withTenant(this.db, tenantId, async (tx) => {
       const job = await getWorkOrder(tx, auth, id);
-      if (!(SIGNATURE_STATUSES as readonly string[]).includes(job.status)) {
+      // A state the organisation added counts as the built-in state its category follows.
+      const flow = await loadWorkOrderWorkflow(tx, tenantId);
+      if (!(SIGNATURE_STATUSES as readonly string[]).includes(behaviourOf(flow, job.status))) {
         throw new UnprocessableEntityException('A job can be signed off once the work has started.');
       }
       assertMaySign(input.role, job.assigneeId, auth.membership!.id);
@@ -200,7 +203,8 @@ export class WorkOrderSignaturesController {
       {
         after: async (tx, current, row) => {
           const job = await getWorkOrder(tx, current, id);
-          if (!(SIGNATURE_STATUSES as readonly string[]).includes(job.status)) {
+          const flow = await loadWorkOrderWorkflow(tx, tenantId);
+          if (!(SIGNATURE_STATUSES as readonly string[]).includes(behaviourOf(flow, job.status))) {
             throw new UnprocessableEntityException('A job can be signed off once the work has started.');
           }
           assertMaySign(input.role, job.assigneeId, current.membership!.id);

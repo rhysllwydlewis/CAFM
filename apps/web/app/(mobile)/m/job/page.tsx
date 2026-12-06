@@ -8,6 +8,8 @@ import {
   mobileMovesFrom,
   mobileStatusLabel,
   PHOTO_MEDIA_TYPES,
+  WORK_ORDER_PAUSE_LABELS,
+  WORK_ORDER_PAUSE_REASONS,
   WORK_ORDER_STATUS_LABELS,
 } from '@fmstead/shared';
 import { FixSla, PriorityBadge, StatusBadge } from '@/app/(app)/app/work-orders/work-order-parts';
@@ -19,6 +21,7 @@ function JobDetail() {
   const { job, queue, status, workflow, checklists, queueChange, changeStatus } = useJob(id);
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const [moveNote, setMoveNote] = useState('');
+  const [movePause, setMovePause] = useState('');
   const [moveError, setMoveError] = useState('');
   const [photoError, setPhotoError] = useState('');
   const [declining, setDeclining] = useState(false);
@@ -112,13 +115,19 @@ function JobDetail() {
   const moves = followsWorkflow ? mobileMovesFrom(workflow, status) : [];
   const finishes = (to: string) => workflow?.categories[to] === 'done';
   async function sendMove() {
-    if (!moveNote.trim()) {
+    const chosen = moves.find((move) => move.to === moveTo);
+    if (moveTo === 'paused' && !movePause) {
+      setMoveError('Choose why the job is paused.');
+      return;
+    }
+    if (chosen?.requireReason && !moveNote.trim()) {
       setMoveError('Add a note saying why.');
       return;
     }
-    await changeStatus(moveTo!, moveNote.trim());
+    await changeStatus(moveTo!, moveNote.trim() || undefined, moveTo === 'paused' ? movePause : undefined);
     setMoveTo(null);
     setMoveNote('');
+    setMovePause('');
     setMoveError('');
   }
 
@@ -268,7 +277,9 @@ function JobDetail() {
                   key={move.to}
                   type="button"
                   className="m-btn secondary"
-                  onClick={() => (move.requireReason ? setMoveTo(move.to) : void changeStatus(move.to))}
+                  onClick={() =>
+                    move.requireReason || move.to === 'paused' ? setMoveTo(move.to) : void changeStatus(move.to)
+                  }
                 >
                   {move.label}
                 </button>
@@ -279,6 +290,23 @@ function JobDetail() {
                 <label className="medium sm" htmlFor="move-reason">
                   Why? ({moves.find((move) => move.to === moveTo)?.label})
                 </label>
+                {moveTo === 'paused' && (
+                  <div className="select lg">
+                    <select
+                      id="move-pause"
+                      aria-label="Pause reason"
+                      value={movePause}
+                      onChange={(e) => setMovePause(e.target.value)}
+                    >
+                      <option value="">Choose a reason</option>
+                      {WORK_ORDER_PAUSE_REASONS.map((reason) => (
+                        <option key={reason} value={reason}>
+                          {WORK_ORDER_PAUSE_LABELS[reason]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div className="input lg">
                   <input
                     id="move-reason"
