@@ -76,3 +76,16 @@ export interface LegalHoldView {
   releasedBy: string | null;
   releaseReason: string | null;
 }
+
+/** Erasing a person's personal data (UK GDPR right to erasure). The person must already be deactivated. */
+export const eraseSubjectSchema = z.object({
+  reason: z.string().trim().min(3, 'Say why the data is being erased.').max(500, 'Use 500 characters or fewer.'),
+});
+
+export interface SubjectErasureResult {
+  membershipId: string;
+  /** True when the sign-in account was anonymised too. False when the person belongs to other organisations. */
+  accountAnonymised: boolean;
+  /** What was removed or made anonymous, as counts per kind of data. */
+  counts: Record<string, number>;
+}

@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Subject access requests (API): administrators can export everything the organisation holds about a person and erase their personal data once they are deactivated. Records stay but no longer name the person, and a sign-in account that belongs to this organisation alone is made anonymous. Both are audited.
 - Automation rules now run: switched-on rules fire when a request or work order is created or changes status. A rule can add an internal note, tell people, or set the priority (or, on work orders, the assignee). Each run appears in the rule's history, and rules that would undo each other stop after three steps.
 - Automation rules also run when a request or work order is edited (assignee, triage or details), and a work order rule can start when a service level target is first missed.
 - Data retention purge: each night the worker deletes closed requests, completed and cancelled work orders, notifications and contractor sign-in records that are past their retention period. Records on legal hold are skipped, and every purge is in the audit log. Files held in object storage and the audit log itself are not purged yet.
