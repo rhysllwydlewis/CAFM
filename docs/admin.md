@@ -155,7 +155,9 @@ Administrators with the **Set data retention periods and place or release legal 
 
 - **Retention periods** (`/api/admin/retention/policies`): each kind of data has a shortest period you may choose, so records the law or the audit trail needs are kept. Choose a number of days, or keep the data indefinitely. Saving a period is recorded in the audit log.
 - **Legal holds** (`/api/admin/retention/holds`): hold one request, work order, asset, contractor or document. A held record is never deleted or purged. Release a hold with a reason. Released holds stay in the history, and a record can be held again.
-- Still to come: the purge job that deletes data past its period, subject access request export and erasure, and the screens.
+- **Purge job:** every night at 02:20 UK time the worker deletes closed requests, completed and cancelled work orders, notifications and signed-out contractor site visits older than their period. A closed request or job counts from its last change. A record on legal hold is skipped, and so is a request that a job still links to. Each deleted request or job is recorded in the audit log (`retention.purged`), notifications and site visits as one entry with a count. A kind set to keep indefinitely is never purged, and no period shorter than the minimum is ever used. Records in a status your workflow added are kept. The audit log is append-only for the application, so a period set for it is recorded but not yet applied. Files held in object storage are not yet removed with their record. Each run removes at most 500 records of each kind per organisation, so a large backlog clears over several nights.
+- Still to come: subject access request export and erasure, and the screens.
+
 ## Workflows: statuses and moves
 
 **Administration > Workflows** (Administrator and Super User, on plans with workflows) edits the statuses and moves for work orders and for requests. Until you save, the standard statuses are in use. Saving them unchanged keeps today's behaviour.
