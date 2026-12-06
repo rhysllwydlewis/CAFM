@@ -3,6 +3,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Header,
   NotFoundException,
   Param,
   ParseUUIDPipe,
@@ -22,6 +23,7 @@ import {
   contractorDocumentSchema,
   contractorStatusSchema,
   declineJobSchema,
+  uploadPhotoQuerySchema,
   documentStatus,
   localDate,
   portalJobTab,
@@ -53,6 +55,7 @@ import { scorecards } from '../contractors/contractor-scorecard';
 import { syncRequest } from './request-sync';
 import { assertChecklistsAllow } from './work-order-checklists';
 import { statusChange, statusEntryBody } from './work-order-records';
+import { readPhotos } from './work-order-evidence.controller';
 import { withWorkOrderWrite } from './work-order-scope';
 
 /** What a contractor's own account may do to a job: the steps of doing it. */
@@ -332,6 +335,40 @@ export class ContractorPortalController {
   @UseInterceptors(FileInterceptor('file', uploadOptions))
   upload(@Req() req: Request, @Param('documentId', ParseUUIDPipe) id: string, @UploadedFile() file?: Upload) {
     return this.files.upload(req, { type: 'portalDocument', id }, file);
+  }
+
+  /** The photos on one of the company's jobs. A job that isn't with the company doesn't exist for them. */
+  @Get('jobs/:id/photos')
+  @RequirePermission('work_orders.read')
+  photos(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
+    const auth = req.auth!;
+    assertAccess(auth.access, 'work_orders');
+    const { tenantId } = auth.membership!;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const company = await myCompany(tx, auth);
+      await myJob(tx, auth, company.id, id);
+      return readPhotos(tx, tenantId, id);
+    });
+  }
+
+  /** `?phase=before|after|other&caption=…` with the photo as the `file` part. */
+  @Put('jobs/:id/photos')
+  @RequirePermission('work_orders.close')
+  @UseInterceptors(FileInterceptor('file', uploadOptions))
+  async addPhoto(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @UploadedFile() file?: Upload) {
+    const { phase, caption } = parse(uploadPhotoQuerySchema, req.query);
+    const saved = await this.files.upload(req, { type: 'portalJob', id }, file, { phase, caption });
+    return { ...saved, phase, caption: caption ?? null };
+  }
+
+  @Get('jobs/:id/photos/:fileId')
+  @RequirePermission('work_orders.read')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Content-Security-Policy', "default-src 'none'; sandbox")
+  photo(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Param('fileId', ParseUUIDPipe) fileId: string) {
+    assertAccess(req.auth!.access, 'work_orders');
+    return this.files.download(req, { type: 'portalJob', id }, fileId);
   }
 
   /** Takes a job on. Only a job that has been sent to the company and not yet answered can be accepted. */

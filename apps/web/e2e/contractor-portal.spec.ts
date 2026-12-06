@@ -182,3 +182,28 @@ test('a contractor sees their own performance, accessibly', async ({ page }) => 
   await expect(card.getByText('Attendance')).toBeVisible();
   await assertAccessible(page);
 });
+
+test('a contractor adds a photo to an accepted job, accessibly', async ({ page }) => {
+  await signInAs(page, 'contractor');
+  await page.goto('/app/contractor-portal');
+  await page.getByRole('button', { name: /^Accepted/ }).click();
+  const jobs = page.getByRole('region', { name: 'Jobs', exact: true });
+  const row = jobs
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name: 'Photos', exact: true }) })
+    .first();
+  await row.getByRole('button', { name: 'Photos', exact: true }).click();
+  const form = row.getByRole('form', { name: /Add a photo to/ });
+  await expect(form.getByLabel('When was it taken?')).toBeVisible();
+  await assertAccessible(page);
+  await form.getByRole('button', { name: 'Send photo' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Choose a photo.');
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(24, 1)]);
+  await form
+    .getByLabel('Photo', { exact: true })
+    .setInputFiles({ name: 'pump.png', mimeType: 'image/png', buffer: png });
+  await form.getByLabel('Caption (optional)').fill('Pump before the repair');
+  await form.getByRole('button', { name: 'Send photo' }).click();
+  await expect(row.getByRole('list', { name: /Photos of/ }).getByText(/Pump before the repair/)).toBeVisible();
+  await assertAccessible(page);
+});
