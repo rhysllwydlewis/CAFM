@@ -603,15 +603,11 @@ export class WorkOrdersController {
       // A state the organisation added behaves as the built-in status its category matches.
       const from = behaviourOf(workflow, current);
       const effective = behaviourOf(workflow, to);
+      // The database allows a pause reason and a stopped SLA clock only on the built-in paused status, so a paused
+      // state the organisation added keeps the clock running and takes no reason.
+      const pauseReason = to === 'paused' ? input.pauseReason : undefined;
       await assertChecklistsAllow(tx, auth.membership!.tenantId, id, from, effective);
-      const { reopened, data, clockNote } = await statusChange(
-        tx,
-        before,
-        from,
-        effective,
-        input.pauseReason,
-        new Date(),
-      );
+      const { reopened, data, clockNote } = await statusChange(tx, before, from, effective, pauseReason, new Date());
       const next = await tx.workOrder.update({
         where: { id },
         include: workOrderRelations,
@@ -622,7 +618,7 @@ export class WorkOrdersController {
         before,
         auth,
         'status',
-        statusEntryBody(workOrderStatusLabel(workflow, to), input.pauseReason, input.note, clockNote),
+        statusEntryBody(workOrderStatusLabel(workflow, to), pauseReason, input.note, clockNote),
       );
       await audit(
         tx,
@@ -633,7 +629,7 @@ export class WorkOrdersController {
           entityId: id,
           changes: {
             before: { status: current },
-            after: { status: to, pauseReason: input.pauseReason ?? null },
+            after: { status: to, pauseReason: pauseReason ?? null },
             sla: clockNote,
           },
         },

@@ -31,10 +31,13 @@ const workflow = {
     { key: 'checking', label: 'Being checked', category: 'active', position: 1 },
     { key: 'finished', label: 'Finished', category: 'done', position: 2 },
     { key: 'dropped', label: 'Dropped', category: 'cancelled', position: 3 },
+    { key: 'parts', label: 'Waiting for parts', category: 'paused', position: 4 },
   ],
   transitions: [
     move('new', 'checking', 'Start checking'),
     move('checking', 'finished', 'Finish'),
+    move('checking', 'parts', 'Wait for parts'),
+    move('parts', 'checking', 'Resume'),
     move('new', 'dropped', 'Drop it', { requireReason: true, permissions: ['work_orders.edit'] }),
   ],
 };
@@ -94,16 +97,32 @@ it('moves jobs through the organisation’s own workflow, and keeps the built-in
     const detail = (await agent.get('/api/work-orders/' + job.id).expect(200)).body;
     expect(detail.statusLabel).toBe('Being checked');
     expect(detail.attendedAt).not.toBeNull();
+    // A paused-category state of the organisation's own takes no pause reason and leaves the SLA clock running.
+    const waiting = (
+      await agent
+        .post(`/api/work-orders/${job.id}/status`)
+        .send({ version: started.version, status: 'parts', pauseReason: 'awaiting_parts' })
+        .expect(201)
+    ).body;
+    expect(waiting.status).toBe('parts');
+    const resumed = (
+      await agent
+        .post(`/api/work-orders/${job.id}/status`)
+        .send({ version: waiting.version, status: 'checking' })
+        .expect(201)
+    ).body;
     const done = (
       await agent
         .post(`/api/work-orders/${job.id}/status`)
-        .send({ version: started.version, status: 'finished' })
+        .send({ version: resumed.version, status: 'finished' })
         .expect(201)
     ).body;
     expect(done.status).toBe('finished');
     expect(done.completedAt).not.toBeNull();
     const entries = (await agent.get('/api/work-orders/' + job.id).expect(200)).body.entries as { body: string }[];
-    expect(entries.map((e) => e.body)).toEqual(expect.arrayContaining(['Being checked', 'Finished']));
+    expect(entries.map((e) => e.body)).toEqual(
+      expect.arrayContaining(['Being checked', 'Waiting for parts', 'Finished']),
+    );
   } finally {
     await t.cleanup();
   }
