@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Automation rules (the data and API): create when, if, then rules for work orders and requests, try them with a test run that changes nothing, see their run history and put an earlier version back. New rules start switched off; running them on real records and the screen come next.
 - Workflows screen in Administration: change the statuses and moves for work orders and requests (names, order, what each counts as, who can make a move, reasons), see problems before saving, and put an earlier version back.
 - Administration has a Configuration history page: see every change to your fields, workflows, reference numbers, asset classes and request settings, compare each version with the one before, roll an earlier version back, and download or import a configuration file with a preview of what would change.
 - The work order list, board and phone app no longer show a fix-target countdown for a job in a done or cancelled state you added to your workflow.
