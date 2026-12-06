@@ -28,7 +28,7 @@ const entityParam = z.enum(WORKFLOW_ENTITY_TYPES);
 
 type Row = Prisma.WorkflowDefinitionGetPayload<{ include: { states: true; transitions: true } }>;
 
-function present(row: Row) {
+export function present(row: Row) {
   return {
     id: row.id,
     entityType: row.entityType,
@@ -93,13 +93,19 @@ async function write(tx: Tx, tenantId: string, input: WorkflowInput): Promise<Ro
   });
 }
 
-async function save(tx: Tx, auth: AuthContext, input: WorkflowInput, action: string, ip?: string) {
+/** Why a workflow can't be saved, in words for the administrator; empty when it can. */
+export function workflowProblems(input: WorkflowInput): string[] {
   const problems = validateWorkflow(input);
   if (input.entityType === 'request' && input.states.some((s) => s.key === 'merged'))
     problems.push('"merged" is reserved for merged requests. Choose another key.');
   for (const t of input.transitions)
     for (const key of t.permissions)
       if (!isPermission(key)) problems.push(`The move "${t.label}" needs "${key}", which is not a permission.`);
+  return problems;
+}
+
+export async function save(tx: Tx, auth: AuthContext, input: WorkflowInput, action: string, ip?: string) {
+  const problems = workflowProblems(input);
   if (problems.length > 0) throw new UnprocessableEntityException({ code: 'invalid_workflow', problems });
   const tenantId = auth.membership!.tenantId;
   const before = await tx.workflowDefinition.findUnique({

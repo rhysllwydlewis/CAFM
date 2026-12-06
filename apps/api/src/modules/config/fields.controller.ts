@@ -46,13 +46,13 @@ const validateSchema = z.object({ entityType: z.enum(ENTITY_TYPES), values: z.re
 type Row = Prisma.FieldDefinitionGetPayload<object>;
 
 /** The data kept in each version: everything an administrator can change. */
-function snapshot(r: Row): Prisma.InputJsonValue {
+export function snapshot(r: Row): Prisma.InputJsonValue {
   const { id: _id, tenantId: _t, createdAt: _c, updatedAt: _u, ...rest } = r;
   return rest as unknown as Prisma.InputJsonValue;
 }
 
 /** Plan limit on active custom fields (doc 07): 5 Free, 25 Starter, unlimited above. */
-async function assertFieldSlot(tx: Tx, access: Access, tenantId: string): Promise<void> {
+export async function assertFieldSlot(tx: Tx, access: Access, tenantId: string): Promise<void> {
   const limit = access.entitlements.limits.custom_fields;
   if (limit === null) return;
   // One at a time per tenant, so parallel requests can't overshoot the limit.
