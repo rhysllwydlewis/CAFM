@@ -10,13 +10,14 @@ import {
   WORK_ORDER_STATUSES,
   type BulkWorkOrderResponse,
   type WorkOrderPauseReason,
-  type WorkOrderStatus,
   type WorkOrderSummary,
 } from '@fmstead/shared';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
 import { RecordPicker } from '../helpdesk/record-picker';
 import styles from './work-orders.module.css';
 
+type StatusOption = { key: string; label: string };
+const BUILT_IN: StatusOption[] = WORK_ORDER_STATUSES.map((key) => ({ key, label: WORK_ORDER_STATUS_LABELS[key] }));
 type Action = 'status' | 'assign' | 'unassign' | 'priority';
 const LEVELS = [
   ['1', 'High'],
@@ -28,10 +29,13 @@ const LEVELS = [
 export function WorkOrderBulkBar({
   selected,
   permissions,
+  statuses: saved = BUILT_IN,
   onDone,
 }: {
   selected: WorkOrderSummary[];
   permissions: readonly string[];
+  /** The organisation's saved states, or the built-in ones; built-in states the workflow lacks are added. */
+  statuses?: StatusOption[];
   /** Called with the ids that were changed, so the table can untick them. */
   onDone: (changed: string[]) => void;
 }) {
@@ -45,8 +49,13 @@ export function WorkOrderBulkBar({
     ...(canAssign ? [['assign', 'Assign to'] as const, ['unassign', 'Clear assignee'] as const] : []),
     ...(canEdit ? [['priority', 'Set priority'] as const] : []),
   ];
+  // Jobs still on a built-in status the saved workflow lacks keep the built-in moves, so offer those too.
+  const statuses = [...saved, ...BUILT_IN.filter(({ key }) => !saved.some((option) => option.key === key))];
   const [action, setAction] = useState<Action>(actions[0]?.[0] ?? 'status');
-  const [status, setStatus] = useState<WorkOrderStatus>('assigned');
+  const [status, setStatus] = useState<string>(
+    statuses.find(({ key }) => key === 'assigned')?.key ?? statuses[0]?.key ?? 'assigned',
+  );
+  const [note, setNote] = useState('');
   const [reason, setReason] = useState<WorkOrderPauseReason>(WORK_ORDER_PAUSE_REASONS[0]!);
   const [assignee, setAssignee] = useState<{ id: string; name: string } | null>(null);
   const [impact, setImpact] = useState('2');
@@ -68,7 +77,13 @@ export function WorkOrderBulkBar({
     const items = selected.map(({ id, version }) => ({ id, version }));
     const body =
       action === 'status'
-        ? { action, items, status, ...(status === 'paused' ? { pauseReason: reason } : {}) }
+        ? {
+            action,
+            items,
+            status,
+            ...(status === 'paused' ? { pauseReason: reason } : {}),
+            ...(note.trim() ? { note: note.trim() } : {}),
+          }
         : action === 'priority'
           ? { action, items, impact: Number(impact), urgency: Number(urgency) }
           : { action: 'assign', items, assigneeId: action === 'assign' ? assignee!.id : null };
@@ -115,14 +130,24 @@ export function WorkOrderBulkBar({
                   id={id + '-status'}
                   className={styles.control}
                   value={status}
-                  onChange={(event) => setStatus(event.target.value as WorkOrderStatus)}
+                  onChange={(event) => setStatus(event.target.value)}
                 >
-                  {WORK_ORDER_STATUSES.map((value) => (
-                    <option key={value} value={value}>
-                      {WORK_ORDER_STATUS_LABELS[value]}
+                  {statuses.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.label}
                     </option>
                   ))}
                 </select>
+              </label>
+              <label className="field" htmlFor={id + '-note'}>
+                <span className="label">Note (optional)</span>
+                <input
+                  id={id + '-note'}
+                  className={styles.control}
+                  value={note}
+                  maxLength={1200}
+                  onChange={(event) => setNote(event.target.value)}
+                />
               </label>
               {status === 'paused' && (
                 <label className="field" htmlFor={id + '-reason'}>

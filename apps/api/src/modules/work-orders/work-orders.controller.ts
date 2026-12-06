@@ -775,7 +775,12 @@ export class WorkOrdersController {
       try {
         const next =
           input.action === 'status'
-            ? await this.status(req, id, { version, status: input.status, pauseReason: input.pauseReason })
+            ? await this.status(req, id, {
+                version,
+                status: input.status,
+                pauseReason: input.pauseReason,
+                note: input.note,
+              })
             : input.action === 'assign'
               ? await this.assign(req, id, { version, assigneeId: input.assigneeId })
               : await this.change(req, id, { version, impact: input.impact, urgency: input.urgency });
