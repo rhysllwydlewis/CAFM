@@ -156,3 +156,11 @@ Administrators with the **Set data retention periods and place or release legal 
 - **Retention periods** (`/api/admin/retention/policies`): each kind of data has a shortest period you may choose, so records the law or the audit trail needs are kept. Choose a number of days, or keep the data indefinitely. Saving a period is recorded in the audit log.
 - **Legal holds** (`/api/admin/retention/holds`): hold one request, work order, asset, contractor or document. A held record is never deleted or purged. Release a hold with a reason. Released holds stay in the history, and a record can be held again.
 - Still to come: the purge job that deletes data past its period, subject access request export and erasure, and the screens.
+## Workflows: statuses and moves
+
+**Administration > Workflows** (Administrator and Super User, on plans with workflows) edits the statuses and moves for work orders and for requests. Until you save, the standard statuses are in use. Saving them unchanged keeps today's behaviour.
+
+- **Statuses:** rename, reorder, add and remove. Each counts as open, in progress, paused, done or cancelled, so reports and service level clocks work whatever you call it. Exactly one status is where new records start.
+- **Moves:** each move has a from and a to status, the button label, who can make it and whether a reason is needed.
+- The screen lists problems in plain words (a status nobody can reach, one with no way out, no done status) and holds Save back until they are fixed. The API checks again.
+- Every save is a new version. **Version history** lists them and **Put back** saves an earlier one as a new version. Changes also show in Configuration history and the audit log.
