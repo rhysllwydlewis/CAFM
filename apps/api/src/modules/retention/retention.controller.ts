@@ -28,6 +28,9 @@ import { PermissionGuard, RequirePermission, SessionGuard, TenantGuard } from '.
 import { PrismaService } from '../../core/prisma.service';
 import { parse } from '../../core/validation';
 
+/** Most released holds the list shows after the active ones. */
+const HISTORY_LIMIT = 200;
+
 /** Whether a record of this kind exists in the signed-in organisation (row security already limits the lookup). */
 async function recordExists(tx: Tx, tenantId: string, type: LegalHoldEntityType, id: string): Promise<boolean> {
   const where = { id, tenantId };
@@ -138,11 +141,19 @@ export class RetentionController {
   holds(@Req() req: Request): Promise<LegalHoldView[]> {
     const tenantId = req.auth!.membership!.tenantId;
     return withTenant(this.db, tenantId, async (tx) => {
-      const rows = await tx.legalHold.findMany({
-        where: { tenantId },
-        orderBy: [{ placedAt: 'desc' }, { id: 'desc' }],
-        take: 200,
-      });
+      // Every active hold, then the most recent released history, so an active hold is never pushed out of the list.
+      const [active, history] = await Promise.all([
+        tx.legalHold.findMany({
+          where: { tenantId, releasedAt: null },
+          orderBy: [{ placedAt: 'desc' }, { id: 'desc' }],
+        }),
+        tx.legalHold.findMany({
+          where: { tenantId, releasedAt: { not: null } },
+          orderBy: [{ releasedAt: 'desc' }, { id: 'desc' }],
+          take: HISTORY_LIMIT,
+        }),
+      ]);
+      const rows = [...active, ...history];
       const people = await names(
         tx,
         tenantId,
@@ -207,10 +218,12 @@ export class RetentionController {
       const hold = await tx.legalHold.findFirst({ where: { id, tenantId } });
       if (!hold) throw new NotFoundException('That hold was not found.');
       if (hold.releasedAt) throw new ConflictException('That hold has already been released.');
-      await tx.legalHold.update({
-        where: { id },
+      // Conditional on the hold still being active, so two people releasing at once can't overwrite the first release.
+      const released = await tx.legalHold.updateMany({
+        where: { id, tenantId, releasedAt: null },
         data: { releasedAt: new Date(), releasedById: memberId, releaseReason: reason },
       });
+      if (released.count === 0) throw new ConflictException('That hold has already been released.');
       await audit(
         tx,
         auth,

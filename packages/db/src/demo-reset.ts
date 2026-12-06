@@ -40,6 +40,8 @@ export async function resetDemo(
     db.outboxMessage.deleteMany({ where }),
     db.capturedEmail.deleteMany({ where }),
     db.notification.deleteMany({ where }),
+    db.legalHold.deleteMany({ where }),
+    db.retentionPolicy.deleteMany({ where }),
     db.pushSubscription.deleteMany({ where }),
     db.notificationTemplate.deleteMany({ where }),
     db.labourRate.deleteMany({ where }),
