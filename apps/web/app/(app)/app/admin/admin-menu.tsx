@@ -33,6 +33,7 @@ export function AdminMenu({
     canManageSettings && { href: '/app/admin/calendars', label: 'Business calendars' },
     canManageSettings && { href: '/app/admin/security', label: 'Security and sign-in' },
     canImport && { href: '/app/admin/import', label: 'Import and export' },
+    canManageSettings && { href: '/app/admin/config-history', label: 'Configuration history' },
     canReadAudit && { href: '/app/admin/audit', label: 'Audit log' },
   ].filter((item): item is { href: string; label: string } => !!item);
   return (

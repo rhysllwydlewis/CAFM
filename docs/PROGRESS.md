@@ -9,7 +9,7 @@ The one page to read first in any new session, by any agent (Claude, Codex or ot
 | | |
 |---|---|
 | **Current phase** | Phase 2A (Comply) is next to build. Phase 1 (Core CAFM MVP) is built apart from two deferred items (P1-09d, P1-13). Phase 0 (Foundations) is **done**. |
-| **Overall progress** | **About 22%** of the planned build (28 of 83 top-level roadmap items) |
+| **Overall progress** | **About 23%** of the planned build (29 of 83 top-level roadmap items) |
 | **Live demo** | https://cafm-production.up.railway.app: pick any demo account on the login page |
 | **Approved to build** | Phases 1 and 2A, with the product owner's go-ahead (Phase 2A opened 29 Nov 2026) |
 | **Next up** | Phase 2A (see `pnpm progress`) |
@@ -20,7 +20,7 @@ The one page to read first in any new session, by any agent (Claude, Codex or ot
 |---|---|---|
 | 0 · Foundations | 15 / 15 | Done (21 Nov 2026) |
 | 1 · Core CAFM MVP | 11 / 13 | Built; P1-09d and P1-13 deferred |
-| 2A · Comply | 2 / 12 | In progress |
+| 2A · Comply | 3 / 12 | In progress |
 | 2B · Commercial operations | 1 / 10 | In progress (P2B-01 built at the product owner's request, ahead of the phase gate) |
 | 3 · Workplace and sustainability | 0 / 7 | Not started |
 | 4 · Enterprise depth and sector packs | 0 / 14 | Not started |
@@ -79,7 +79,6 @@ Claim an item here before you start, in a draft PR you open straight away (see A
 | P2A-04 | Claude | claude/build-p2a-04-* | 4 Dec 2026 | P2A-04a (RAMS data model, API, demo data) built and merged. Batch 2 (`claude/build-p2a-04-permit-api`, draft PR): P2A-04b Permit to Work and P2A-04c LOTO built (data model, API, demo data). Batch 3 (`claude/build-p2a-04-permit-screens`, draft PR): P2A-04d screens mostly built (lists, permit and RAMS pages, request form, work order link). Batch 4 (`claude/build-p2a-04-rams-portal`, draft PR): RAMS authoring form built. Batch 4 merged. Batch 5 (`claude/build-p2a-04-rams-ack`, draft PR): contractor portal link and RAMS acknowledgement built. Batch 5 merged. Batch 6 (`claude/build-p2a-04-permit-phone`, draft PR): fire watch countdown and print view built. Batch 6 merged. Batch 7 (`claude/build-p2a-04-permit-mobile`, draft PR): permit actions on the phone (mobile permit page, online only) in progress. |
 | P2A-05 | Claude | claude/build-p2a-05-* | 5 Dec 2026 | P2A-05a (library data model, API, demo data) built and merged. Batch 2 (`claude/build-p2a-05-library-screens`): P2A-05b library screens built (list, upload, document page). Batch 3 (`claude/build-p2a-05-preview-reminders`, draft PR #289): P2A-05c preview of images and PDF and the daily expiry and review reminders built (Office preview left, so P2A-05c stays unticked). Batch 4 (`claude/build-p2a-05-document-requests`, draft PR): P2A-05d document requests built (overview page and chasing; the request, portal upload and accept already existed from P2A-03b/c). Batch 4 merged. Batch 5 (`claude/build-p2a-05-external-sharing`, draft PR): P2A-05e external sharing with expiring links built (P2A-05e done). Left in P2A-05: Office file preview (P2A-05c), which needs a file converter service (an owner infrastructure choice). Adding and removing links from the document page is still to do. Known: uploads accept images and PDF up to 8 MB only, so Office files wait for P2A-05c. |
 | P2A-06 | Claude | claude/build-p2a-06-* | 6 Dec 2026 | Batch 1 (`claude/build-p2a-06-workflow-data`, draft PR): P2A-06a workflow definitions built (validation, tables with RLS, API with versions and rollback). Batch 2 (`claude/build-p2a-06-statuses`, draft PR #296): P2A-06b work orders follow the saved workflow in the API (staff status change, record moves, start state, assignment); P2A-06b stays unticked. Batch 3 (`claude/build-p2a-06-request-statuses`, draft PR): requests follow the saved workflow in the API (staff status change, start state, converting to jobs, job sync, open queue and rating); P2A-06b stays unticked until the web buttons, bulk, counts and board follow. Batch 4 (`claude/build-p2a-06-web-statuses`, PR #298): web status menus and the bulk status change follow the workflow. Batch 5 (`claude/build-p2a-06-board-filters`, merged): the board lanes and status names on the list follow the workflow. Batch 6 (`claude/build-p2a-06-status-filters`, PR #303): the work orders list, status filter, open, unassigned and overdue views, counts and board follow the workflow. Batch 7 merged (#304): work order bulk status change follows the workflow. Batch 8 (`claude/build-p2a-06-mobile-statuses`, PR #305): the phone app follows the saved workflow (names, moves, offline). Batch 9 (`claude/build-p2a-06-portal-statuses`, draft PR): contractor portal and emailed link follow the saved workflow (names, moves, notes, decline and withdraw), built; P2A-06b stays unticked until this merges. Batch 10 (`claude/build-p2a-06-status-audit`, draft PR): reports, home, planned maintenance, contractor counts, SLA alerts and the job page SLA panel and calendar follow added done and cancelled states; P2A-06b stays unticked for one gap: the fix-target cell in the work order list, board and phone shows a countdown for a job in a state added as cancelled (needs a finished flag on the work order summary, built in `workOrderSummary` callers). Next after that: the builder screen (06c), automation rules (06d), approvals (06e), form designer (06f). |
-| P2A-07 | Claude | claude/build-p2a-07-* | 6 Dec 2026 | Batch 1 (`claude/build-p2a-07-config-history`, draft PR #299): history API and export built (07a, 07b). Next: import with preview and rollback for the remaining kinds (07c), then a history mockup and the screens (07d). Batch 2 (`claude/build-p2a-07-import-rollback`, PR #301): import with preview and reference number rollback built (07c). Batch 3 (`claude/build-p2a-07-asset-settings-rollback`, draft PR): rollback for asset classes and request settings built (07e). Next: a history mockup and the screens (07d). Batch 4 (`claude/build-p2a-07-history-screens`, draft PR): history mockup, then the history and import and export screens (07d), in progress. |
 
 ## Phase checklists
 
@@ -255,12 +254,12 @@ Done in PRs #3–#8, #22 and #23. Each item notes where it lives.
   - [ ] **P2A-06d** Automation rules (when, if, then), test run, run history and loop protection.
   - [ ] **P2A-06e** Approvals engine: single, multi-stage, parallel and threshold-based, with delegation.
   - [ ] **P2A-06f** Form designer.
-- [ ] **P2A-07** Config history UI with diff and rollback; config export/import.
+- [x] **P2A-07** Config history UI with diff and rollback; config export/import.
   - [x] **P2A-07a** Configuration history API: every stored version across kinds, who changed it, and what changed from the version before. ([guide](config-history.md))
   - [x] **P2A-07b** Configuration export as JSON (fields, reference numbers, workflows). ([guide](config-history.md))
   - [x] **P2A-07c** Configuration import with a preview of what would change, and rollback for reference numbers. ([guide](config-history.md))
   - [x] **P2A-07e** Rollback for asset classes and request settings (types, priorities, mailboxes, notification templates), which history shows read-only today.
-  - [ ] **P2A-07d** Screens: history with diff and rollback, and import and export (`admin-14-import`). A history screen needs a mockup first.
+  - [x] **P2A-07d** Screens: history with diff and rollback, and import and export (`admin-16-config-history`). ([guide](config-history.md))
 - [ ] **P2A-08** Data retention policies, legal hold, DSAR export/erasure tools.
 - [ ] **P2A-09** Public REST API v1 + API keys + webhooks.
 - [ ] **P2A-10** Passkeys (WebAuthn); SMS notifications; Teams/Slack notifications.
