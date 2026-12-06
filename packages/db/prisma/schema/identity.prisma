@@ -86,6 +86,7 @@ model Tenant {
   documentVersions           DocumentVersion[]
   documentLinks              DocumentLink[]
   documentShares             DocumentShare[]
+  workflowDefinitions        WorkflowDefinition[]
   siteAccessRules            SiteAccessRule[]
   contractorDocuments        ContractorDocument[]
   contractorDocumentRequests ContractorDocumentRequest[]

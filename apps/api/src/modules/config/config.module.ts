@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { FieldsController } from './fields.controller';
 import { NumberingController } from './numbering.controller';
+import { WorkflowsController } from './workflows.controller';
 
-@Module({ controllers: [FieldsController, NumberingController] })
+@Module({ controllers: [FieldsController, NumberingController, WorkflowsController] })
 export class ConfigEngineModule {}
