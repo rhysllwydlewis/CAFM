@@ -5,7 +5,14 @@ Every change to configuration is stored as a numbered version, so an administrat
 ## History
 
 - `GET /api/config/history` lists the latest versions across all configuration, newest first. Add `?kind=` to see one kind (`field_definition`, `workflow_definition`, `number_sequence`, `asset_class`, `request_type`, `request_priority`, `request_mailbox`, `notification_template`) and `?limit=` (1 to 100, default 50).
-- `GET /api/config/history/:kind/:entityId` lists every version of one record, newest first. Each version has `changes`, the paths that differ from the version before (`path`, `before`, `after`), and `data`, the full snapshot. `rollbackPath` is the endpoint that puts a version back (`POST` with `{ "version": n }`), or `null` when the kind has no rollback yet. Custom fields, workflows and reference number formats can be rolled back today. A rollback is itself a new version.
+- `GET /api/config/history/:kind/:entityId` lists every version of one record, newest first. Each version has `changes`, the paths that differ from the version before (`path`, `before`, `after`), and `data`, the full snapshot. `rollbackPath` is the endpoint that puts a version back (`POST` with `{ "version": n }`), or `null` when the kind has no rollback yet. Custom fields, workflows, reference number formats, asset classes and the request settings (types, priority rules, mailboxes, notification templates) can be rolled back. A rollback is itself a new version.
+
+## Rollback
+
+All rollbacks take `{ "version": n }` and need `settings.manage`. They answer 404 for a version or record that isn't in your organisation, and 422 (`invalid_version`) when the old version no longer passes today's rules.
+
+- `POST /api/asset-classes/:id/rollback` restores name, heading, attributes, position and whether the class is retired. The scheme and code never change.
+- `POST /api/helpdesk/settings/rollback/:kind/:id`, where `kind` is `request_type`, `request_priority`, `request_mailbox` or `notification_template`. It needs the Helpdesk plan feature. A site-restricted administrator can roll back only the mailboxes at their own locations. Each is audited as `<kind>.rolled_back` (`asset_class.rolled_back` for classes).
 
 ## Export
 

@@ -4,6 +4,7 @@ import {
   ConflictException,
   Controller,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
   ParseUUIDPipe,
@@ -12,10 +13,12 @@ import {
   Put,
   Query,
   Req,
+  UnprocessableEntityException,
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { withTenant, type Prisma, type Tx } from '@fmstead/db';
+import { z } from 'zod';
 import {
   defaultRequestPriority,
   NOTIFICATION_EVENTS,
@@ -38,10 +41,32 @@ import { requestNotificationDefault } from './request-notifications';
 import { eligibleAssignee } from './request-records';
 import { reportLocations, staleRequest, withRequestWrite } from './request-scope';
 
-async function settingsChange(tx: Tx, auth: AuthContext, kind: string, id: string, data: Prisma.InputJsonObject) {
-  await recordVersion(tx, auth, kind, id, data);
-  await audit(tx, auth, { action: kind + '.save', entityType: kind, entityId: id });
+async function settingsChange(
+  tx: Tx,
+  auth: AuthContext,
+  kind: string,
+  id: string,
+  data: Prisma.InputJsonObject,
+  rolledBackTo?: number,
+) {
+  const version = await recordVersion(tx, auth, kind, id, data);
+  await audit(
+    tx,
+    auth,
+    rolledBackTo === undefined
+      ? { action: kind + '.save', entityType: kind, entityId: id }
+      : {
+          action: kind + '.rolled_back',
+          entityType: kind,
+          entityId: id,
+          changes: { after: data, version, toVersion: rolledBackTo },
+        },
+  );
 }
+
+const ROLLBACK_KINDS = ['request_type', 'request_priority', 'request_mailbox', 'notification_template'] as const;
+type RollbackKind = (typeof ROLLBACK_KINDS)[number];
+const rollbackBody = z.object({ version: z.number().int().positive() }).strict();
 
 async function validateMailbox(
   tx: Tx,
@@ -65,6 +90,64 @@ async function validateMailbox(
   ]);
   if (!location || !type) throw new BadRequestException('Choose an active type and an open location.');
   if (existing) throw new ConflictException('A mailbox already uses this address.');
+}
+
+async function applyType(
+  tx: Tx,
+  current: AuthContext,
+  input: ReturnType<typeof requestTypeSchema.parse>,
+  edit?: { id: string; version: number },
+  rolledBackTo?: number,
+) {
+  const tenantId = current.membership!.tenantId;
+  if (edit) {
+    const row = await tx.requestType.findFirst({ where: { id: edit.id } });
+    if (!row) throw new NotFoundException('Request type not found.');
+    if (row.version !== edit.version) throw staleRequest();
+    if (!input.active && (await tx.requestMailbox.count({ where: { typeId: row.id, active: true } }))) {
+      throw new ConflictException('Update the active mailboxes that use this type first.');
+    }
+  }
+  if (input.assigneeId && !(await eligibleAssignee(tx, tenantId, input.assigneeId))) {
+    throw new BadRequestException('Choose an available Helpdesk assignee.');
+  }
+  const duplicate = await tx.requestType.findUnique({
+    where: {
+      tenantId_category_problemCode_name: {
+        tenantId,
+        category: input.category,
+        problemCode: input.problemCode,
+        name: input.name,
+      },
+    },
+  });
+  if (duplicate && duplicate.id !== edit?.id) throw new ConflictException('This request type already exists.');
+  const row = edit
+    ? await tx.requestType.update({ where: { id: edit.id }, data: { ...input, version: { increment: 1 } } })
+    : await tx.requestType.create({ data: { tenantId, ...input } });
+  await settingsChange(tx, current, 'request_type', row.id, input, rolledBackTo);
+  return row;
+}
+
+async function applyMailbox(
+  tx: Tx,
+  current: AuthContext,
+  input: ReturnType<typeof requestMailboxSchema.parse>,
+  edit?: { id: string; version: number },
+  rolledBackTo?: number,
+) {
+  const tenantId = current.membership!.tenantId;
+  if (edit) {
+    const old = await tx.requestMailbox.findFirst({ where: { id: edit.id, location: locationScope(current) } });
+    if (!old) throw new NotFoundException('Mailbox not found.');
+    if (old.version !== edit.version) throw staleRequest();
+  }
+  await validateMailbox(tx, current, input, edit?.id);
+  const row = edit
+    ? await tx.requestMailbox.update({ where: { id: edit.id }, data: { ...input, version: { increment: 1 } } })
+    : await tx.requestMailbox.create({ data: { tenantId, ...input } });
+  await settingsChange(tx, current, 'request_mailbox', row.id, input, rolledBackTo);
+  return row;
 }
 
 @Controller('helpdesk/settings')
@@ -149,36 +232,7 @@ export class HelpdeskSettingsController {
     input: ReturnType<typeof requestTypeSchema.parse>,
     edit?: { id: string; version: number },
   ) {
-    return withRequestWrite(this.db, auth, 'settings.manage', async (tx, current) => {
-      const tenantId = current.membership!.tenantId;
-      if (edit) {
-        const row = await tx.requestType.findFirst({ where: { id: edit.id } });
-        if (!row) throw new NotFoundException('Request type not found.');
-        if (row.version !== edit.version) throw staleRequest();
-        if (!input.active && (await tx.requestMailbox.count({ where: { typeId: row.id, active: true } }))) {
-          throw new ConflictException('Update the active mailboxes that use this type first.');
-        }
-      }
-      if (input.assigneeId && !(await eligibleAssignee(tx, tenantId, input.assigneeId))) {
-        throw new BadRequestException('Choose an available Helpdesk assignee.');
-      }
-      const duplicate = await tx.requestType.findUnique({
-        where: {
-          tenantId_category_problemCode_name: {
-            tenantId,
-            category: input.category,
-            problemCode: input.problemCode,
-            name: input.name,
-          },
-        },
-      });
-      if (duplicate && duplicate.id !== edit?.id) throw new ConflictException('This request type already exists.');
-      const row = edit
-        ? await tx.requestType.update({ where: { id: edit.id }, data: { ...input, version: { increment: 1 } } })
-        : await tx.requestType.create({ data: { tenantId, ...input } });
-      await settingsChange(tx, current, 'request_type', row.id, input);
-      return row;
-    });
+    return withRequestWrite(this.db, auth, 'settings.manage', (tx, current) => applyType(tx, current, input, edit));
   }
 
   @Put('priority')
@@ -213,20 +267,7 @@ export class HelpdeskSettingsController {
     input: ReturnType<typeof requestMailboxSchema.parse>,
     edit?: { id: string; version: number },
   ) {
-    return withRequestWrite(this.db, auth, 'settings.manage', async (tx, current) => {
-      const tenantId = current.membership!.tenantId;
-      if (edit) {
-        const old = await tx.requestMailbox.findFirst({ where: { id: edit.id, location: locationScope(current) } });
-        if (!old) throw new NotFoundException('Mailbox not found.');
-        if (old.version !== edit.version) throw staleRequest();
-      }
-      await validateMailbox(tx, current, input, edit?.id);
-      const row = edit
-        ? await tx.requestMailbox.update({ where: { id: edit.id }, data: { ...input, version: { increment: 1 } } })
-        : await tx.requestMailbox.create({ data: { tenantId, ...input } });
-      await settingsChange(tx, current, 'request_mailbox', row.id, input);
-      return row;
-    });
+    return withRequestWrite(this.db, auth, 'settings.manage', (tx, current) => applyMailbox(tx, current, input, edit));
   }
 
   @Put('notifications/:key')
@@ -242,6 +283,65 @@ export class HelpdeskSettingsController {
       });
       await settingsChange(tx, auth, 'notification_template', row.id, input);
       return { ...row, key: key as RequestNotificationEvent };
+    });
+  }
+
+  /**
+   * Puts a type, priority rule, mailbox or notification template back as it was at an earlier version.
+   * The snapshot is checked again with today's rules, so a version that no longer fits (for example a
+   * mailbox whose type is now retired) is refused. The rollback is itself a new version.
+   */
+  @Post('rollback/:kind/:id')
+  @HttpCode(200)
+  rollback(
+    @Req() req: Request,
+    @Param('kind') kindParam: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    if (!(ROLLBACK_KINDS as readonly string[]).includes(kindParam)) throw new NotFoundException();
+    const kind = kindParam as RollbackKind;
+    const { version } = parse(rollbackBody, body);
+    return withRequestWrite(this.db, req.auth!, 'settings.manage', async (tx, auth) => {
+      const tenantId = auth.membership!.tenantId;
+      const target = await tx.configVersion.findFirst({ where: { tenantId, kind, entityId: id, version } });
+      if (!target) throw new NotFoundException({ code: 'version_not_found' });
+      const invalid = () => new UnprocessableEntityException({ code: 'invalid_version' });
+      switch (kind) {
+        case 'request_type': {
+          const input = requestTypeSchema.safeParse(target.data);
+          const row = await tx.requestType.findFirst({ where: { id } });
+          if (!input.success) throw invalid();
+          if (!row) throw new NotFoundException('Request type not found.');
+          return applyType(tx, auth, input.data, { id, version: row.version }, version);
+        }
+        case 'request_mailbox': {
+          const input = requestMailboxSchema.safeParse(target.data);
+          const row = await tx.requestMailbox.findFirst({ where: { id, location: locationScope(auth) } });
+          if (!input.success) throw invalid();
+          if (!row) throw new NotFoundException('Mailbox not found.');
+          return applyMailbox(tx, auth, input.data, { id, version: row.version }, version);
+        }
+        case 'request_priority': {
+          const input = requestPrioritySchema.safeParse(target.data);
+          if (!input.success) throw invalid();
+          const { impact, urgency } = input.data;
+          const row = await tx.requestPriority.findFirst({ where: { id } });
+          if (!row || row.impact !== impact || row.urgency !== urgency) throw invalid();
+          const saved = await tx.requestPriority.update({ where: { id }, data: input.data });
+          await settingsChange(tx, auth, kind, id, input.data, version);
+          return saved;
+        }
+        case 'notification_template': {
+          const input = notificationTemplateSchema.safeParse(target.data);
+          if (!input.success) throw invalid();
+          const row = await tx.notificationTemplate.findFirst({ where: { id } });
+          if (!row) throw new NotFoundException();
+          const saved = await tx.notificationTemplate.update({ where: { id }, data: input.data });
+          await settingsChange(tx, auth, kind, id, input.data, version);
+          return { ...saved, key: row.key as RequestNotificationEvent };
+        }
+      }
     });
   }
 }

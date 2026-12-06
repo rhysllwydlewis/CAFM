@@ -3,6 +3,7 @@ import {
   ConflictException,
   Controller,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
   ParseUUIDPipe,
@@ -10,10 +11,12 @@ import {
   Post,
   Query,
   Req,
+  UnprocessableEntityException,
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { withTenant, type Prisma } from '@fmstead/db';
+import { z } from 'zod';
 import { createAssetClassSchema, updateAssetClassSchema, type AssetClassRecord } from '@fmstead/shared';
 import { audit } from '../../core/audit';
 import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
@@ -116,6 +119,53 @@ export class AssetClassesController {
           entityType: 'asset_class',
           entityId: id,
           changes: { before: snapshot(before), after: snapshot(row), version },
+        },
+        req.ip,
+      );
+      return toRecord(row);
+    });
+  }
+
+  /**
+   * Puts a class back as it was at an earlier version (name, heading, attributes, position and whether
+   * it is retired). The scheme and code never change, so a version with a different code is refused.
+   * The rollback is itself a new version. History is a settings screen, so this needs `settings.manage`.
+   */
+  @Post(':id/rollback')
+  @HttpCode(200)
+  @RequirePermission('settings.manage')
+  async rollback(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @Req() req: Request) {
+    const { version } = parse(z.object({ version: z.number().int().positive() }).strict(), body);
+    const auth = req.auth!;
+    const tenantId = auth.membership!.tenantId;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const [target, before] = await Promise.all([
+        tx.configVersion.findFirst({ where: { tenantId, kind: 'asset_class', entityId: id, version } }),
+        tx.assetClass.findFirst({ where: { id, tenantId } }),
+      ]);
+      if (!target || !before) throw new NotFoundException({ code: 'version_not_found', message: 'Version not found.' });
+      const old = target.data as { scheme?: unknown; code?: unknown };
+      const input = createAssetClassSchema
+        .omit({ scheme: true, code: true })
+        .extend({ active: z.boolean() })
+        .strip()
+        .safeParse(target.data);
+      if (!input.success || old.scheme !== before.scheme || old.code !== before.code) {
+        throw new UnprocessableEntityException({
+          code: 'invalid_version',
+          message: 'That version cannot be restored.',
+        });
+      }
+      const row = await tx.assetClass.update({ where: { id }, data: input.data });
+      const newVersion = await recordVersion(tx, auth, 'asset_class', id, snapshot(row));
+      await audit(
+        tx,
+        auth,
+        {
+          action: 'asset_class.rolled_back',
+          entityType: 'asset_class',
+          entityId: id,
+          changes: { before: snapshot(before), after: snapshot(row), version: newVersion, toVersion: version },
         },
         req.ip,
       );
