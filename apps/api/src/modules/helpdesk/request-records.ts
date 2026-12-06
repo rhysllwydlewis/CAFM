@@ -20,6 +20,7 @@ import {
 } from '@fmstead/shared';
 import { activeCustomFields, mergeCustom, nextNumber, visibleCustom } from '../../core/config';
 import { audit } from '../../core/audit';
+import { runAutomation } from '../../core/automation';
 import type { AuthContext } from '../../core/session';
 import { reportAssetSelect, reportLocationSelect, reportLocations, requestScope } from './request-scope';
 import { contractForLocation, contractLevel } from '../contracts/contract-service-levels';
@@ -299,6 +300,7 @@ export async function createRequest(
     requestStatusLabel(workflow, status),
     type.acknowledgement,
   );
+  await runAutomation(tx, { tenantId, entityType: 'request', entityId: request.id, trigger: 'created' });
   return requestSummary(request);
 }
 

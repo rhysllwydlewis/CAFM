@@ -16,6 +16,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { runAutomation } from '../../core/automation';
 import { Temporal } from '@js-temporal/polyfill';
 import { PPM_TIME_ZONE, recordPpmCancelled, recordPpmDone, withTenant, type Prisma, type Tx } from '@fmstead/db';
 import {
@@ -673,6 +674,12 @@ export class WorkOrdersController {
       if (next.requestId && (effective === 'completed' || reopened || effective === 'cancelled')) {
         await syncRequest(tx, auth.membership!.tenantId, next.requestId, { auth, ip: req.ip });
       }
+      await runAutomation(tx, {
+        tenantId: auth.membership!.tenantId,
+        entityType: 'work_order',
+        entityId: id,
+        trigger: 'status_changed',
+      });
       return workOrderSummary(next);
     });
   }

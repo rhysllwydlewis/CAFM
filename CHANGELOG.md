@@ -6,7 +6,8 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
-- Automation rules (the data and API): create when, if, then rules for work orders and requests, try them with a test run that changes nothing, see their run history and put an earlier version back. New rules start switched off; running them on real records and the screen come next.
+- Automation rules now run: switched-on rules fire when a request or work order is created or changes status. A rule can add an internal note, tell people, or set the priority (or, on work orders, the assignee). Each run appears in the rule's history, and rules that would undo each other stop after three steps.
+- Automation rules (the data and API): create when, if, then rules for work orders and requests, try them with a test run that changes nothing, see their run history and put an earlier version back. New rules start switched off; the screen comes next.
 - Data retention and legal holds (API): administrators can set how long closed requests, completed work orders, notifications, contractor sign-in records and the audit log are kept (each has a shortest period, or keep indefinitely), and place a legal hold on a request, work order, asset, contractor or document so it can't be deleted or purged until the hold is released with a reason. Every change is in the audit log. The purge job and the screens follow.
 - Workflows screen in Administration: change the statuses and moves for work orders and requests (names, order, what each counts as, who can make a move, reasons), see problems before saving, and put an earlier version back.
 - Administration has a Configuration history page: see every change to your fields, workflows, reference numbers, asset classes and request settings, compare each version with the one before, roll an earlier version back, and download or import a configuration file with a preview of what would change.
