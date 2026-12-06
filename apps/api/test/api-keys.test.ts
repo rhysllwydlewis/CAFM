@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient, withTenant } from '@fmstead/db';
-import { DEMO_TENANT, createTestAccount, createTestTenant, ownerDb, signIn, startApp } from './helpers';
+import { createTestAccount, createTestTenant, ownerDb, signIn, startApp } from './helpers';
 
 let app: NestExpressApplication;
 const db = new PrismaClient({ datasourceUrl: process.env.APP_DATABASE_URL });
@@ -145,19 +145,29 @@ describe('public API v1', () => {
     await v1('/me', made.key).expect(403);
   });
 
-  it('needs the scope for each list and keeps organisations apart', async () => {
+  it('needs the scope for each list, pages through assets and keeps organisations apart', async () => {
     const f = await fixture();
-    const demo = await signIn(app, 'superuser@demo.example');
-    const demoKey = (
-      await demo.agent
-        .post('/api/admin/api-keys')
-        .send({ name: 'Test', scopes: ['assets:read'] })
-        .expect(201)
-    ).body;
+    const seed = async (tenantId: string, count: number) =>
+      withTenant(db, tenantId, async (tx) => {
+        const site = await tx.location.create({ data: { tenantId, name: 'Site', code: 'S1', kind: 'site' } });
+        for (let i = 0; i < count; i++) {
+          await tx.asset.create({
+            data: { tenantId, locationId: site.id, number: `AST-${i}`, name: `Asset ${i}` },
+          });
+        }
+      });
+    await seed(f.mine.tenant.id, 3);
+    await seed(f.other.tenant.id, 1);
     const own = (
       await f.admin
         .post('/api/admin/api-keys')
         .send({ name: 'Own', scopes: ['assets:read'] })
+        .expect(201)
+    ).body;
+    const theirs = (
+      await f.outsider
+        .post('/api/admin/api-keys')
+        .send({ name: 'Theirs', scopes: ['assets:read'] })
         .expect(201)
     ).body;
     const narrow = (
@@ -166,27 +176,25 @@ describe('public API v1', () => {
         .send({ name: 'Narrow', scopes: ['requests:read'] })
         .expect(201)
     ).body;
-    try {
-      await v1('/assets', narrow.key).expect(403);
-      await v1('/assets').expect(401);
-      await v1('/assets?limit=0', own.key).expect(400);
-      await v1('/assets?after=nope', own.key).expect(400);
 
-      // The new organisation has no assets; the demo organisation has some, and only its own key sees them.
-      expect((await v1('/assets', own.key).expect(200)).body).toEqual({ data: [], next: null });
-      const total = await withTenant(db, DEMO_TENANT, (tx) => tx.asset.count());
-      expect(total).toBeGreaterThan(2);
-      const first = (await v1('/assets?limit=2', demoKey.key).expect(200)).body;
-      expect(first.data).toHaveLength(2);
-      expect(first.next).toBe(first.data[1].id);
-      const second = (await v1(`/assets?limit=2&after=${first.next}`, demoKey.key).expect(200)).body;
-      expect(second.data[0].id).not.toBe(first.data[0].id);
-      expect(second.data[0].id).not.toBe(first.data[1].id);
-      // Asking for another organisation's cursor gets nothing of theirs.
-      const crossed = (await v1(`/assets?after=${first.next}`, own.key).expect(200)).body;
-      expect(crossed.data).toEqual([]);
-    } finally {
-      await withTenant(db, DEMO_TENANT, (tx) => tx.apiKey.deleteMany({ where: { id: demoKey.item.id } }));
-    }
+    await v1('/assets', narrow.key).expect(403);
+    await v1('/assets').expect(401);
+    await v1('/assets?limit=0', own.key).expect(400);
+    await v1('/assets?after=nope', own.key).expect(400);
+
+    const first = (await v1('/assets?limit=2', own.key).expect(200)).body;
+    expect(first.data).toHaveLength(2);
+    expect(first.next).toBe(first.data[1].id);
+    const second = (await v1(`/assets?limit=2&after=${first.next}`, own.key).expect(200)).body;
+    expect(second.data).toHaveLength(1);
+    expect(second.next).toBeNull();
+    const seen = [...first.data, ...second.data].map((a: { id: string }) => a.id);
+    expect(new Set(seen).size).toBe(3);
+
+    // The other organisation's key sees only its own asset, and cannot page from our cursor.
+    const mineOnly = (await v1('/assets', theirs.key).expect(200)).body;
+    expect(mineOnly.data).toHaveLength(1);
+    expect(seen).not.toContain(mineOnly.data[0].id);
+    expect((await v1(`/assets?after=${first.next}`, theirs.key).expect(200)).body.data).toEqual([]);
   });
 });
