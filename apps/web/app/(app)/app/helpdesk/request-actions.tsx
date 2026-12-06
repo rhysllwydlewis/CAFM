@@ -3,14 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Checkbox, Field } from '@fmstead/ui';
-import {
-  acceptsRequestComments,
-  REQUEST_STATUS_LABELS,
-  REQUEST_TRANSITIONS,
-  type RequestRecord,
-  type RequestStatus,
-  type RequestTypeChoice,
-} from '@fmstead/shared';
+import { acceptsRequestComments, type RequestRecord, type RequestTypeChoice } from '@fmstead/shared';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
 import { RecordPicker } from './record-picker';
 import styles from './helpdesk.module.css';
@@ -32,7 +25,7 @@ export function RequestActions({
   const [assignee, setAssignee] = useState(
     record.assigneeId && record.assigneeName ? { id: record.assigneeId, name: record.assigneeName } : null,
   );
-  const [status, setStatus] = useState<RequestStatus | ''>('');
+  const [status, setStatus] = useState('');
   const base = '/helpdesk/' + (own ? 'mine/' : 'requests/') + record.id;
 
   async function submit(event: FormEvent<HTMLFormElement>, run: (values: FormData) => Promise<unknown>) {
@@ -52,7 +45,8 @@ export function RequestActions({
   }
 
   let management: ReactNode = null;
-  const moves = REQUEST_TRANSITIONS[record.status] ?? [];
+  const moves = record.moves;
+  const chosen = moves.find((move) => move.status === status);
   const canAssign = ['new', 'assigned', 'in_progress'].includes(record.status);
   if (!own && moves.length)
     management = (
@@ -79,12 +73,12 @@ export function RequestActions({
             className={styles.control}
             id="request-status"
             value={status}
-            onChange={(event) => setStatus(event.target.value as RequestStatus | '')}
+            onChange={(event) => setStatus(event.target.value)}
           >
             <option value="">Keep current status</option>
             {moves.map((move) => (
-              <option value={move} key={move}>
-                {REQUEST_STATUS_LABELS[move]}
+              <option value={move.status} key={move.status}>
+                {move.label}
               </option>
             ))}
           </select>
@@ -97,8 +91,8 @@ export function RequestActions({
             onChange={setAssignee}
           />
         )}
-        {status === 'rejected' && (
-          <Field label="Reason for rejection" htmlFor="request-note">
+        {chosen?.requireReason && (
+          <Field label="Reason" htmlFor="request-note">
             <textarea id="request-note" name="note" className={styles.textarea} required maxLength={1200} />
           </Field>
         )}
