@@ -6,6 +6,7 @@ What changed for people using FM Stead, newest first. Each pull request that cha
 
 ### Added
 
+- Sharing documents outside the organisation: on a document's page, people who can share (FM Manager, Compliance, Administrator, Super User) make a link for a named recipient that works for 1 to 90 days. Anyone with the link can download the current file without signing in, and the link can be withdrawn at any time. The link is shown once when it is made; the page lists who has one, when it ends and how often it was downloaded.
 - Requests for documents: a **Requests for documents** page under Contractors lists every document asked of a contractor, overdue ones first, with the days overdue. People who manage contractors can **Chase** an open request, which emails the contact again (once a day at most).
 - Document preview and reminders: images and PDFs open in the browser from a document's versions list, and people who manage documents are told 30, 14 and 7 days before a document runs out or is due for review, and once it has. Office files stay download-only for now.
 - Contractor scorecard screens: each contractor's page shows its five figures against target and an overall score, the directory has rank, attendance, first-time fix and rating columns, and contractors see their own performance at the top of **My jobs**.

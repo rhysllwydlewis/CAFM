@@ -168,3 +168,39 @@ export interface DocumentDetail extends DocumentListItem {
   versions: DocumentVersionItem[];
   links: DocumentLinkItem[];
 }
+
+/** Days an external link can last: at least a day, and never longer than a quarter. */
+export const DOCUMENT_SHARE_MAX_DAYS = 90;
+export const DOCUMENT_SHARE_DEFAULT_DAYS = 7;
+/** Live links a document can have at once. */
+export const DOCUMENT_SHARE_LIMIT = 20;
+
+export const documentShareSchema = z
+  .object({
+    recipient: z.string().trim().min(1, 'Say who this is for.').max(200),
+    expiresInDays: z.number().int().min(1).max(DOCUMENT_SHARE_MAX_DAYS).default(DOCUMENT_SHARE_DEFAULT_DAYS),
+  })
+  .strict();
+
+export interface DocumentShareItem {
+  id: string;
+  recipient: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  /** active, expired or revoked, worked out when it is read. */
+  state: 'active' | 'expired' | 'revoked';
+  downloadCount: number;
+  lastDownloadAt: string | null;
+  createdAt: string;
+  createdByName: string | null;
+}
+
+/** What the person with the link sees before downloading. */
+export interface SharedDocument {
+  title: string;
+  filename: string;
+  mediaType: string;
+  byteLength: number;
+  organisationName: string;
+  expiresAt: string;
+}

@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { can, feature, type DocumentLinkType } from '@fmstead/shared';
+import { can, feature, type DocumentLinkType, type DocumentShareItem } from '@fmstead/shared';
+import { apiGet } from '@/lib/api';
 import { Icon } from '@fmstead/ui';
 import { dateBadge, documentDetail, documentFolders, documentTypes } from '@/lib/documents';
 import { longDay } from '@/lib/ppm-format';
 import { currentUser } from '@/lib/session';
 import { DocumentForm } from '../document-form';
 import { AddVersion, DocumentActions } from './document-actions';
+import { DocumentShares } from './document-shares';
 import styles from '../documents.module.css';
 
 export const metadata: Metadata = { title: 'Document' };
@@ -33,6 +35,12 @@ const PREVIEWABLE = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 
 const size = (bytes: number) => `${Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
 
+async function documentShares(id: string): Promise<DocumentShareItem[]> {
+  const response = await apiGet(`/documents/${encodeURIComponent(id)}/shares`);
+  if (!response.ok) throw new Error('Could not load the links for this document.');
+  return (await response.json()) as DocumentShareItem[];
+}
+
 export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await currentUser();
   if (!feature(user.entitlements, 'documents') || !can(user, 'documents.read')) notFound();
@@ -44,6 +52,8 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   const folder = folders.find((item) => item.id === document.folderId);
   const current = document.versions[0];
   const mine = document.checkedOutById === user.membershipId;
+  const share = can(user, 'documents.share');
+  const shares = share ? await documentShares(document.id) : [];
   const open = document.status === 'active' && (!document.checkedOutById || mine);
 
   return (
@@ -189,6 +199,10 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
           </ul>
         )}
       </section>
+
+      {share && (
+        <DocumentShares id={document.id} shares={shares} canShare={document.status === 'active' && !!current} />
+      )}
 
       {manage && open && (
         <section className="card">

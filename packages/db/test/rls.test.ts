@@ -2575,3 +2575,68 @@ it('isolates the document library, and refuses rows the API never produces', asy
   }
   expect(await withTenant(db, demo, (tx) => tx.documentLink.count({ where: { id: link.id } }))).toBe(0);
 });
+
+it('isolates document share links, finds one only by its exact hash, and refuses rows the API never produces', async () => {
+  const document = await withTenant(db, demo, (tx) =>
+    tx.document.create({ data: { tenantId: demo, title: 'RLS shared document' } }),
+  );
+  const hash = 'rls-' + randomUUID();
+  const make = (data: object) =>
+    withTenant(db, demo, (tx) =>
+      tx.documentShare.create({
+        data: {
+          tenantId: demo,
+          documentId: document.id,
+          recipient: 'Insurer',
+          tokenHash: hash,
+          expiresAt: new Date(Date.now() + 86_400_000),
+          ...data,
+        },
+      }),
+    );
+  const share = await make({});
+  try {
+    // Another organisation sees none of it and can change none of it.
+    expect(await withTenant(db, starter, (tx) => tx.documentShare.count())).toBe(0);
+    expect(
+      await withTenant(db, starter, (tx) =>
+        tx.documentShare.updateMany({ where: { id: share.id }, data: { revokedAt: new Date() } }),
+      ),
+    ).toEqual({ count: 0 });
+    expect(await withTenant(db, starter, (tx) => tx.documentShare.deleteMany({ where: { id: share.id } }))).toEqual({
+      count: 0,
+    });
+    await expect(
+      withTenant(db, starter, (tx) =>
+        tx.documentShare.create({
+          data: {
+            tenantId: demo,
+            documentId: document.id,
+            recipient: 'x',
+            tokenHash: 'planted-' + randomUUID(),
+            expiresAt: new Date(Date.now() + 86_400_000),
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+    // The database refuses what the API never produces.
+    await expect(make({ tokenHash: 'bad-' + randomUUID(), recipient: ' ' })).rejects.toThrow(
+      /document_share_recipient_valid/,
+    );
+    await expect(
+      make({ tokenHash: 'bad-' + randomUUID(), expiresAt: new Date(Date.now() - 86_400_000) }),
+    ).rejects.toThrow(/document_share_expiry_valid/);
+    await expect(make({ tokenHash: 'bad-' + randomUUID(), downloadCount: -1 })).rejects.toThrow(
+      /document_share_downloads_valid/,
+    );
+    // Outside any organisation the link is found only by its exact hash, and nothing can be listed.
+    expect(await db.$queryRaw<{ tenant_id: string }[]>`SELECT tenant_id FROM find_document_share(${hash})`).toEqual([
+      { tenant_id: demo },
+    ]);
+    expect(await db.$queryRaw<unknown[]>`SELECT * FROM find_document_share('nope')`).toEqual([]);
+    expect(await db.$queryRaw<unknown[]>`SELECT * FROM find_document_share('')`).toEqual([]);
+  } finally {
+    await withTenant(db, demo, (tx) => tx.document.deleteMany({ where: { id: document.id } }));
+  }
+  expect(await withTenant(db, demo, (tx) => tx.documentShare.count({ where: { id: share.id } }))).toBe(0);
+});
