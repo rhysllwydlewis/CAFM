@@ -171,7 +171,9 @@ Administrators with the **Set data retention periods and place or release legal 
 
 ## Automation rules
 
-Automation rules do something when a record changes: **when** it happens, **if** the record looks a certain way, **then** do this. Switched-on rules run when a request or work order is created, changes status, is edited (assignee, triage or details: the `updated` trigger) or, for a work order, first misses a service level target (`sla_breached`, checked every five minutes by the worker, once per missed target, and only when someone is told about the breach). The screen comes next.
+Automation rules do something when a record changes: **when** it happens, **if** the record looks a certain way, **then** do this. Switched-on rules run when a request or work order is created, changes status, is edited (assignee, triage or details: the `updated` trigger) or, for a work order, first misses a service level target (`sla_breached`, checked every five minutes by the worker, once per missed target, and only when someone is told about the breach).
+
+**Administration > Automation rules** (Administrator and Super User, on plans with workflows) lists the rules and opens one as a column: **When** (record type and trigger), **If** (conditions, all or any) and **Then** (actions). It reports problems before saving, switches a rule on or off, tests it against a sample record (nothing changes) and shows its run history. The screen can set the priority, tell the assignee and add a note; a rule that sets the assignee or names people to tell is kept and shown, and can be made through the API. The node canvas, approvals and form designer are still to come.
 
 - A rule is for work orders or requests, starts on a trigger (created, updated, status changed or service level breached), has conditions (all or any must hold) and one or more actions (set the priority or assignee, notify people, add a note). New rules are **switched off**.
 - `GET/POST /api/config/automation`, `GET/PUT/DELETE /api/config/automation/:id` need `settings.manage` and a plan with workflows. Every save is a version; `POST /:id/rollback` puts one back, switched off.
