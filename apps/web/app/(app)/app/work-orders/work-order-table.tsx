@@ -38,6 +38,7 @@ export function WorkOrderTable({
   group,
   permissions = [],
   statusLabels,
+  endedStates = new Set<string>(),
   statusOptions,
 }: {
   items: WorkOrderSummary[];
@@ -49,6 +50,8 @@ export function WorkOrderTable({
   permissions?: readonly string[];
   /** The names the organisation's workflow gives its statuses. */
   statusLabels?: Record<string, string> | null;
+  /** The keys of the states the workflow added as done or cancelled; these show no fix countdown. */
+  endedStates?: ReadonlySet<string>;
   /** The states to offer in a bulk status change; the built-in ones when absent. */
   statusOptions?: { key: string; label: string }[];
 }) {
@@ -155,7 +158,7 @@ export function WorkOrderTable({
                     {has('assignee') && <td>{item.assigneeName ?? 'Unassigned'}</td>}
                     {has('sla') && (
                       <td>
-                        <FixSla item={item} now={clock} />
+                        <FixSla item={item} now={clock} finished={endedStates.has(item.status)} />
                       </td>
                     )}
                     {showCost && <td>{formatMinor(item.costTotalMinor ?? 0, item.currency)}</td>}

@@ -4,6 +4,7 @@ import {
   WORK_ORDER_PAUSE_LABELS,
   WORK_ORDER_STATUS_LABELS,
   type WorkOrderSummary,
+  type WorkOrderWorkflowView,
 } from '@fmstead/shared';
 import { requestTime } from '@/lib/helpdesk-format';
 
@@ -44,8 +45,24 @@ export function duration(ms: number) {
   return Math.floor(minutes / 1440) + 'd';
 }
 
+/** The keys of the states a saved workflow lists as done or cancelled. */
+export function endedStateKeys(workflow: WorkOrderWorkflowView | null | undefined): Set<string> {
+  return new Set(
+    workflow?.lanes.filter((lane) => lane.category === 'done' || lane.category === 'cancelled').map((lane) => lane.key),
+  );
+}
+
 /** How the fix target is going: time left, time overdue, or whether it was met. */
-export function FixSla({ item, now }: { item: WorkOrderSummary; now: number }) {
+export function FixSla({
+  item,
+  now,
+  finished = false,
+}: {
+  item: WorkOrderSummary;
+  now: number;
+  /** The job is in a done or cancelled state the organisation's workflow added, so there is no countdown. */
+  finished?: boolean;
+}) {
   if (!item.fixDueAt) return <span>—</span>;
   const due = new Date(item.fixDueAt).getTime();
   if (item.status === 'cancelled') return <span>—</span>;
@@ -53,7 +70,7 @@ export function FixSla({ item, now }: { item: WorkOrderSummary; now: number }) {
     const met = new Date(item.completedAt).getTime() <= due;
     return <span className={'badge ' + (met ? 'success' : 'danger')}>{met ? 'Met' : 'Missed'}</span>;
   }
-  if (WORK_ORDER_FINISHED.includes(item.status)) return <span>—</span>;
+  if (finished || WORK_ORDER_FINISHED.includes(item.status)) return <span>—</span>;
   // While the clock is stopped by a pause there is no countdown: the targets move on when work resumes.
   if (item.slaPausedAt) {
     return (

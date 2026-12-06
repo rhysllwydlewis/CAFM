@@ -6,6 +6,7 @@ import { Icon } from '@fmstead/ui';
 import {
   ATTACHMENT_MAX_BYTES,
   mobileMovesFrom,
+  isEndedState,
   mobileStatusLabel,
   PHOTO_MEDIA_TYPES,
   WORK_ORDER_PAUSE_LABELS,
@@ -160,7 +161,7 @@ function JobDetail() {
               statusLabel: mobileStatusLabel(workflow, status ?? job.status),
             }}
           />
-          <FixSla item={job} now={Date.now()} />
+          <FixSla item={job} now={Date.now()} finished={isEndedState(workflow, status ?? job.status)} />
         </div>
         {(waiting > 0 || failed > 0) && (
           <a

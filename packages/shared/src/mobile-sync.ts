@@ -48,6 +48,12 @@ export function mobileStatusLabel(workflow: MobileWorkflow | null | undefined, s
   );
 }
 
+/** Whether the saved workflow adds this status as a done or cancelled state, so the job has no fix countdown. */
+export function isEndedState(workflow: MobileWorkflow | null | undefined, status: string): boolean {
+  const category = workflow?.categories[status];
+  return category === 'done' || category === 'cancelled';
+}
+
 /** The moves available from a status under the saved workflow. Empty without one: the phone then uses its built-in buttons. */
 export function mobileMovesFrom(workflow: MobileWorkflow | null | undefined, status: string): MobileWorkflow['moves'] {
   return workflow ? workflow.moves.filter((move) => move.from === status) : [];

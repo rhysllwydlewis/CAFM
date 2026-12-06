@@ -12,7 +12,7 @@ import {
   type WorkOrderWorkflowView,
 } from '@fmstead/shared';
 import { helpdeskWrite } from '@/lib/helpdesk-client';
-import { FixSla, PriorityBadge } from './work-order-parts';
+import { endedStateKeys, FixSla, PriorityBadge } from './work-order-parts';
 import { useClock } from './work-order-table';
 import styles from './work-orders.module.css';
 
@@ -64,7 +64,7 @@ function Card({
       </Link>
       <div className="sm muted">{item.location.name}</div>
       <div className="row between g2">
-        <FixSla item={item} now={now} />
+        <FixSla item={item} now={now} finished={endedStateKeys(workflow).has(item.status)} />
         <span className="sm">{item.assigneeName ?? 'Unassigned'}</span>
       </div>
       {moves.length > 0 && (

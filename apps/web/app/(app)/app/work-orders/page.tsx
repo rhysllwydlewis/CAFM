@@ -22,6 +22,7 @@ import { calendarDays, calendarMonth, shiftMonth } from '@/components/month-cale
 import { WorkOrderCalendar } from './work-order-calendar';
 import { ListDisplayFields } from '@/components/list-display';
 import { WORK_ORDER_COLUMNS, WORK_ORDER_GROUPS } from './work-order-columns';
+import { endedStateKeys } from './work-order-parts';
 import { WorkOrderTable } from './work-order-table';
 import { priorityNames } from '@/lib/terms';
 import styles from './work-orders.module.css';
@@ -314,6 +315,7 @@ export default async function WorkOrdersPage({
             group={group}
             permissions={user.permissions}
             statusLabels={workflow?.labels}
+            endedStates={endedStateKeys(workflow)}
             statusOptions={workflow ? statusOptions : undefined}
           />
         )}
