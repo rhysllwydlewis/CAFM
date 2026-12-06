@@ -22,6 +22,7 @@ import { inspectionScope, missingInspection, withInspectionWrite } from '../insp
 import { assertLibraryAccess, missingDocument, withDocumentWrite } from '../documents/document-scope';
 import { getWorkOrder } from '../work-orders/work-order-records';
 import { assertCanWorkJob, withWorkOrderWrite } from '../work-orders/work-order-scope';
+import { behaviourOf, loadWorkOrderWorkflow } from '../work-orders/work-order-workflow';
 import { missingRequest, requestScope, withRequestWrite } from '../helpdesk/request-scope';
 import { requestAcceptsComments } from '../helpdesk/request-workflow';
 import { type Upload, validateUpload } from './attachment-file';
@@ -181,7 +182,11 @@ async function checkParent(tx: Tx, auth: AuthContext, parent: Parent, writing = 
         })
       : null;
     if (!job) throw new NotFoundException({ code: 'work_order_not_found', message: 'Work order not found.' });
-    if (writing && !['assigned', 'accepted', 'travelling', 'on_site', 'paused'].includes(job.status)) {
+    // A state the organisation added counts as the built-in status its category matches.
+    const behaves = writing
+      ? behaviourOf(await loadWorkOrderWorkflow(tx, auth.membership!.tenantId), job.status)
+      : null;
+    if (behaves && !['assigned', 'accepted', 'travelling', 'on_site', 'paused'].includes(behaves)) {
       throw new UnprocessableEntityException('This job is finished, so photos can’t be added.');
     }
   } else if (parent.type === 'workOrder') {

@@ -17,7 +17,6 @@ import {
   withdrawContractorSchema,
   WORK_ORDER_REASSIGNABLE,
   WORK_ORDER_UNASSIGNABLE,
-  type WorkOrderStatus,
 } from '@fmstead/shared';
 import { audit } from '../../core/audit';
 import {
@@ -34,6 +33,7 @@ import { parse } from '../../core/validation';
 import { priorityNameFor } from '../../core/priority-names';
 import { getWorkOrder, workOrderRelations, workOrderSummary } from './work-order-records';
 import { staleWorkOrder, withWorkOrderWrite } from './work-order-scope';
+import { behaviourOf, initialWorkOrderState, loadWorkOrderWorkflow } from './work-order-workflow';
 
 const DAY_MS = 86_400_000;
 
@@ -56,8 +56,11 @@ export class WorkOrderContractorsController {
       const tenantId = auth.membership!.tenantId;
       const before = await getWorkOrder(tx, auth, id);
       if (before.version !== input.version) throw staleWorkOrder();
-      const current = before.status as WorkOrderStatus;
-      if (!WORK_ORDER_REASSIGNABLE.includes(current)) {
+      const current = before.status;
+      // A state the organisation added counts as the built-in status its category matches.
+      const flow = await loadWorkOrderWorkflow(tx, tenantId);
+      const behaves = behaviourOf(flow, current);
+      if (!WORK_ORDER_REASSIGNABLE.includes(behaves)) {
         throw new UnprocessableEntityException('This work order can’t be given to a contractor now.');
       }
       // A company from the directory has to be approved, and brings its contact with it.
@@ -101,7 +104,7 @@ export class WorkOrderContractorsController {
         },
       });
       // A job with a contractor has no internal assignee. A paused job stays paused.
-      const status: WorkOrderStatus = current === 'paused' ? 'paused' : same ? current : 'assigned';
+      const status = behaves === 'paused' ? current : same ? current : 'assigned';
       const next = await tx.workOrder.update({
         where: { id },
         include: workOrderRelations,
@@ -164,13 +167,17 @@ export class WorkOrderContractorsController {
       if (before.version !== input.version) throw staleWorkOrder();
       const contractor = before.contractors[0];
       if (!contractor) throw new NotFoundException('This work order isn’t with a contractor.');
-      const current = before.status as WorkOrderStatus;
-      if (!WORK_ORDER_UNASSIGNABLE.includes(current) && current !== 'paused') {
+      const current = before.status;
+      const tenantId = auth.membership!.tenantId;
+      const flow = await loadWorkOrderWorkflow(tx, tenantId);
+      const behaves = behaviourOf(flow, current);
+      if (!WORK_ORDER_UNASSIGNABLE.includes(behaves) && behaves !== 'paused') {
         throw new UnprocessableEntityException('The contractor has started this work order, so it can’t be withdrawn.');
       }
       const now = new Date();
       await tx.workOrderContractor.update({ where: { id: contractor.id }, data: { revokedAt: now } });
-      const status: WorkOrderStatus = current === 'paused' ? 'paused' : 'logged';
+      // Back to the queue: the state a new job starts in under the saved workflow, or logged without one.
+      const status = behaves === 'paused' ? current : (flow && (await initialWorkOrderState(tx, tenantId))) || 'logged';
       const next = await tx.workOrder.update({
         where: { id },
         include: workOrderRelations,
