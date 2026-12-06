@@ -169,10 +169,11 @@ Administrators with the **Set data retention periods and place or release legal 
 
 ## Automation rules
 
-Automation rules do something when a record changes: **when** it happens, **if** the record looks a certain way, **then** do this. This batch gives the rules and their API; running them on real records, and the screen, come next.
+Automation rules do something when a record changes: **when** it happens, **if** the record looks a certain way, **then** do this. Switched-on rules run when a request or work order is created or changes status (the `created` and `status_changed` triggers); the screen comes next.
 
 - A rule is for work orders or requests, starts on a trigger (created, updated, status changed or service level breached), has conditions (all or any must hold) and one or more actions (set the priority or assignee, notify people, add a note). New rules are **switched off**.
 - `GET/POST /api/config/automation`, `GET/PUT/DELETE /api/config/automation/:id` need `settings.manage` and a plan with workflows. Every save is a version; `POST /:id/rollback` puts one back, switched off.
 - **Test run:** `POST /api/config/automation/:id/test` with a sample record says which conditions held and what would happen. It changes nothing and is kept in the run history (`GET /:id/runs`).
 - **Loop protection:** a rule never runs twice in one chain, a chain stops after 3 rules, and a rule runs at most 5 times an hour on one record.
+- **Running:** rules run in the same transaction as the change, so a failure undoes both. Actions: `add_note` (internal, never shown to requesters), `notify` (the people named, or the assignee) and `set_field` (priority 1 to 4; work order assignee only to someone who can take jobs at the location, otherwise skipped and said so in the run). A rule that changes a record starts the `updated` rules; a rule never runs twice in a chain, chains stop after three steps and a rule runs at most five times on one record an hour. Triggers `updated` (from edits) and `sla_breached` are not fired yet.
 - Changes are audited (`automation.created`, `automation.saved`, `automation.deleted`, `automation.rolled_back`). An organisation can have up to 100 rules.

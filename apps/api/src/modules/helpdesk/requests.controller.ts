@@ -76,6 +76,7 @@ import {
   withRequestWrite,
 } from './request-scope';
 import { notifyLinkedRequesters, notifyRequester } from './request-notifications';
+import { runAutomation } from '../../core/automation';
 
 async function getRequest(tx: Tx, auth: AuthContext, id: string, own: boolean) {
   const row = await tx.serviceRequest.findFirst({
@@ -599,6 +600,12 @@ export class RequestsController {
       if (workflowChanged) await notifyRequester(tx, next, event, entry.id, label);
       if (status !== current) {
         await notifyLinkedRequesters(tx, next.tenantId, next.id, behaves, effective);
+        await runAutomation(tx, {
+          tenantId: next.tenantId,
+          entityType: 'request',
+          entityId: next.id,
+          trigger: 'status_changed',
+        });
       }
       return requestSummary(next);
     });

@@ -14,6 +14,7 @@ import {
 } from '@fmstead/shared';
 import { activeCustomFields, nextNumber, visibleCustom } from '../../core/config';
 import type { AuthContext } from '../../core/session';
+import { runAutomation } from '../../core/automation';
 import {
   initialWorkOrderState,
   loadWorkOrderWorkflow,
@@ -252,6 +253,7 @@ export async function insertWorkOrder(tx: Tx, auth: AuthContext, input: NewWorkO
       body: input.requestId ? 'Raised from a Helpdesk request' : 'Work order raised',
     },
   });
+  await runAutomation(tx, { tenantId, entityType: 'work_order', entityId: row.id, trigger: 'created' });
   return row;
 }
 
