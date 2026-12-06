@@ -15,6 +15,7 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import { WORKFLOW_ENTITY_TYPES, validateWorkflow, workflowInput, type WorkflowInput } from '@fmstead/config-engine';
 import { Prisma, type Tx, withTenant } from '@fmstead/db';
+import { isPermission } from '@fmstead/shared';
 import { audit } from '../../core/audit';
 import { PermissionGuard, RequireFeature, RequirePermission, SessionGuard, TenantGuard } from '../../core/auth.guards';
 import { recordVersion } from '../../core/config';
@@ -94,6 +95,9 @@ async function write(tx: Tx, tenantId: string, input: WorkflowInput): Promise<Ro
 
 async function save(tx: Tx, auth: AuthContext, input: WorkflowInput, action: string, ip?: string) {
   const problems = validateWorkflow(input);
+  for (const t of input.transitions)
+    for (const key of t.permissions)
+      if (!isPermission(key)) problems.push(`The move "${t.label}" needs "${key}", which is not a permission.`);
   if (problems.length > 0) throw new UnprocessableEntityException({ code: 'invalid_workflow', problems });
   const tenantId = auth.membership!.tenantId;
   const before = await tx.workflowDefinition.findUnique({
