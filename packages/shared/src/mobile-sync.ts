@@ -48,8 +48,12 @@ export function mobileStatusLabel(workflow: MobileWorkflow | null | undefined, s
   );
 }
 
-/** Whether the saved workflow adds this status as a done or cancelled state, so the job has no fix countdown. */
+/**
+ * Whether the saved workflow adds this status as a done or cancelled state, so the job has no fix countdown.
+ * Built-in statuses keep their own meaning whatever category the workflow gives them.
+ */
 export function isEndedState(workflow: MobileWorkflow | null | undefined, status: string): boolean {
+  if (status in WORK_ORDER_STATUS_LABELS) return false;
   const category = workflow?.categories[status];
   return category === 'done' || category === 'cancelled';
 }

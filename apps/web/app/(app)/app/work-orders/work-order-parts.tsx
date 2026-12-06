@@ -45,10 +45,15 @@ export function duration(ms: number) {
   return Math.floor(minutes / 1440) + 'd';
 }
 
-/** The keys of the states a saved workflow lists as done or cancelled. */
+/** The keys of the states a saved workflow added as done or cancelled. Built-in statuses keep their own meaning. */
 export function endedStateKeys(workflow: WorkOrderWorkflowView | null | undefined): Set<string> {
   return new Set(
-    workflow?.lanes.filter((lane) => lane.category === 'done' || lane.category === 'cancelled').map((lane) => lane.key),
+    workflow?.lanes
+      .filter(
+        (lane) =>
+          !(lane.key in WORK_ORDER_STATUS_LABELS) && (lane.category === 'done' || lane.category === 'cancelled'),
+      )
+      .map((lane) => lane.key),
   );
 }
 

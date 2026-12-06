@@ -17,6 +17,7 @@ describe('isEndedState', () => {
     expect(isEndedState(workflow, 'queued')).toBe(false);
     expect(isEndedState(workflow, 'parked')).toBe(false);
     expect(isEndedState(workflow, 'in_progress')).toBe(false);
+    expect(isEndedState({ ...workflow, categories: { on_site: 'done' } }, 'on_site')).toBe(false);
     expect(isEndedState(null, 'abandoned')).toBe(false);
     expect(isEndedState(undefined, 'abandoned')).toBe(false);
   });
