@@ -67,6 +67,10 @@ it('decides which targets need an alert, and ignores paused and finished jobs', 
     expect(slaAlerts({ ...job, status, fixDueAt: minutes(now, -60) }, now)).toEqual([]);
   }
   expect(slaAlerts({ ...job, attendDueAt: null, fixDueAt: null }, now)).toEqual([]);
+  // A done state the organisation added is finished once the caller says so.
+  const overdue = { ...job, status: 'wrapped_up', fixDueAt: minutes(now, -60) };
+  expect(slaAlerts(overdue, now)).not.toEqual([]);
+  expect(slaAlerts(overdue, now, ['wrapped_up'])).toEqual([]);
   // Moving a target gives a different key, so it can alert again.
   const first = { target: 'fix' as const, level: 'breach' as const, due: now };
   expect(slaEventKey('job', first, 'member')).not.toBe(
