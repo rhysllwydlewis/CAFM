@@ -1,0 +1,38 @@
+/// An organisation's own retention period for one kind of data. Without a row the standard period applies.
+model RetentionPolicy {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  /// A key from RETENTION_DATA_TYPES in packages/shared.
+  dataType      String   @map("data_type")
+  /// Days to keep the data after it closes. Null keeps it until someone chooses a period.
+  retentionDays Int?     @map("retention_days")
+  updatedById   String?  @map("updated_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, dataType])
+  @@map("retention_policy")
+}
+
+/// A hold on one record that blocks deletion and retention purges until it is released. The record is kept in the
+/// history after release, so who held what and why can be shown.
+model LegalHold {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  entityType    String    @map("entity_type")
+  entityId      String    @map("entity_id") @db.Uuid
+  reason        String
+  placedById    String?   @map("placed_by_id") @db.Uuid
+  placedAt      DateTime  @default(now()) @map("placed_at") @db.Timestamptz(3)
+  releasedAt    DateTime? @map("released_at") @db.Timestamptz(3)
+  releasedById  String?   @map("released_by_id") @db.Uuid
+  releaseReason String?   @map("release_reason")
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, id])
+  @@index([tenantId, entityType, entityId])
+  @@index([tenantId, releasedAt])
+  @@map("legal_hold")
+}
