@@ -53,3 +53,55 @@ model ConfigVersion {
   @@unique([tenantId, kind, entityId, version])
   @@map("config_version")
 }
+
+/// The workflow for one record type: its states and the moves between them. One active definition per
+/// record type; a save bumps `version` and keeps the old one in `config_version`. Tenant-owned (RLS).
+model WorkflowDefinition {
+  id          String               @id @default(uuid(7)) @db.Uuid
+  tenantId    String               @map("tenant_id") @db.Uuid
+  entityType  String               @map("entity_type")
+  name        String
+  version     Int                  @default(1)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant      Tenant               @relation(fields: [tenantId], references: [id])
+  states      WorkflowState[]
+  transitions WorkflowTransition[]
+
+  @@unique([tenantId, entityType])
+  @@unique([tenantId, id])
+  @@map("workflow_definition")
+}
+
+/// A state a record can be in. `category` keeps reports and SLA clocks meaningful whatever the label.
+model WorkflowState {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  tenantId     String             @map("tenant_id") @db.Uuid
+  workflowId   String             @map("workflow_id") @db.Uuid
+  key          String
+  label        String
+  category     String
+  initial      Boolean            @default(false)
+  position     Int                @default(0)
+  workflow     WorkflowDefinition @relation(fields: [tenantId, workflowId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([workflowId, key])
+  @@map("workflow_state")
+}
+
+/// An allowed move between two states, with who may make it and what it needs.
+model WorkflowTransition {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  tenantId       String             @map("tenant_id") @db.Uuid
+  workflowId     String             @map("workflow_id") @db.Uuid
+  fromKey        String             @map("from_key")
+  toKey          String             @map("to_key")
+  label          String
+  permissions    String[]           @default([])
+  requiredFields String[]           @default([]) @map("required_fields")
+  requireReason  Boolean            @default(false) @map("require_reason")
+  workflow       WorkflowDefinition @relation(fields: [tenantId, workflowId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([workflowId, fromKey, toKey])
+  @@map("workflow_transition")
+}
