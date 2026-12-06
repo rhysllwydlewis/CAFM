@@ -221,7 +221,7 @@ test('ticks several requests and rejects them together, reporting each one', asy
   await bar.getByLabel('Action').selectOption({ label: 'Change status' });
   await bar.getByLabel('New status').selectOption({ label: 'Rejected' });
   await bar.getByRole('button', { name: 'Apply to 2' }).click();
-  await expect(page.locator('p[role="alert"]')).toContainText('Enter a reason for rejection.');
+  await expect(page.locator('p[role="alert"]')).toContainText('Enter a reason.');
   await bar.getByLabel('Reason').fill('Raised in error by a test.');
   await bar.getByRole('button', { name: 'Apply to 2' }).click();
   await expect(page.getByRole('status').getByText('2 changed.')).toBeVisible();
