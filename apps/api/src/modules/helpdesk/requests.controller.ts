@@ -64,6 +64,7 @@ import {
   requestMoves,
   requestStatusLabel,
   bulkRequestStatuses,
+  requestWorkflowView,
 } from './request-workflow';
 import {
   missingRequest,
@@ -275,6 +276,7 @@ export class RequestsController {
         categories: categories.map(({ category }) => category),
         location,
         statuses: bulkRequestStatuses(workflow),
+        workflow: requestWorkflowView(workflow),
       };
     });
   }

@@ -122,6 +122,18 @@ export function bulkRequestStatuses(workflow: RequestWorkflow | null): Omit<Requ
   return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label, 'en-GB'));
 }
 
+/** What the web needs to draw the board and name statuses: null while the built-in statuses are in use. */
+export function requestWorkflowView(
+  workflow: RequestWorkflow | null,
+): { labels: Record<string, string>; lanes: { key: string; label: string; category: StateCategory }[] } | null {
+  if (!workflow) return null;
+  const order: StateCategory[] = ['open', 'active', 'paused', 'done', 'cancelled'];
+  const lanes = Object.keys(workflow.labels)
+    .map((key) => ({ key, label: workflow.labels[key]!, category: workflow.categories[key]! }))
+    .sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category) || a.label.localeCompare(b.label, 'en-GB'));
+  return { labels: workflow.labels, lanes };
+}
+
 /** Status keys that count as finished: the built-in ones plus any state the workflow puts in done or cancelled. */
 export function finishedRequestKeys(workflow: RequestWorkflow | null, builtIn: readonly string[]): string[] {
   if (!workflow) return [...builtIn];

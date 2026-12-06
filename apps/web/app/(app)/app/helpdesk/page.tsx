@@ -19,7 +19,7 @@ import { QueueLocationFilter } from './queue-location-filter';
 import { RequestForm } from './request-form';
 import { ListDisplayFields } from '@/components/list-display';
 import { REQUEST_COLUMNS, REQUEST_GROUPS } from './request-columns';
-import { RequestBoard } from './request-board';
+import { RequestBoard, type WorkflowView } from './request-board';
 import { RequestTable } from './request-table';
 import styles from './helpdesk.module.css';
 
@@ -88,6 +88,7 @@ export default async function HelpdeskPage({
       categories: string[];
       location: ReportLocation | null;
       statuses: { status: string; label: string; requireReason: boolean }[];
+      workflow: WorkflowView | null;
     }>('/queue-filters' + filterQuery),
   ]);
   const currentView = filters.view;
@@ -246,7 +247,7 @@ export default async function HelpdeskPage({
         {data.cursorReset && <p className="card-b muted">The list changed. Showing the first page.</p>}
         {board ? (
           <div className="card-b">
-            <RequestBoard items={data.items} now={Date.now()} />
+            <RequestBoard items={data.items} now={Date.now()} workflow={queueFilters.workflow} />
             {data.nextCursor && <p className="sm muted">Showing the first 100. Use the list to see the rest.</p>}
           </div>
         ) : (
@@ -257,6 +258,7 @@ export default async function HelpdeskPage({
             group={group}
             bulk={can(user, 'requests.manage')}
             bulkStatuses={queueFilters.statuses}
+            statusLabels={queueFilters.workflow?.labels}
           />
         )}
         {!board && (data.nextCursor || params.has('cursor')) && (

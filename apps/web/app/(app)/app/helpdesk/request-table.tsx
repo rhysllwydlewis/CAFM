@@ -18,12 +18,23 @@ import styles from './helpdesk.module.css';
 
 import { requestTime } from '@/lib/helpdesk-format';
 
-export function RequestStatus({ item }: { item: Pick<RequestSummary, 'status' | 'linkedStatus'> }) {
+export function statusName(status: string, labels?: Record<string, string> | null): string {
+  return labels?.[status] ?? REQUEST_STATUS_LABELS[status as keyof typeof REQUEST_STATUS_LABELS] ?? status;
+}
+
+/** `labels` holds the names the organisation's workflow gives its statuses; without it the built-in names show. */
+export function RequestStatus({
+  item,
+  labels,
+}: {
+  item: Pick<RequestSummary, 'status' | 'linkedStatus'>;
+  labels?: Record<string, string> | null;
+}) {
   const status = item.linkedStatus ?? item.status;
   const tone = ['completed', 'closed'].includes(status) ? 'success' : status === 'rejected' ? 'danger' : 'primary';
   return (
     <span className={'badge ' + tone}>
-      {item.linkedStatus ? 'Linked · ' + REQUEST_STATUS_LABELS[item.linkedStatus] : REQUEST_STATUS_LABELS[item.status]}
+      {item.linkedStatus ? 'Linked · ' + statusName(item.linkedStatus, labels) : statusName(item.status, labels)}
     </span>
   );
 }
@@ -45,8 +56,11 @@ export function RequestSla({ item, now }: { item: RequestSummary; now: number })
   );
 }
 
-const groupLabels = (priorityName: (priority: number) => string): Record<string, (item: RequestSummary) => string> => ({
-  status: (item) => REQUEST_STATUS_LABELS[item.linkedStatus ?? item.status],
+const groupLabels = (
+  priorityName: (priority: number) => string,
+  labels?: Record<string, string> | null,
+): Record<string, (item: RequestSummary) => string> => ({
+  status: (item) => statusName(item.linkedStatus ?? item.status, labels),
   priority: (item) => priorityName(item.priority),
   category: (item) => item.type.category,
   channel: (item) => REQUEST_CHANNEL_LABELS[item.channel],
@@ -62,6 +76,7 @@ export function RequestTable({
   group,
   bulk = false,
   bulkStatuses,
+  statusLabels,
 }: {
   items: RequestSummary[];
   now: number;
@@ -75,9 +90,11 @@ export function RequestTable({
   bulk?: boolean;
   /** The statuses a bulk change can choose from, as the organisation's workflow names them. */
   bulkStatuses?: { status: string; label: string; requireReason: boolean }[];
+  /** The names the organisation's workflow gives its statuses. */
+  statusLabels?: Record<string, string> | null;
 }) {
   const priorityName = usePriorityName();
-  const GROUP_LABELS = groupLabels(priorityName);
+  const GROUP_LABELS = groupLabels(priorityName, statusLabels);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [clock, setClock] = useState(now);
   useEffect(() => {
@@ -204,7 +221,7 @@ export function RequestTable({
                     )}
                     {has('status') && (
                       <td>
-                        <RequestStatus item={item} />
+                        <RequestStatus item={item} labels={statusLabels} />
                       </td>
                     )}
                     {has('requester') && <td>{item.requesterName ?? 'Email requester'}</td>}
