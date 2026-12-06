@@ -360,7 +360,12 @@ export class AttachmentsService {
     const file = await withTenant(this.db, tenantId, async (tx) => {
       await checkParent(tx, auth, parent);
       const record = await tx.recordAttachment.findFirst({
-        where: { id, ...parentWhere(parent, tenantId) },
+        // A contractor's portal reaches a job's photos only, not other files kept on the work order.
+        where: {
+          id,
+          ...parentWhere(parent, tenantId),
+          ...(parent.type === 'portalJob' ? { phase: { not: null } } : {}),
+        },
         select: {
           filename: true,
           mediaType: true,

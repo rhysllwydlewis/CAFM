@@ -408,6 +408,19 @@ describe('contractor portal', () => {
         .attach('file', Buffer.from('not a photo'), { filename: 'a.txt' })
         .expect(415);
       expect(await owner.recordAttachment.count({ where: { workOrderId: mine } })).toBe(1);
+      // Other files kept on the job (a signature's drawing, say) are not photos, so the portal can't fetch them.
+      const other = await owner.recordAttachment.create({
+        data: {
+          tenantId: f.tenantId,
+          workOrderId: mine,
+          filename: 'sig.png',
+          mediaType: 'image/png',
+          byteLength: png.length,
+          checksum: 'x',
+        },
+      });
+      await f.sparks.get(`${photos}/${other.id}`).expect(404);
+      await owner.recordAttachment.delete({ where: { id: other.id } });
       // A finished job takes no new photos.
       await owner.workOrder.update({ where: { id: mine }, data: { status: 'closed' } });
       await add(f.sparks, photos, 'after').expect(422);
