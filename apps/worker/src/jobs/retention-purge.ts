@@ -6,6 +6,8 @@ import type { JobData } from '../index';
 
 /** Most records one kind of data purges per organisation per run, so a first run on a big backlog stays gentle. */
 const PURGE_LIMIT = 500;
+/** Pages of candidates read per kind per run, so a large pile of held records can't keep one run busy for ever. */
+const MAX_PAGES = 10;
 const TENANT_BATCH = 100;
 const DAY_MS = 86_400_000;
 
@@ -62,14 +64,19 @@ async function purgeRecord(
   id: string,
   dataType: RetentionDataTypeKey,
   days: number,
+  eligible: { updatedAt: { lt: Date }; status: { in: string[] } },
 ): Promise<boolean> {
   try {
     return await withTenant(db, tenantId, async (tx) => {
+      // Shares a lock with legal hold placement (RetentionController), so a hold that commits first is seen below
+      // and a hold placed after this transaction starts waits for the delete, then finds the record gone.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`legal-hold:${tenantId}:${entityType}:${id}`}))`;
       if ((await heldIds(tx, tenantId, entityType, [id])).has(id)) return false;
+      // The age and status are checked again in the delete itself, so a record edited since the list was read stays.
       const removed =
         entityType === 'request'
-          ? await tx.serviceRequest.deleteMany({ where: { id, tenantId } })
-          : await tx.workOrder.deleteMany({ where: { id, tenantId } });
+          ? await tx.serviceRequest.deleteMany({ where: { id, tenantId, ...eligible } })
+          : await tx.workOrder.deleteMany({ where: { id, tenantId, ...eligible } });
       if (removed.count === 0) return false;
       await auditPurge(tx, tenantId, entityType, id, { dataType, retentionDays: days });
       return true;
@@ -89,23 +96,44 @@ async function purgeClosedRecords(
   days: number,
   cutoff: Date,
   result: PurgeResult,
+  limit: number,
 ) {
   const where = {
     tenantId,
     updatedAt: { lt: cutoff },
     status: { in: entityType === 'request' ? CLOSED_REQUEST_STATUSES : CLOSED_WORK_ORDER_STATUSES },
   };
-  const candidates = await withTenant(db, tenantId, (tx) =>
-    entityType === 'request'
-      ? tx.serviceRequest.findMany({ where, select: { id: true }, orderBy: { updatedAt: 'asc' }, take: PURGE_LIMIT })
-      : tx.workOrder.findMany({ where, select: { id: true }, orderBy: { updatedAt: 'asc' }, take: PURGE_LIMIT }),
-  );
-  for (const { id } of candidates) {
-    if (await purgeRecord(db, tenantId, entityType, id, dataType, days)) {
-      result.purged[dataType] = (result.purged[dataType] ?? 0) + 1;
-    } else {
-      result.kept++;
+  // Records that are kept (held or linked) stay in the list, so page past them rather than re-reading the same ones.
+  let cursor: string | undefined;
+  let purged = 0;
+  for (let page = 0; page < MAX_PAGES && purged < limit; page++) {
+    const candidates = await withTenant(db, tenantId, (tx) => {
+      const query = {
+        where,
+        select: { id: true },
+        orderBy: [{ updatedAt: 'asc' as const }, { id: 'asc' as const }],
+        take: limit,
+        ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      };
+      return entityType === 'request' ? tx.serviceRequest.findMany(query) : tx.workOrder.findMany(query);
+    });
+    if (!candidates.length) break;
+    for (const { id } of candidates) {
+      if (purged >= limit) break;
+      if (
+        await purgeRecord(db, tenantId, entityType, id, dataType, days, {
+          updatedAt: where.updatedAt,
+          status: where.status,
+        })
+      ) {
+        result.purged[dataType] = (result.purged[dataType] ?? 0) + 1;
+        purged++;
+      } else {
+        result.kept++;
+      }
     }
+    if (candidates.length < limit) break;
+    cursor = candidates.at(-1)!.id;
   }
 }
 
@@ -114,7 +142,12 @@ async function purgeClosedRecords(
  * contractor site visits. Records on legal hold are skipped, every purge is audited, and a period of "keep" purges
  * nothing. The audit log is append-only for the app role, so it is never purged here. Safe to repeat.
  */
-export async function purgeRetention(db: PrismaClient, tenantId: string, now = new Date()): Promise<PurgeResult> {
+export async function purgeRetention(
+  db: PrismaClient,
+  tenantId: string,
+  now = new Date(),
+  limit = PURGE_LIMIT,
+): Promise<PurgeResult> {
   const result: PurgeResult = { purged: {}, kept: 0 };
   const days = await withTenant(db, tenantId, (tx) => periods(tx, tenantId));
   const cutoffFor = (key: RetentionDataTypeKey) => {
@@ -133,6 +166,7 @@ export async function purgeRetention(db: PrismaClient, tenantId: string, now = n
       days.get('closed_work_orders')!,
       jobCutoff,
       result,
+      limit,
     );
   }
   const requestCutoff = cutoffFor('closed_requests');
@@ -145,6 +179,7 @@ export async function purgeRetention(db: PrismaClient, tenantId: string, now = n
       days.get('closed_requests')!,
       requestCutoff,
       result,
+      limit,
     );
   }
 

@@ -154,3 +154,24 @@ it('never purges sooner than the minimum, whatever was saved', async () => {
     await org.cleanup();
   }
 });
+
+it('pages past held records so newer eligible ones are still purged', async () => {
+  const org = await organisation();
+  try {
+    await owner.retentionPolicy.create({ data: { ...org.where, dataType: 'closed_work_orders', retentionDays: 400 } });
+    const held = [] as { id: string }[];
+    for (const age of [900, 800]) held.push(await org.job({ status: 'closed', updatedAt: daysAgo(age) }));
+    const newer = await org.job({ status: 'closed', updatedAt: daysAgo(500) });
+    for (const row of held) {
+      await owner.legalHold.create({
+        data: { ...org.where, entityType: 'work_order', entityId: row.id, reason: 'Insurance claim' },
+      });
+    }
+    // A page of two holds the two oldest, which are held; the third must still be reached.
+    const result = await purgeRetention(db, org.tenant.id, now, 2);
+    expect(result.purged.closed_work_orders).toBe(1);
+    expect(await owner.workOrder.findUnique({ where: { id: newer.id } })).toBeNull();
+  } finally {
+    await org.cleanup();
+  }
+});

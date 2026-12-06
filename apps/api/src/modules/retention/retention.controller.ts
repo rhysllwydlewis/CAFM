@@ -195,6 +195,8 @@ export class RetentionController {
   ): Promise<{ id: string }> {
     const auth = req.auth!;
     return withTenant(this.db, tenantId, async (tx) => {
+      // Shares a lock with the nightly purge, so a hold can't be placed on a record that is being deleted.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`legal-hold:${tenantId}:${input.entityType}:${input.entityId}`}))`;
       if (!(await recordExists(tx, tenantId, input.entityType, input.entityId))) {
         throw new NotFoundException('That record was not found.');
       }
