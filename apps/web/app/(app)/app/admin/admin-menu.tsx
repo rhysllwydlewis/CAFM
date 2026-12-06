@@ -32,6 +32,7 @@ export function AdminMenu({
     canManageSettings && { href: '/app/admin/branding', label: 'Branding' },
     canManageSettings && { href: '/app/admin/fields', label: 'Custom fields' },
     canManageSettings && { href: '/app/admin/workflows', label: 'Workflows' },
+    canManageSettings && { href: '/app/admin/automation', label: 'Automation rules' },
     canManageSettings && { href: '/app/admin/service-levels', label: 'Service levels' },
     canManageSettings && { href: '/app/admin/calendars', label: 'Business calendars' },
     canManageSettings && { href: '/app/admin/security', label: 'Security and sign-in' },
