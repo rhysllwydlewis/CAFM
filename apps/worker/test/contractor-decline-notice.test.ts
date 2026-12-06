@@ -16,7 +16,16 @@ afterAll(async () => {
   await db.$disconnect();
 });
 
-it('delivers the notice that a contractor declined a job, which is not an SLA alert', async () => {
+it.each([
+  [
+    'the notice that a contractor declined a job',
+    (jobId: string, memberId: string) => `work_order.declined:${jobId}:3:${memberId}`,
+  ],
+  [
+    'a message from an automation rule',
+    (jobId: string, memberId: string) => `automation:${randomUUID()}:0:${memberId}`,
+  ],
+])('delivers %s, which is not an SLA alert', async (_name, keyFor) => {
   const tenant = await owner.tenant.create({
     data: { slug: 'declined-' + randomUUID(), name: 'Declined notice test', plan: 'starter' },
   });
@@ -69,7 +78,7 @@ it('delivers the notice that a contractor declined a job, which is not an SLA al
         recipientId: member.id,
         recipientEmail: account.email,
         workOrderId: job.id,
-        eventKey: `work_order.declined:${job.id}:3:${member.id}`,
+        eventKey: keyFor(job.id, member.id),
         title: 'Sparks Electrical Ltd declined WO-1',
         body: 'Leaking tap: not covered. The job is back in the queue.',
       },

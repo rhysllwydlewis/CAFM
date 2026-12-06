@@ -164,6 +164,36 @@ describe('automation rules running', () => {
     }
   });
 
+  it('lets a rule name the same person in two notify actions', async () => {
+    const f = await fixture();
+    try {
+      await f.rule(f.agent, {
+        name: 'Twice',
+        actions: [
+          { type: 'notify', recipients: [f.member], message: 'First' },
+          { type: 'notify', recipients: [f.member], message: 'Second' },
+        ],
+      });
+      const job = await f.job();
+      const sent = await owner.notification.findMany({ where: { workOrderId: job.id } });
+      expect(sent.map((n) => n.body).sort()).toEqual(['First', 'Second']);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it('stops running saved rules when the plan no longer includes workflows', async () => {
+    const f = await fixture();
+    try {
+      await f.rule(f.agent, { name: 'Note' });
+      await owner.tenant.update({ where: { id: f.tenantId }, data: { plan: 'starter' } });
+      const job = await f.job();
+      expect(await f.notes(job.id)).toEqual([]);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   it('cross-tenant: another organisation’s rule never runs on this record', async () => {
     const f = await fixture();
     try {

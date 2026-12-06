@@ -7,6 +7,7 @@ import {
   type AutomationTrigger,
 } from '@fmstead/config-engine';
 import { eligibleTechnician, type Tx } from '@fmstead/db';
+import { resolveEntitlements } from '@fmstead/shared';
 
 type RunEvent = {
   tenantId: string;
@@ -57,6 +58,7 @@ async function perform(
   runId: string,
   rec: Loaded,
   action: Action,
+  index: number,
 ): Promise<{ text: string; changed: boolean }> {
   const { tenantId, entityId } = e;
   const request = e.entityType === 'request';
@@ -85,7 +87,7 @@ async function perform(
         tenantId,
         recipientId: m.id,
         ...(request ? { requestId: entityId } : { workOrderId: entityId }),
-        eventKey: `automation:${runId}:${m.id}`,
+        eventKey: `automation:${runId}:${index}:${m.id}`,
         title: `${rule.name}: ${rec.number}`,
         body: action.message,
       })),
@@ -114,10 +116,20 @@ async function perform(
     if (value !== null && typeof value !== 'string') return { text: 'Skipped: no assignee given.', changed: false };
     if (value !== null && !(await eligibleTechnician(tx, tenantId, value, rec.locationId)))
       return { text: 'Skipped: that person cannot take jobs at this location.', changed: false };
+    // Taking a job back from a contractor needs the manual assignment steps, so a rule leaves those jobs alone.
+    if (value !== null) {
+      const held = await tx.workOrder.findFirst({
+        where: { tenantId, id: entityId },
+        select: { contractorId: true, contractors: { where: { revokedAt: null }, select: { id: true } } },
+      });
+      if (held?.contractorId || (held?.contractors.length ?? 0) > 0)
+        return { text: 'Skipped: a contractor has this job.', changed: false };
+    }
     await tx.workOrder.update({
       where: { id: entityId },
       data: { assigneeId: value, version: { increment: 1 } },
     });
+    rec.assigneeId = value;
     return { text: value ? 'Assigned the work order.' : 'Cleared the assignee.', changed: true };
   }
   return { text: `Skipped: "${action.field}" cannot be set.`, changed: false };
@@ -130,6 +142,9 @@ async function perform(
  */
 export async function runAutomation(tx: Tx, e: RunEvent): Promise<boolean> {
   let anyChange = false;
+  // Saved rules stop running when the plan no longer includes workflows.
+  const tenant = await tx.tenant.findFirst({ where: { id: e.tenantId }, include: { entitlements: true } });
+  if (!tenant || !resolveEntitlements(tenant.plan, tenant.entitlements).features.includes('workflows')) return false;
   const rules = await tx.automationRule.findMany({
     where: { tenantId: e.tenantId, entityType: e.entityType, trigger: e.trigger, enabled: true },
     orderBy: { createdAt: 'asc' },
@@ -174,8 +189,8 @@ export async function runAutomation(tx: Tx, e: RunEvent): Promise<boolean> {
     if (result.outcome !== 'matched') continue;
     const done: string[] = [];
     let changed = false;
-    for (const action of result.actions) {
-      const r = await perform(tx, e, row, run.id, rec, action);
+    for (const [index, action] of result.actions.entries()) {
+      const r = await perform(tx, e, row, run.id, rec, action, index);
       done.push(r.text);
       changed ||= r.changed;
     }
