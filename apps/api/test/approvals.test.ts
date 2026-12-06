@@ -113,6 +113,13 @@ describe('approvals', () => {
         ).body.status,
       ).toBe('rejected');
       await admin.delete(`/api/approvals/flows/${flow.id}`).expect(409);
+      // Two requests for one record at once: exactly one starts.
+      const racers = await Promise.all(
+        [1, 2].map(() =>
+          mgr.post('/api/approvals/requests').send({ flowId: flow.id, entityType: 'work_order', entityId: 'w4' }),
+        ),
+      );
+      expect(racers.map((r) => r.status).sort()).toEqual([201, 409]);
       // Delegation checks.
       await bAgent.post('/api/approvals/delegations').send({ toMemberId: bId }).expect(422);
       await bAgent

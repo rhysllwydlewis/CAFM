@@ -146,6 +146,20 @@ function liveDelegations(rows: DelegationRow[]): Delegation[] {
 export class ApprovalsController {
   constructor(private readonly db: PrismaService) {}
 
+  /** Runs in the tenant's transaction. Two requests starting at once hit the unique index: the loser gets the same 409. */
+  private async inTenant<T>(tenantId: string, run: (tx: Tx) => Promise<T>): Promise<T> {
+    try {
+      return await withTenant(this.db, tenantId, run);
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
+        throw new ConflictException({
+          code: 'already_pending',
+          message: 'This record is already waiting for approval.',
+        });
+      throw e;
+    }
+  }
+
   // ---- Flows (admin) ----
 
   @Get('flows')
@@ -251,7 +265,7 @@ export class ApprovalsController {
     const input = parse(startBody, body);
     const auth = req.auth!;
     const tenantId = auth.membership!.tenantId;
-    return withTenant(this.db, tenantId, async (tx) => {
+    return this.inTenant(tenantId, async (tx) => {
       const flow = await tx.approvalFlow.findFirst({ where: { id: input.flowId, tenantId } });
       if (!flow) throw new NotFoundException();
       if (!flow.enabled)
@@ -309,12 +323,20 @@ export class ApprovalsController {
     const me = auth.membership!.id;
     const admin = auth.access?.permissions.has('settings.manage') ?? false;
     return withTenant(this.db, tenantId, async (tx) => {
+      const delegations = liveDelegations(await tx.approvalDelegation.findMany({ where: { tenantId } }));
+      // Narrow to requests that name the person (or someone who delegated to them) before the 200 limit applies.
+      const names = [me, ...delegations.filter((d) => d.toUserId === me).map((d) => d.fromUserId)];
+      const patterns = names.map((n) => `%${n}%`);
+      const related = admin
+        ? null
+        : await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM approval_request
+            WHERE requested_by_id = ${me}::uuid OR flow::text LIKE ANY(${patterns}) OR state::text LIKE ANY(${patterns})`;
       const rows = await tx.approvalRequest.findMany({
-        where: { tenantId, ...q },
+        where: { tenantId, ...q, ...(related ? { id: { in: related.map((r) => r.id) } } : {}) },
         orderBy: { createdAt: 'desc' },
         take: 200,
       });
-      const delegations = liveDelegations(await tx.approvalDelegation.findMany({ where: { tenantId } }));
       const now = new Date().toISOString();
       const involved = (r: RequestRow) => {
         const flow = approvalFlowInput.parse(r.flow);

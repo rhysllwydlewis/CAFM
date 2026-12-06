@@ -58,6 +58,9 @@ CREATE INDEX "approval_request_tenant_id_entity_type_entity_id_idx" ON "approval
 -- CreateIndex
 CREATE INDEX "approval_delegation_tenant_id_to_member_id_idx" ON "approval_delegation"("tenant_id", "to_member_id");
 
+-- One pending approval per record, enforced by the database so two requests at once cannot both start.
+CREATE UNIQUE INDEX "approval_request_one_pending" ON "approval_request"("tenant_id", "entity_type", "entity_id") WHERE "status" = 'pending';
+
 -- AddForeignKey
 ALTER TABLE "approval_flow" ADD CONSTRAINT "approval_flow_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenant"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
@@ -103,3 +106,9 @@ CREATE POLICY approval_delegation_update ON "approval_delegation" FOR UPDATE
   WITH CHECK (tenant_id::text = current_setting('app.tenant_id', true));
 CREATE POLICY approval_delegation_delete ON "approval_delegation" FOR DELETE
   USING (tenant_id::text = current_setting('app.tenant_id', true));
+
+-- Existing organisations keep their stored role permissions, so give the built-in roles the new one.
+UPDATE "role"
+SET permissions = array_append(permissions, 'approvals.request'), updated_at = CURRENT_TIMESTAMP
+WHERE builtin AND key IN ('super_user', 'administrator', 'fm_manager')
+  AND NOT 'approvals.request' = ANY(permissions);
