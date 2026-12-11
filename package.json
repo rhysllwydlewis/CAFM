@@ -22,7 +22,7 @@
     "progress": "node scripts/progress.mjs"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.5",
+    "@eslint/js": "10.0.1",
     "eslint": "10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "prettier": "3.10.1",
