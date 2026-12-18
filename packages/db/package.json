@@ -20,12 +20,12 @@
     "@prisma/client": "7.10.1",
     "@prisma/adapter-pg": "7.10.1",
     "pg": "8.23.1",
-    "argon2": "0.45.2",
+    "argon2": "0.45.3",
     "prisma": "7.10.1"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
-    "tsx": "4.23.15",
+    "@types/node": "26.6.12",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
