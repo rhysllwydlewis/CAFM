@@ -13,13 +13,13 @@
   "dependencies": {
     "@fmstead/db": "workspace:*",
     "@fmstead/shared": "workspace:*",
-    "bullmq": "6.7.10",
-    "ioredis": "6.1.0",
-    "nodemailer": "10.6.2",
+    "bullmq": "6.7.14",
+    "ioredis": "6.2.0",
+    "nodemailer": "10.6.7",
     "web-push": "4.0.0"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/web-push": "3.6.4",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
